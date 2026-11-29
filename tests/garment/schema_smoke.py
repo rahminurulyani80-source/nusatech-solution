@@ -40,8 +40,8 @@ db.execute(
 db.execute("INSERT INTO buyers(id,organization_id,code,name) VALUES ('buyer-a','org-a','BUY-1','Buyer A')")
 assert db.execute("SELECT COUNT(*) FROM permissions").fetchone()[0] == 11, "Permission seeder did not insert all permissions"
 assert "is_active" in {row[1] for row in db.execute("PRAGMA table_info(styles)")}, "Style archive column missing"
-assert db.execute("SELECT is_active FROM styles WHERE id='style-a'").fetchone()[0] == 1
 db.execute("INSERT INTO styles(id,organization_id,style_code,name) VALUES ('style-a','org-a','ST-1','Style A')")
+assert db.execute("SELECT is_active FROM styles WHERE id='style-a'").fetchone()[0] == 1
 db.execute(
     "INSERT INTO customer_orders(id,organization_id,branch_id,buyer_id,po_number,order_date,created_by) "
     "VALUES ('order-a','org-a','branch-a','buyer-a','PO-1','2026-11-29','user-a')"
