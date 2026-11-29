@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-const state = { tab:"orders", access:"", refresh:"", user:null, buyers:[], styles:[] };
+const state = { tab:"orders", access:"", refresh:"", user:null, buyers:[], styles:[], selectedOrder:null };
 const config = {
   orders:{title:"Daftar Pesanan",hint:"Purchase order pelanggan",path:"/api/v1/garment/orders",columns:[["po_number","Nomor PO"],["buyer_id","ID Buyer"],["order_date","Tanggal"],["status","Status"]]},
   buyers:{title:"Data Buyer",hint:"Pelanggan dan pemesan",path:"/api/v1/garment/buyers",columns:[["code","Kode"],["name","Nama"],["email","Email"],["phone","Telepon"]]},
@@ -40,15 +40,55 @@ $("loginForm").addEventListener("submit",async(e)=>{
 });
 async function loadTab(){
  const cfg=config[state.tab];$("sectionTitle").textContent=cfg.title;$("sectionHint").textContent=cfg.hint;clearError("dataError");
- $("tableHead").innerHTML="<tr>"+cfg.columns.map(c=>"<th>"+c[1]+"</th>").join("")+"</tr>";
- $("tableBody").innerHTML='<tr><td colspan="'+cfg.columns.length+'">Memuat…</td></tr>';
+ $("tableHead").innerHTML="<tr>"+cfg.columns.map(c=>"<th>"+c[1]+"</th>").join("")+(state.tab==="orders"?"<th>Aksi</th>":"")+"</tr>";
+ $("tableBody").innerHTML='<tr><td colspan="'+(cfg.columns.length+(state.tab==="orders"?1:0))+'">Memuat…</td></tr>';
  try{
   const result=await api(cfg.path);const rows=result.data||[];
   if(state.tab==="buyers")state.buyers=rows;if(state.tab==="styles")state.styles=rows;
-  $("tableBody").innerHTML=rows.length?rows.map(row=>"<tr>"+cfg.columns.map(c=>"<td>"+escapeHtml(row[c[0]]??"—")+"</td>").join("")+"</tr>").join(""):'<tr><td colspan="'+cfg.columns.length+'" class="muted">Belum ada data.</td></tr>';
+  $("tableBody").innerHTML=rows.length?rows.map(row=>"<tr>"+cfg.columns.map(c=>"<td>"+escapeHtml(row[c[0]]??"—")+"</td>").join("")+(state.tab==="orders"?"<td><button type='button' class='secondary' data-order-detail='"+escapeHtml(row.id)+"'>Detail</button></td>":"")+"</tr>").join(""):'<tr><td colspan="'+(cfg.columns.length+(state.tab==="orders"?1:0))+'" class="muted">Belum ada data.</td></tr>';
  }catch(err){$("tableBody").innerHTML="";showError("dataError",err.message);}
 }
 function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+const allowedOrderTransitions = {
+ DRAFT:["SUBMITTED","CANCELLED"],SUBMITTED:["APPROVED","CANCELLED"],
+ APPROVED:["IN_PRODUCTION","CANCELLED"],IN_PRODUCTION:["QC_HOLD","PACKING","CANCELLED"],
+ QC_HOLD:["IN_PRODUCTION","PACKING"],PACKING:["SHIPPED"],SHIPPED:["CLOSED"],CLOSED:[],CANCELLED:[]
+};
+async function openOrderDetail(id){
+ try{
+  const result=await api("/api/v1/garment/orders/"+encodeURIComponent(id));
+  const order=result.data;state.selectedOrder=order;
+  $("detailTitle").textContent="Pesanan "+order.po_number;
+  $("detailBody").innerHTML='<div class="order-detail-grid">'+
+   '<div><div class="muted">Buyer</div><div class="detail-value">'+escapeHtml(order.buyer_code+" — "+order.buyer_name)+'</div></div>'+
+   '<div><div class="muted">Tanggal</div><div class="detail-value">'+escapeHtml(order.order_date)+'</div></div>'+
+   '<div><div class="muted">Status</div><div class="detail-value">'+escapeHtml(order.status)+'</div></div>'+
+   '<div><div class="muted">Ex-factory</div><div class="detail-value">'+escapeHtml(order.ex_factory_date||"—")+'</div></div></div>'+
+   (order.notes?'<p>'+escapeHtml(order.notes)+'</p>':"")+
+   '<h3>Item Pesanan</h3>'+
+   ((order.lines||[]).map(line=>'<div class="line-card"><strong>'+escapeHtml(line.style_code+" — "+line.style_name)+'</strong><div>'+escapeHtml(line.color_name+" ("+line.color_code+")")+" · "+escapeHtml(line.quantity)+'</div><div class="muted">Ukuran: '+escapeHtml((line.sizes||[]).map(x=>x.size_code+": "+x.quantity).join(", ")||"Tidak ada rincian ukuran")+'</div></div>').join("")||'<p class="muted">Belum ada item.</p>');
+  const options=allowedOrderTransitions[order.status]||[];
+  $("statusSelect").innerHTML=options.map(status=>'<option value="'+status+'">'+status.replaceAll("_"," ")+'</option>').join("");
+  $("statusSelect").disabled=!options.length;$("statusSave").disabled=!options.length;
+  $("statusSave").textContent=options.length?"Simpan Status":"Tidak Ada Transisi";
+  $("orderDetailDialog").showModal();
+ }catch(err){showError("dataError",err.message);}
+}
+$("tableBody").addEventListener("click",event=>{
+ const button=event.target.closest("[data-order-detail]");
+ if(button)openOrderDetail(button.dataset.orderDetail);
+});
+$("closeDetail").addEventListener("click",()=>$("orderDetailDialog").close());
+$("statusForm").addEventListener("submit",async event=>{
+ event.preventDefault();
+ if(!state.selectedOrder||!$("statusSelect").value)return;
+ $("statusSave").disabled=true;
+ try{
+  await api("/api/v1/garment/orders/"+encodeURIComponent(state.selectedOrder.id)+"/status",{method:"PATCH",body:{status:$("statusSelect").value}});
+  $("orderDetailDialog").close();await loadTab();
+ }catch(err){showError("dataError",err.message);}
+ finally{$("statusSave").disabled=false;}
+});
 document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{state.tab=button.dataset.tab;document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b===button));loadTab();}));
 $("refresh").addEventListener("click",loadTab);
 $("logout").addEventListener("click",async()=>{try{await api("/api/v1/auth/logout",{method:"POST",body:{refresh_token:state.refresh},auth:false});}catch{}state.access="";state.refresh="";state.user=null;sessionStorage.removeItem("garment_refresh");$("appPanel").classList.add("hidden");$("logout").classList.add("hidden");$("loginPanel").classList.remove("hidden");});
