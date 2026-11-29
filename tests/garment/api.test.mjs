@@ -13,7 +13,7 @@ async function token(claims = {}) {
   const payload = encode({
     sub: "user-1",
     organization_id: "org-1",
-    permissions: ["garment:buyers:read", "garment:buyers:write"],
+    iat: Math.floor(Date.now() / 1000),
     exp: Math.floor(Date.now() / 1000) + 300,
     ...claims
   });
@@ -25,7 +25,7 @@ async function token(claims = {}) {
   return data + "." + signature;
 }
 
-function mockDb({ rows = [] } = {}) {
+function mockDb({ rows = [], permissions = ["garment:buyers:read", "garment:buyers:write"] } = {}) {
   const calls = [];
   return {
     calls,
@@ -33,16 +33,32 @@ function mockDb({ rows = [] } = {}) {
       return {
         bind(...values) {
           return {
-            async all() { calls.push({ sql, values, operation: "all" }); return { results: rows }; },
-            async first() { calls.push({ sql, values, operation: "first" }); return null; },
-            async run() { calls.push({ sql, values, operation: "run" }); return { success: true }; }
+            async all() {
+              calls.push({ sql, values, operation: "all" });
+              if (sql.includes("SELECT DISTINCT rp.permission_code")) return { results: permissions.map(permission_code => ({ permission_code })) };
+              if (sql.includes("SELECT id, code, name, email, phone")) return { results: rows };
+              return { results: [] };
+            },
+            async first() {
+              calls.push({ sql, values, operation: "first" });
+              if (sql.includes("FROM users u JOIN organizations")) return {
+                id: "user-1", organization_id: "org-1", branch_id: null,
+                email: "admin@example.test", full_name: "Test Admin", is_active: 1,
+                organization_active: 1, locked_until: null
+              };
+              return null;
+            },
+            async run() { calls.push({ sql, values, operation: "run" }); return { success: true, meta: { changes: 1 } }; }
           };
         }
       };
+    },
+    async batch(statements) {
+      calls.push({ operation: "batch", count: statements.length });
+      return statements.map(() => ({ success: true }));
     }
   };
 }
-
 function request(path, { method = "GET", body, accessToken } = {}) {
   const headers = new Headers();
   if (accessToken) headers.set("authorization", "Bearer " + accessToken);
@@ -65,7 +81,7 @@ test("protected endpoint rejects missing token", async () => {
 
 test("protected endpoint rejects a token without required permission", async () => {
   const accessToken = await token({ permissions: [] });
-  const response = await handleGarmentApi(request("/api/v1/garment/buyers", { accessToken }), { AUTH_SECRET: secret, DB: mockDb() });
+  const response = await handleGarmentApi(request("/api/v1/garment/buyers", { accessToken }), { AUTH_SECRET: secret, DB: mockDb({ permissions: [] }) });
   assert.equal(response.status, 403);
 });
 
@@ -85,9 +101,9 @@ test("buyer creation validates input and persists tenant identity", async () => 
     method: "POST", accessToken, body: { code: "BUY-01", name: "Buyer One" }
   }), { AUTH_SECRET: secret, DB: db });
   assert.equal(response.status, 201);
-  assert.equal(db.calls.length, 1);
-  assert.equal(db.calls[0].values[1], "org-1");
-  assert.equal(db.calls[0].values[2], "BUY-01");
+  const insert = db.calls.find(call => call.sql?.includes("INSERT INTO buyers"));
+  assert.equal(insert.values[1], "org-1");
+  assert.equal(insert.values[2], "BUY-01");
 });
 
 test("buyer creation rejects malformed payloads without writing", async () => {
@@ -97,10 +113,18 @@ test("buyer creation rejects malformed payloads without writing", async () => {
     method: "POST", accessToken, body: { code: "", name: "" }
   }), { AUTH_SECRET: secret, DB: db });
   assert.equal(response.status, 422);
-  assert.equal(db.calls.length, 0);
+  assert.equal(db.calls.filter(call => call.operation === "run").length, 0);
 });
 
 test("unknown API route returns 404", async () => {
   const response = await handleGarmentApi(request("/api/v1/not-a-route"), {});
   assert.equal(response.status, 404);
+});
+
+test("login routes to authentication handler and rejects invalid credentials", async () => {
+  const db = mockDb();
+  const response = await handleGarmentApi(request("/api/v1/auth/login", {
+    method: "POST", body: { email: "nobody@example.test", password: "not-the-password" }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 401);
 });
