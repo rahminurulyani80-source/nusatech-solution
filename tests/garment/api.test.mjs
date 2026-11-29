@@ -51,7 +51,7 @@ function mockDb({ rows = [], batchChanges = 1, permissions = ["garment:buyers:re
               if (sql.includes("SELECT id FROM materials")) return firstRows.material || null;
               if (sql.includes("SELECT id FROM inventory_lots")) return firstRows.lot || null;
               if (sql.includes("SELECT l.id,l.order_id,l.quantity,o.status")) return firstRows.productionLine || null;
-              if (sql.includes("SELECT COALESCE(SUM(planned_quantity)")) return firstRows.productionReserved || { total: 0 };
+              if (sql.includes("SELECT COALESCE(SUM(CASE WHEN status='COMPLETED' THEN produced_quantity ELSE planned_quantity END)")) return firstRows.productionReserved || { total: 0 };
               if (sql.includes("SELECT id,customer_order_id,status,produced_quantity FROM production_orders")) return firstRows.productionJob || null;
               if (sql.includes("SELECT COALESCE(SUM(inspected_quantity)")) return firstRows.qcTotals || { inspected: 0 };
               if (sql.includes("SELECT id,status FROM customer_orders")) return firstRows.customerOrder || null;
@@ -699,7 +699,7 @@ test("inventory receipt writes lot, positive stock movement, and audit atomicall
   assert.ok(batch.statements[2].sql.includes("'RECEIPT','inventory_lot'"));
 });
 test("inventory issue cannot exceed stock and uses a conditional ledger insert", async () => {
-  const db=mockDb({firstRows:{lot:{id:"lot-1"}},batchChanges:0});
+  const db=mockDb({firstRows:{lot:{id:"lot-1"},productionJob:{id:"job-1",status:"IN_PROGRESS"}},batchChanges:0});
   const accessToken=await token();
   const response=await handleGarmentApi(request("/api/v1/garment/inventory/issues",{
     method:"POST",accessToken,body:{lot_id:"lot-1",quantity:12,idempotency_key:"issue-1",reference_type:"PRODUCTION",reference_id:"job-1"}
