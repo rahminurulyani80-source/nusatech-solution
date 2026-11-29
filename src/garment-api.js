@@ -91,6 +91,28 @@ async function updateBuyer(request, env, claims, buyerId) {
   return json({ data: { id: buyerId, code: body.code.trim(), name: body.name.trim(), email, phone } });
 }
 
+
+async function archiveBuyer(env, claims, buyerId) {
+  const before = await env.DB.prepare(
+    "SELECT id, code, name, is_active FROM buyers WHERE organization_id = ? AND id = ? LIMIT 1"
+  ).bind(claims.organization_id, buyerId).first();
+  if (!before) return json({ error: "buyer_not_found" }, 404);
+  if (before.is_active !== 1) return json({ error: "buyer_already_archived" }, 409);
+
+  const results = await env.DB.batch([
+    env.DB.prepare(
+      "UPDATE buyers SET is_active = 0 WHERE organization_id = ? AND id = ? AND is_active = 1"
+    ).bind(claims.organization_id, buyerId),
+    env.DB.prepare(
+      "INSERT INTO audit_logs (id, organization_id, branch_id, actor_user_id, action, entity_type, entity_id, before_json, after_json, request_id) SELECT ?, ?, ?, ?, 'ARCHIVE', 'buyer', ?, ?, ?, ? WHERE changes() = 1"
+    ).bind(crypto.randomUUID(), claims.organization_id, claims.branch_id || null, claims.sub,
+      buyerId, JSON.stringify({ code: before.code, name: before.name, is_active: 1 }),
+      JSON.stringify({ code: before.code, name: before.name, is_active: 0 }), requestId())
+  ]);
+  if (results[0]?.meta?.changes !== 1) return json({ error: "buyer_archive_conflict" }, 409);
+  return json({ data: { id: buyerId, is_active: 0 } });
+}
+
 async function listStyles(request, env, claims) {
   const result = await env.DB.prepare(
     "SELECT id, style_code, name, product_type, season, description FROM styles WHERE organization_id = ? ORDER BY style_code LIMIT 100"
@@ -423,6 +445,13 @@ export async function handleGarmentApi(request, env) {
     const auth = await authenticate(request, env, "garment:buyers:write");
     if (auth.error) return auth.error;
     try { return await updateBuyer(request, env, auth.claims, buyerUpdate[1]); }
+    catch { return json({ error: "internal_error", request_id: requestId() }, 500); }
+  }
+  const buyerArchive = /^\\/api\\/v1\\/garment\\/buyers\\/([A-Za-z0-9-]+)\\/archive$/.exec(url.pathname);
+  if (buyerArchive && method === "POST") {
+    const auth = await authenticate(request, env, "garment:buyers:write");
+    if (auth.error) return auth.error;
+    try { return await archiveBuyer(env, auth.claims, buyerArchive[1]); }
     catch { return json({ error: "internal_error", request_id: requestId() }, 500); }
   }
   if (styleUpdate && method === "PATCH") {
