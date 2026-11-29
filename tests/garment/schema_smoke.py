@@ -9,6 +9,7 @@ MIGRATIONS = [
     ROOT / "apps/garment-management/migrations/0004_warehouse_lifecycle.sql",
     ROOT / "apps/garment-management/migrations/0005_production_qc_packing_shipment.sql",
     ROOT / "apps/garment-management/migrations/0006_procurement_bom.sql",
+    ROOT / "apps/garment-management/migrations/0007_finished_goods_inventory.sql",
 ]
 SEEDER = ROOT / "apps/garment-management/seeders/0001_permissions.sql"
 
@@ -28,7 +29,7 @@ required = {
     "role_permissions", "user_roles", "buyers", "suppliers", "styles",
     "customer_orders", "customer_order_lines", "order_size_quantities",
     "materials", "warehouses", "inventory_lots", "stock_movements", "audit_logs",
-    "auth_sessions", "auth_login_attempts", "production_orders", "qc_inspections", "packing_batches", "packing_cartons", "packing_carton_items", "shipments", "supplier_purchase_orders", "supplier_purchase_order_lines", "style_boms", "style_bom_materials",
+    "auth_sessions", "auth_login_attempts", "production_orders", "qc_inspections", "packing_batches", "packing_cartons", "packing_carton_items", "shipments", "supplier_purchase_orders", "supplier_purchase_order_lines", "style_boms", "style_bom_materials", "finished_goods_lots", "finished_goods_movements",
 }
 missing = required - tables
 assert not missing, f"Missing tables: {sorted(missing)}"
@@ -114,6 +115,14 @@ db.execute(
     "VALUES ('prod-a','org-a','branch-a','order-a','line-a','JOB-001',100,100,'COMPLETED','user-a','bom-a')"
 )
 db.execute(
+    "INSERT INTO finished_goods_lots(id,organization_id,warehouse_id,style_id,order_line_id,production_order_id,lot_number,received_at,created_by) "
+    "VALUES ('fg-lot-a','org-a','wh-a','style-a','line-a','prod-a','FG-JOB-001','2026-11-30','user-a')"
+)
+db.execute(
+    "INSERT INTO finished_goods_movements(id,organization_id,lot_id,movement_type,quantity_delta,reference_type,reference_id,idempotency_key,posted_by) "
+    "VALUES ('fg-move-in-a','org-a','fg-lot-a','PRODUCTION_RECEIPT',100,'PRODUCTION','prod-a','fg-receipt-a','user-a')"
+)
+db.execute(
     "INSERT INTO qc_inspections(id,organization_id,production_order_id,inspection_number,inspected_quantity,accepted_quantity,rejected_quantity,result,inspected_by) "
     "VALUES ('qc-a','org-a','prod-a','QC-001',100,100,0,'PASS','user-a')"
 )
@@ -127,6 +136,10 @@ db.execute(
     "VALUES ('carton-a','org-a','pack-a','CTN-001',12000,11000)"
 )
 db.execute(
+    "INSERT INTO finished_goods_movements(id,organization_id,lot_id,movement_type,quantity_delta,reference_type,reference_id,idempotency_key,posted_by) "
+    "VALUES ('fg-move-out-a','org-a','fg-lot-a','PACKING_ISSUE',-100,'PACKING','pack-a:carton-a','fg-pack-a','user-a')"
+)
+db.execute(
     "INSERT INTO packing_carton_items(id,organization_id,carton_id,order_line_id,quantity) "
     "VALUES ('cartonitem-a','org-a','carton-a','line-a',100)"
 )
@@ -136,6 +149,7 @@ db.execute(
 )
 db.execute("UPDATE customer_orders SET status='CLOSED' WHERE id='order-a'")
 assert db.execute("SELECT SUM(quantity_delta) FROM stock_movements WHERE lot_id='lot-a'").fetchone()[0] == 100
+assert db.execute("SELECT SUM(quantity_delta) FROM finished_goods_movements WHERE lot_id='fg-lot-a'").fetchone()[0] == 0
 assert db.execute("SELECT status FROM supplier_purchase_orders WHERE id='spo-a'").fetchone()[0] == "APPROVED"
 assert db.execute("SELECT status FROM customer_orders WHERE id='order-a'").fetchone()[0] == "CLOSED"
 assert db.execute("SELECT COUNT(*) FROM packing_carton_items WHERE carton_id='carton-a'").fetchone()[0] == 1
