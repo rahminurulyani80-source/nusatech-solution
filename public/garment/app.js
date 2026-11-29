@@ -12,7 +12,7 @@ const config = {
   qc:{title:"Quality Control",hint:"Pemeriksaan mutu barang jadi",path:"/api/v1/garment/qc/inspections",columns:[["inspection_number","Nomor QC"],["production_order_id","ID Job"],["job_number","Nomor Job"],["inspected_quantity","Diperiksa"],["accepted_quantity","Lolos"],["rejected_quantity","Cacat"],["result","Hasil"]]},
   packing:{title:"Packing",hint:"Batch packing dan jumlah karton",path:"/api/v1/garment/packing/batches",columns:[["id","ID Batch"],["batch_number","Batch"],["po_number","Nomor PO"],["carton_count","Karton"],["packed_quantity","Jumlah"],["status","Status"]]},
   shipments:{title:"Shipment",hint:"Pengiriman barang jadi ke buyer",path:"/api/v1/garment/shipments",columns:[["id","ID Shipment"],["shipment_number","Shipment"],["po_number","Nomor PO"],["packing_batch_id","ID Batch"],["status","Status"],["carrier","Ekspedisi"],["tracking_number","Resi"]]},
-  procurement:{title:"Pembelian Bahan Baku",hint:"Purchase order supplier",path:"/api/v1/garment/procurement/purchase-orders",columns:[["id","ID PO"],["po_number","Nomor PO"],["supplier_name","Supplier"],["warehouse_name","Gudang"],["order_date","Tanggal"],["status","Status"]]},
+  procurement:{title:"Pembelian Bahan Baku",hint:"Purchase order supplier",path:"/api/v1/garment/procurement/purchase-orders",columns:[["id","ID PO"],["po_number","Nomor PO"],["supplier_name","Supplier"],["warehouse_name","Gudang"],["line_id","ID Baris PO"],["material_code","Material"],["ordered_quantity","Pesan"],["received_quantity","Diterima"],["order_date","Tanggal"],["status","Status"]]},
   boms:{title:"Bill of Materials",hint:"Kebutuhan material per style",path:"/api/v1/garment/boms",columns:[["id","ID BOM"],["style_code","Style"],["style_name","Nama Style"],["version","Versi"],["material_count","Komponen"],["status","Status"]]}
 };
 function showError(id,message){$(id).textContent=message;$(id).classList.remove("hidden")}
@@ -225,7 +225,7 @@ $("addButton").addEventListener("click",async()=>{
    const [m,w]=await Promise.all([api(config.materials.path),api(config.warehouses.path)]);
    state.materials=m.data||[];state.warehouses=w.data||[];
    $("dialogTitle").textContent="Terima Material";
-   $("entryFields").append(field("Gudang","warehouse_id","text",true,state.warehouses.filter(x=>x.is_active!==0).map(x=>({value:x.id,label:x.code+" — "+x.name}))),field("Material","material_id","text",true,state.materials.filter(x=>x.is_active!==0).map(x=>({value:x.id,label:x.code+" — "+x.name}))),field("Nomor Lot","lot_number"),field("Tanggal Terima","received_at","date"),field("Jumlah","quantity","number"));
+   $("entryFields").append(field("Gudang","warehouse_id","text",true,state.warehouses.filter(x=>x.is_active!==0).map(x=>({value:x.id,label:x.code+" — "+x.name}))),field("Material","material_id","text",true,state.materials.filter(x=>x.is_active!==0).map(x=>({value:x.id,label:x.code+" — "+x.name}))),field("Nomor Lot","lot_number"),field("ID Baris PO (opsional)","purchase_order_line_id","text",false),field("Tanggal Terima","received_at","date"),field("Jumlah","quantity","number"));
    $("field_quantity").min="0.0001";$("field_quantity").step="any";$("field_received_at").value=new Date().toISOString().slice(0,10);
   }catch(err){showError("dataError",err.message);return;}
  }
@@ -244,7 +244,7 @@ $("entryForm").addEventListener("submit",async(e)=>{
   let path=config[state.tab].path,body=data,method="POST";
   if(state.tab==="procurement"){body={supplier_id:data.supplier_id,warehouse_id:data.warehouse_id,po_number:data.po_number,order_date:data.order_date,expected_date:data.expected_date||null,lines:[{material_id:data.material_id,ordered_quantity:Number(data.ordered_quantity),unit_cost_minor:Number(data.unit_cost_minor)}]};}
   if(state.tab==="boms"){body={style_id:data.style_id,version:data.version,effective_from:data.effective_from||null,lines:[{material_id:data.material_id,quantity_per_unit:Number(data.quantity_per_unit),wastage_percent:Number(data.wastage_percent||0)}]};}
-  if(state.tab==="inventory"){path="/api/v1/garment/inventory/receipts";body={warehouse_id:data.warehouse_id,material_id:data.material_id,lot_number:data.lot_number,received_at:data.received_at,quantity:Number(data.quantity),idempotency_key:crypto.randomUUID()};}
+  if(state.tab==="inventory"){path="/api/v1/garment/inventory/receipts";body={warehouse_id:data.warehouse_id,material_id:data.material_id,lot_number:data.lot_number,received_at:data.received_at,quantity:Number(data.quantity),purchase_order_line_id:data.purchase_order_line_id||null,idempotency_key:crypto.randomUUID()};}
   if(state.tab==="orders"){body={po_number:data.po_number,buyer_id:data.buyer_id,order_date:data.order_date,lines:[{style_id:data.style_id,color_code:data.color_code,color_name:data.color_name,quantity:Number(data.quantity),unit_price_minor:0}]};}
   if(state.tab!=="orders"&&$("entryForm").dataset.mode==="edit"){path+="/"+encodeURIComponent($("entryForm").dataset.recordId);method="PATCH";}
   await api(path,{method,body});$("entryDialog").close();await loadTab();
