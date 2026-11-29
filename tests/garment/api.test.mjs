@@ -49,6 +49,7 @@ function mockDb({ rows = [], batchChanges = 1, permissions = ["garment:buyers:re
               if (sql.includes("SELECT id, code, name, email, phone, is_active FROM suppliers")) return firstRows.supplier || null;
               if (sql.includes("SELECT id FROM warehouses")) return firstRows.warehouse || null;
               if (sql.includes("SELECT id FROM suppliers WHERE organization_id")) return firstRows.activeSupplier || null;
+              if (sql.includes("SELECT l.id,l.material_id,l.ordered_quantity")) return firstRows.purchaseLine || null;
               if (sql.includes("SELECT id FROM styles WHERE organization_id")) return firstRows.activeStyle || null;
               if (sql.includes("SELECT id FROM style_boms WHERE organization_id")) return firstRows.activeBom || null;
               if (sql.includes("SELECT id,style_id,status FROM style_boms")) return firstRows.bom || null;
@@ -787,4 +788,19 @@ test("style BOM requires active style and material component rows", async () => 
  assert.equal(response.status,201);
  const batch=db.calls.find(call=>call.operation==="batch");
  assert.ok(batch.statements.some(statement=>statement.sql.includes("INSERT INTO style_bom_materials")));
+});
+test("inventory receipt linked to supplier PO updates received quantity", async () => {
+ const db=mockDb({firstRows:{warehouse:{id:"wh-1"},material:{id:"mat-1"},activeSupplier:{id:"sup-1"},purchaseLine:{id:"pol-1",material_id:"mat-1",ordered_quantity:100,received_quantity:20,supplier_id:"sup-1",warehouse_id:"wh-1",status:"APPROVED"}}});
+ const accessToken=await token();
+ const response=await handleGarmentApi(request("/api/v1/garment/inventory/receipts",{method:"POST",accessToken,body:{warehouse_id:"wh-1",material_id:"mat-1",supplier_id:"sup-1",purchase_order_line_id:"pol-1",lot_number:"LOT-PO-1",received_at:"2026-12-01",quantity:30,idempotency_key:"receipt-po-1"}}),{AUTH_SECRET:secret,DB:db});
+ assert.equal(response.status,201);
+ const batch=db.calls.find(call=>call.operation==="batch");
+ assert.ok(batch.statements.some(statement=>statement.sql.includes("UPDATE supplier_purchase_order_lines SET received_quantity")));
+});
+test("inventory receipt cannot exceed supplier PO ordered quantity", async () => {
+ const db=mockDb({firstRows:{warehouse:{id:"wh-1"},material:{id:"mat-1"},activeSupplier:{id:"sup-1"},purchaseLine:{id:"pol-1",material_id:"mat-1",ordered_quantity:100,received_quantity:90,supplier_id:"sup-1",warehouse_id:"wh-1",status:"APPROVED"}}});
+ const accessToken=await token();
+ const response=await handleGarmentApi(request("/api/v1/garment/inventory/receipts",{method:"POST",accessToken,body:{warehouse_id:"wh-1",material_id:"mat-1",supplier_id:"sup-1",purchase_order_line_id:"pol-1",lot_number:"LOT-PO-2",received_at:"2026-12-01",quantity:30,idempotency_key:"receipt-po-2"}}),{AUTH_SECRET:secret,DB:db});
+ assert.equal(response.status,409);
+ assert.equal(db.calls.some(call=>call.operation==="batch"),false);
 });
