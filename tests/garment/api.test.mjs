@@ -62,7 +62,7 @@ function mockDb({ rows = [], permissions = ["garment:buyers:read", "garment:buye
       };
     },
     async batch(statements) {
-      calls.push({ operation: "batch", count: statements.length });
+      calls.push({ operation: "batch", count: statements.length, statements: statements.map(statement => ({ sql: statement.sql, values: statement.values })) });
       return statements.map(() => ({ success: true, meta: { changes: 1 } }));
     }
   };
@@ -356,3 +356,89 @@ test("order status route requires its dedicated permission", async () => {
   assert.equal(db.calls.some(call => call.sql?.includes("SELECT id, status FROM customer_orders")), false);
   assert.equal(db.calls.some(call => call.operation === "batch"), false);
 });
+
+test("draft order update replaces header, lines, sizes, and audit in one tenant-scoped batch", async () => {
+  const db = mockDb({ firstRows: { orderEdit: {
+    id: "order-1", status: "DRAFT", buyer_id: "buyer-1", po_number: "PO-OLD",
+    order_date: "2026-11-01", ex_factory_date: null, currency_code: "IDR", notes: null
+  } } });
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/orders/order-1", {
+    method: "PATCH", accessToken,
+    body: { po_number: "PO-NEW", buyer_id: "buyer-1", order_date: "2026-11-02",
+      ex_factory_date: "2026-12-01", currency_code: "USD", notes: "Revised",
+      lines: [{ style_id: "style-1", color_code: "NVY", color_name: "Navy", quantity: 5,
+        unit_price_minor: 1250, sizes: [{ size_code: "M", quantity: 3 }, { size_code: "L", quantity: 2 }] }] }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.data.po_number, "PO-NEW");
+  assert.equal(result.data.line_count, 1);
+  const batch = db.calls.find(call => call.operation === "batch");
+  assert.ok(batch, "order replacement must use a single atomic D1 batch");
+  assert.ok(batch.statements.some(statement => statement.sql.startsWith("UPDATE customer_orders SET buyer_id")));
+  assert.ok(batch.statements.some(statement => statement.sql.startsWith("DELETE FROM customer_order_lines")));
+  assert.equal(batch.statements.filter(statement => statement.sql.startsWith("INSERT INTO customer_order_lines")).length, 1);
+  assert.equal(batch.statements.filter(statement => statement.sql.startsWith("INSERT INTO order_size_quantities")).length, 2);
+  assert.ok(batch.statements.some(statement => statement.sql.includes("'UPDATE', 'customer_order'") && statement.sql.includes("before_json")));
+  assert.equal(batch.statements[0].values[6], "org-1");
+});
+
+test("draft order update rejects mismatched size totals before any write", async () => {
+  const db = mockDb({ firstRows: { orderEdit: {
+    id: "order-1", status: "DRAFT", buyer_id: "buyer-1", po_number: "PO-OLD",
+    order_date: "2026-11-01", ex_factory_date: null, currency_code: "IDR", notes: null
+  } } });
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/orders/order-1", {
+    method: "PATCH", accessToken,
+    body: { po_number: "PO-NEW", buyer_id: "buyer-1", order_date: "2026-11-02",
+      lines: [{ style_id: "style-1", color_code: "NVY", color_name: "Navy", quantity: 5,
+        sizes: [{ size_code: "M", quantity: 4 }] }] }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 422);
+  assert.equal(db.calls.some(call => call.operation === "batch"), false);
+});
+
+test("draft order update returns not found for an order outside the authenticated tenant", async () => {
+  const db = mockDb({ firstRows: { orderEdit: null } });
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/orders/foreign-order", {
+    method: "PATCH", accessToken,
+    body: { po_number: "PO-X", buyer_id: "buyer-1", order_date: "2026-11-02",
+      lines: [{ style_id: "style-1", color_code: "BLK", color_name: "Black", quantity: 1 }] }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 404);
+  assert.equal(db.calls.some(call => call.operation === "batch"), false);
+});
+
+test("draft order update rejects orders that have left DRAFT", async () => {
+  const db = mockDb({ firstRows: { orderEdit: {
+    id: "order-1", status: "SUBMITTED", buyer_id: "buyer-1", po_number: "PO-OLD",
+    order_date: "2026-11-01", ex_factory_date: null, currency_code: "IDR", notes: null
+  } } });
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/orders/order-1", {
+    method: "PATCH", accessToken,
+    body: { po_number: "PO-NEW", buyer_id: "buyer-1", order_date: "2026-11-02",
+      lines: [{ style_id: "style-1", color_code: "BLK", color_name: "Black", quantity: 1 }] }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 409);
+  assert.equal(db.calls.some(call => call.operation === "batch"), false);
+});
+
+test("draft order update requires order-write permission before reading order data", async () => {
+  const db = mockDb({ permissions: ["garment:orders:read"], firstRows: { orderEdit: {
+    id: "order-1", status: "DRAFT", buyer_id: "buyer-1", po_number: "PO-OLD",
+    order_date: "2026-11-01"
+  } } });
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/orders/order-1", {
+    method: "PATCH", accessToken,
+    body: { po_number: "PO-NEW", buyer_id: "buyer-1", order_date: "2026-11-02",
+      lines: [{ style_id: "style-1", color_code: "BLK", color_name: "Black", quantity: 1 }] }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 403);
+  assert.equal(db.calls.some(call => call.sql?.includes("SELECT id, status, buyer_id, po_number")), false);
+});
+
