@@ -1,31 +1,26 @@
 # Nusatech Solution
 
-Website and application workspace for Nusatech Solution.
+Responsive company website and workspace UI preview.
 
-## Current project status
-- GitHub repository connected and accessible.
-- Initial website scaffold is being established.
-- Production hosting and domain deployment are separate steps and are not yet confirmed.
+## Live target
+- Cloudflare Worker: https://quiet-glitter-fddd.rahmi-nurulyani80.workers.dev/
+- GitHub: https://github.com/rahminurulyani80-source/nusatech-solution
+- Worker name in `wrangler.toml`: `quiet-glitter-fddd`
 
-## Project structure
-- `index.html` — responsive company landing page.
-- `docs/PROJECT-STATUS.md` — project status, scope, and next actions.
-
-## Deploy free on Render
-
-This repository includes a Render Blueprint in `render.yaml`.
-
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/rahminurulyani80-source/nusatech-solution)
-
-After authorizing Render to access this GitHub repository, review the Blueprint and approve deployment. Render will publish the static website and provide an `onrender.com` address. The first deployment is not complete until Render reports it as live.
-
-## Preview locally
-Open `index.html` in a browser.
+## Project files
+- `public/index.html` — company landing page.
+- `public/app.html` — responsive interactive workspace demo.
+- `src/index.js` — Cloudflare Worker static asset handler.
+- `wrangler.toml` — Worker and static asset configuration.
+- `index.html` — root-level preview retained for repository browsing.
 
 ## Deployment
-This is a static website scaffold. It can be deployed to a static hosting provider or existing web hosting after the owner confirms the target hosting/domain and deployment access. Do not place passwords, API keys, or database credentials in this repository.
+The repository is prepared for Cloudflare Workers Builds. In Cloudflare, connect this repository under the existing Worker’s **Settings → Builds**, select branch `main`, and use the root `wrangler.toml`. The Worker name must remain `quiet-glitter-fddd`.
 
-## Working principles
-- Keep credentials and personal data out of Git.
-- Record meaningful changes in commits.
-- Do not claim production deployment until the live URL is verified.
+A GitHub commit does not itself confirm a Cloudflare deployment. Verify a successful Cloudflare build and then open the live URL.
+
+## Demo data and security
+The workspace page uses illustrative sample metrics only. It has no production database, authentication, customer records, or live task synchronization. Never commit credentials, API keys, or personal data.
+
+## Free-first delivery
+Keep the initial hosting on Cloudflare's free allowance. Add paid services only after explicit business approval.
