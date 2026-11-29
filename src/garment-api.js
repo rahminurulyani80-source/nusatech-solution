@@ -761,7 +761,10 @@ export async function handleGarmentApi(request, env) {
     "/api/v1/garment/warehouses": { GET: ["garment:warehouses:read", listWarehouses], POST: ["garment:warehouses:write", saveWarehouse] },
     "/api/v1/garment/suppliers": { GET: ["garment:suppliers:read", listSuppliers], POST: ["garment:suppliers:write", createSupplier] },
     "/api/v1/garment/styles": { GET: ["garment:styles:read", listStyles], POST: ["garment:styles:write", createStyle] },
-    "/api/v1/garment/orders": { GET: ["garment:orders:read", listOrders], POST: ["garment:orders:write", createOrder] }
+    "/api/v1/garment/orders": { GET: ["garment:orders:read", listOrders], POST: ["garment:orders:write", createOrder] },
+    "/api/v1/garment/inventory/balances": { GET: ["garment:inventory:read", inventoryBalances] },
+    "/api/v1/garment/inventory/receipts": { POST: ["garment:inventory:write", receiveInventory] },
+    "/api/v1/garment/inventory/issues": { POST: ["garment:inventory:write", issueInventory] }
   };
   const route = routes[url.pathname]?.[method];
   if (!route) return json({ error: "not_found" }, 404);
