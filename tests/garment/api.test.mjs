@@ -760,7 +760,8 @@ test("shipment dispatch requires carrier and tracking number and writes audit im
  const db=mockDb({firstRows:{shipment:{id:"ship-1",customer_order_id:"order-1",packing_batch_id:"batch-1",shipment_number:"SHP-1",status:"READY"},orderStatusForShipment:{status:"PACKING"},packingStatus:{status:"PACKED"}}});
  const accessToken=await token();
  const response=await handleGarmentApi(request("/api/v1/garment/shipments/ship-1/status",{method:"PATCH",accessToken,body:{status:"SHIPPED",carrier:"Carrier",tracking_number:"TRACK-1"}}),{AUTH_SECRET:secret,DB:db});
- assert.equal(response.status,200);
+ const responseBody=await response.json();
+ assert.equal(response.status,200,JSON.stringify(responseBody));
  const batch=db.calls.find(call=>call.operation==="batch");
  assert.ok(batch.statements[1].sql.includes("INSERT INTO audit_logs"));
  assert.ok(batch.statements[1].sql.includes("'STATUS_CHANGE','shipment'"));
