@@ -37,10 +37,16 @@ async function createBuyer(request, env, claims) {
   }
   const id = crypto.randomUUID();
   try {
-    await env.DB.prepare(
-      "INSERT INTO buyers (id, organization_id, code, name, email, phone) VALUES (?, ?, ?, ?, ?, ?)"
-    ).bind(id, claims.organization_id, body.code.trim(), body.name.trim(),
-      body.email?.trim() || null, body.phone?.trim() || null).run();
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO buyers (id, organization_id, code, name, email, phone) VALUES (?, ?, ?, ?, ?, ?)"
+      ).bind(id, claims.organization_id, body.code.trim(), body.name.trim(),
+        body.email?.trim() || null, body.phone?.trim() || null),
+      env.DB.prepare(
+        "INSERT INTO audit_logs (id, organization_id, branch_id, actor_user_id, action, entity_type, entity_id, after_json, request_id) VALUES (?, ?, ?, ?, 'CREATE', 'buyer', ?, ?, ?)"
+      ).bind(crypto.randomUUID(), claims.organization_id, claims.branch_id || null, claims.sub,
+        id, JSON.stringify({ code: body.code.trim(), name: body.name.trim() }), requestId())
+    ]);
   } catch (error) {
     if (String(error).includes("UNIQUE")) return json({ error: "buyer_code_exists" }, 409);
     throw error;
@@ -62,10 +68,16 @@ async function createStyle(request, env, claims) {
   }
   const id = crypto.randomUUID();
   try {
-    await env.DB.prepare(
-      "INSERT INTO styles (id, organization_id, style_code, name, product_type, season, description) VALUES (?, ?, ?, ?, ?, ?, ?)"
-    ).bind(id, claims.organization_id, body.style_code.trim(), body.name.trim(),
-      body.product_type || null, body.season || null, body.description || null).run();
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO styles (id, organization_id, style_code, name, product_type, season, description) VALUES (?, ?, ?, ?, ?, ?, ?)"
+      ).bind(id, claims.organization_id, body.style_code.trim(), body.name.trim(),
+        body.product_type || null, body.season || null, body.description || null),
+      env.DB.prepare(
+        "INSERT INTO audit_logs (id, organization_id, branch_id, actor_user_id, action, entity_type, entity_id, after_json, request_id) VALUES (?, ?, ?, ?, 'CREATE', 'style', ?, ?, ?)"
+      ).bind(crypto.randomUUID(), claims.organization_id, claims.branch_id || null, claims.sub,
+        id, JSON.stringify({ style_code: body.style_code.trim(), name: body.name.trim() }), requestId())
+    ]);
   } catch (error) {
     if (String(error).includes("UNIQUE")) return json({ error: "style_code_exists" }, 409);
     throw error;
