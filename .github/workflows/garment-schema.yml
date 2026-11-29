@@ -1,0 +1,30 @@
+name: Garment schema smoke test
+
+on:
+  push:
+    paths:
+      - "apps/garment-management/migrations/**"
+      - "tests/garment/**"
+      - ".github/workflows/garment-schema.yml"
+  pull_request:
+    paths:
+      - "apps/garment-management/migrations/**"
+      - "tests/garment/**"
+      - ".github/workflows/garment-schema.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sqlite-schema:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate migration and tenant constraints
+        run: python tests/garment/schema_smoke.py
