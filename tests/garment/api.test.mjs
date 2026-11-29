@@ -25,7 +25,7 @@ async function token(claims = {}) {
   return data + "." + signature;
 }
 
-function mockDb({ rows = [], permissions = ["garment:buyers:read", "garment:buyers:write", "garment:orders:write", "garment:orders:status", "garment:styles:write", "garment:suppliers:read", "garment:suppliers:write", "garment:materials:read", "garment:materials:write", "garment:warehouses:read", "garment:warehouses:write", "garment:inventory:read", "garment:inventory:write"], firstRows = {} } = {}) {
+function mockDb({ rows = [], batchChanges = 1, permissions = ["garment:buyers:read", "garment:buyers:write", "garment:orders:write", "garment:orders:status", "garment:styles:write", "garment:suppliers:read", "garment:suppliers:write", "garment:materials:read", "garment:materials:write", "garment:warehouses:read", "garment:warehouses:write", "garment:inventory:read", "garment:inventory:write"], firstRows = {} } = {}) {
   const calls = [];
   return {
     calls,
@@ -72,7 +72,7 @@ function mockDb({ rows = [], permissions = ["garment:buyers:read", "garment:buye
     },
     async batch(statements) {
       calls.push({ operation: "batch", count: statements.length, statements: statements.map(statement => ({ sql: statement.sql, values: statement.values })) });
-      return statements.map(() => ({ success: true, meta: { changes: 1 } }));
+      return statements.map((statement, index) => ({ success: true, meta: { changes: index === 0 ? batchChanges : 1 } }));
     }
   };
 }
@@ -686,7 +686,7 @@ test("inventory receipt writes lot, positive stock movement, and audit atomicall
   assert.ok(batch.statements[2].sql.includes("'RECEIPT','inventory_lot'"));
 });
 test("inventory issue cannot exceed stock and uses a conditional ledger insert", async () => {
-  const db=mockDb({firstRows:{lot:{id:"lot-1"}}});
+  const db=mockDb({firstRows:{lot:{id:"lot-1"}},batchChanges:0});
   const accessToken=await token();
   const response=await handleGarmentApi(request("/api/v1/garment/inventory/issues",{
     method:"POST",accessToken,body:{lot_id:"lot-1",quantity:12,idempotency_key:"issue-1",reference_type:"PRODUCTION",reference_id:"job-1"}
