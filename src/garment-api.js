@@ -550,6 +550,88 @@ async function changeShipmentStatus(request,env,claims,id){
  return json({data:{id,status:body.status}});
 }
 
+
+async function listSupplierPurchaseOrders(request,env,claims){
+ const result=await env.DB.prepare("SELECT p.id,p.po_number,p.supplier_id,s.name AS supplier_name,p.warehouse_id,w.name AS warehouse_name,p.order_date,p.expected_date,p.status FROM supplier_purchase_orders p JOIN suppliers s ON s.organization_id=p.organization_id AND s.id=p.supplier_id JOIN warehouses w ON w.organization_id=p.organization_id AND w.id=p.warehouse_id WHERE p.organization_id=? ORDER BY p.order_date DESC LIMIT 200").bind(claims.organization_id).all();
+ return json({data:result.results||[]});
+}
+async function createSupplierPurchaseOrder(request,env,claims){
+ const body=await request.json().catch(()=>null);
+ if(!body||!validText(body.po_number,60)||!validText(body.supplier_id,80)||!validText(body.warehouse_id,80)||!isValidDate(body.order_date)||(body.expected_date!=null&&!isValidDate(body.expected_date))||!Array.isArray(body.lines)||body.lines.length<1||body.lines.length>100)return json({error:"validation_failed"},422);
+ const [supplier,warehouse]=await Promise.all([
+  env.DB.prepare("SELECT id FROM suppliers WHERE organization_id=? AND id=? AND is_active=1").bind(claims.organization_id,body.supplier_id).first(),
+  env.DB.prepare("SELECT id FROM warehouses WHERE organization_id=? AND id=? AND is_active=1").bind(claims.organization_id,body.warehouse_id).first()
+ ]);
+ if(!supplier||!warehouse)return json({error:"supplier_or_warehouse_not_found"},404);
+ const seen=new Set(),lines=[];
+ for(const line of body.lines){
+  const qty=Number(line?.ordered_quantity),cost=Number(line?.unit_cost_minor??0);
+  if(!validText(line?.material_id,80)||!Number.isFinite(qty)||qty<=0||qty>100000000||!Number.isSafeInteger(cost)||cost<0||seen.has(line.material_id))return json({error:"invalid_purchase_order_line"},422);
+  const material=await env.DB.prepare("SELECT id FROM materials WHERE organization_id=? AND id=? AND is_active=1").bind(claims.organization_id,line.material_id).first();
+  if(!material)return json({error:"material_not_found"},404);
+  seen.add(line.material_id);lines.push({material_id:line.material_id,ordered_quantity:qty,unit_cost_minor:cost});
+ }
+ const id=crypto.randomUUID(),statements=[
+  env.DB.prepare("INSERT INTO supplier_purchase_orders(id,organization_id,supplier_id,warehouse_id,po_number,order_date,expected_date,notes,created_by) VALUES(?,?,?,?,?,?,?,?,?)").bind(id,claims.organization_id,body.supplier_id,body.warehouse_id,body.po_number.trim(),body.order_date,body.expected_date||null,body.notes||null,claims.sub)
+ ];
+ lines.forEach((line,index)=>statements.push(env.DB.prepare("INSERT INTO supplier_purchase_order_lines(id,organization_id,purchase_order_id,material_id,line_number,ordered_quantity,unit_cost_minor) VALUES(?,?,?,?,?,?,?)").bind(crypto.randomUUID(),claims.organization_id,id,line.material_id,index+1,line.ordered_quantity,line.unit_cost_minor)));
+ statements.push(env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,after_json,request_id) VALUES(?,?,?,?, 'CREATE','supplier_purchase_order',?,?,?)").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify({po_number:body.po_number,supplier_id:body.supplier_id,warehouse_id:body.warehouse_id,lines}),requestId()));
+ try{await env.DB.batch(statements);}catch(error){if(String(error).includes("UNIQUE"))return json({error:"supplier_po_number_exists"},409);throw error;}
+ return json({data:{id,po_number:body.po_number,status:"DRAFT",line_count:lines.length}},201);
+}
+async function changeSupplierPurchaseOrderStatus(request,env,claims,id){
+ const body=await request.json().catch(()=>null);
+ if(!body||!["APPROVED","CANCELLED"].includes(body.status))return json({error:"invalid_status"},422);
+ const before=await env.DB.prepare("SELECT id,po_number,status FROM supplier_purchase_orders WHERE organization_id=? AND id=?").bind(claims.organization_id,id).first();
+ if(!before)return json({error:"supplier_purchase_order_not_found"},404);
+ if(before.status!=="DRAFT")return json({error:"supplier_purchase_order_not_editable"},409);
+ const result=await env.DB.batch([
+  env.DB.prepare("UPDATE supplier_purchase_orders SET status=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE organization_id=? AND id=? AND status='DRAFT'").bind(body.status,claims.organization_id,id),
+  env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,before_json,after_json,request_id) SELECT ?,?,?,?,'STATUS_CHANGE','supplier_purchase_order',?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify({status:before.status}),JSON.stringify({status:body.status}),requestId())
+ ]);
+ if(result[0]?.meta?.changes!==1)return json({error:"supplier_po_status_conflict"},409);
+ return json({data:{id,status:body.status}});
+}
+async function listStyleBoms(request,env,claims){
+ const result=await env.DB.prepare("SELECT b.id,b.style_id,s.style_code,s.name AS style_name,b.version,b.status,b.effective_from,COUNT(bm.id) AS material_count FROM style_boms b JOIN styles s ON s.organization_id=b.organization_id AND s.id=b.style_id LEFT JOIN style_bom_materials bm ON bm.organization_id=b.organization_id AND bm.bom_id=b.id WHERE b.organization_id=? GROUP BY b.id ORDER BY s.style_code,b.version DESC LIMIT 200").bind(claims.organization_id).all();
+ return json({data:result.results||[]});
+}
+async function createStyleBom(request,env,claims){
+ const body=await request.json().catch(()=>null);
+ if(!body||!validText(body.style_id,80)||!validText(body.version,40)||!Array.isArray(body.lines)||body.lines.length<1||body.lines.length>100||(body.effective_from!=null&&!isValidDate(body.effective_from)))return json({error:"validation_failed"},422);
+ const style=await env.DB.prepare("SELECT id FROM styles WHERE organization_id=? AND id=? AND is_active=1").bind(claims.organization_id,body.style_id).first();
+ if(!style)return json({error:"style_not_found"},404);
+ const seen=new Set(),lines=[];
+ for(const line of body.lines){
+  const qty=Number(line?.quantity_per_unit),waste=Number(line?.wastage_percent??0);
+  if(!validText(line?.material_id,80)||!Number.isFinite(qty)||qty<=0||!Number.isFinite(waste)||waste<0||waste>100||seen.has(line.material_id))return json({error:"invalid_bom_line"},422);
+  const material=await env.DB.prepare("SELECT id FROM materials WHERE organization_id=? AND id=? AND is_active=1").bind(claims.organization_id,line.material_id).first();
+  if(!material)return json({error:"material_not_found"},404);
+  seen.add(line.material_id);lines.push({material_id:line.material_id,quantity_per_unit:qty,wastage_percent:waste});
+ }
+ const id=crypto.randomUUID(),statements=[
+  env.DB.prepare("INSERT INTO style_boms(id,organization_id,style_id,version,effective_from,created_by) VALUES(?,?,?,?,?,?)").bind(id,claims.organization_id,body.style_id,body.version.trim(),body.effective_from||null,claims.sub)
+ ];
+ lines.forEach(line=>statements.push(env.DB.prepare("INSERT INTO style_bom_materials(id,organization_id,bom_id,material_id,quantity_per_unit,wastage_percent) VALUES(?,?,?,?,?,?)").bind(crypto.randomUUID(),claims.organization_id,id,line.material_id,line.quantity_per_unit,line.wastage_percent)));
+ statements.push(env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,after_json,request_id) VALUES(?,?,?,?, 'CREATE','style_bom',?,?,?)").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify({style_id:body.style_id,version:body.version,lines}),requestId()));
+ try{await env.DB.batch(statements);}catch(error){if(String(error).includes("UNIQUE"))return json({error:"bom_version_exists"},409);throw error;}
+ return json({data:{id,style_id:body.style_id,version:body.version,status:"DRAFT",line_count:lines.length}},201);
+}
+async function activateStyleBom(env,claims,id){
+ const bom=await env.DB.prepare("SELECT id,style_id,status FROM style_boms WHERE organization_id=? AND id=?").bind(claims.organization_id,id).first();
+ if(!bom)return json({error:"bom_not_found"},404);
+ if(bom.status==="OBSOLETE")return json({error:"bom_obsolete"},409);
+ const lines=await env.DB.prepare("SELECT COUNT(*) AS total FROM style_bom_materials WHERE organization_id=? AND bom_id=?").bind(claims.organization_id,id).first();
+ if(Number(lines?.total||0)<1)return json({error:"bom_requires_material_lines"},409);
+ const result=await env.DB.batch([
+  env.DB.prepare("UPDATE style_boms SET status='OBSOLETE' WHERE organization_id=? AND style_id=? AND status='ACTIVE' AND id<>?").bind(claims.organization_id,bom.style_id,id),
+  env.DB.prepare("UPDATE style_boms SET status='ACTIVE' WHERE organization_id=? AND id=? AND status IN ('DRAFT','ACTIVE')").bind(claims.organization_id,id),
+  env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,before_json,after_json,request_id) SELECT ?,?,?,?,'STATUS_CHANGE','style_bom',?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify({status:bom.status}),JSON.stringify({status:"ACTIVE"}),requestId())
+ ]);
+ if(result[1]?.meta?.changes!==1)return json({error:"bom_activation_conflict"},409);
+ return json({data:{id,status:"ACTIVE"}});
+}
+
 async function listStyles(request, env, claims) {
   const result = await env.DB.prepare(
     "SELECT id, style_code, name, product_type, season, description, is_active FROM styles WHERE organization_id = ? ORDER BY style_code LIMIT 100"
