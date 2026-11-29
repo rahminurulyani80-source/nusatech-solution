@@ -494,6 +494,8 @@ async function createShipment(request,env,claims){
  const batch=await env.DB.prepare("SELECT id,customer_order_id,status FROM packing_batches WHERE organization_id=? AND id=?").bind(claims.organization_id,body.packing_batch_id).first();
  if(!batch)return json({error:"packing_batch_not_found"},404);
  if(batch.status!=="PACKED")return json({error:"packing_batch_not_complete"},409);
+ const existing=await env.DB.prepare("SELECT id FROM shipments WHERE organization_id=? AND packing_batch_id=? AND status<>'CANCELLED'").bind(claims.organization_id,batch.id).first();
+ if(existing)return json({error:"packing_batch_already_shipped"},409);
  const id=crypto.randomUUID();
  try{
   await env.DB.batch([
@@ -513,9 +515,9 @@ async function changeShipmentStatus(request,env,claims,id){
  const now=new Date().toISOString();
  const result=await env.DB.batch([
   env.DB.prepare("UPDATE shipments SET status=?,carrier=COALESCE(?,carrier),tracking_number=COALESCE(?,tracking_number),shipped_at=CASE WHEN ?='SHIPPED' THEN ? ELSE shipped_at END,delivered_at=CASE WHEN ?='DELIVERED' THEN ? ELSE delivered_at END WHERE organization_id=? AND id=? AND status=?").bind(body.status,body.carrier||null,body.tracking_number||null,body.status,now,body.status,now,claims.organization_id,id,before.status),
-  env.DB.prepare("UPDATE customer_orders SET status=?,updated_at=? WHERE organization_id=? AND id=? AND status='PACKING' AND ?='SHIPPED'").bind("SHIPPED",now,claims.organization_id,before.customer_order_id,body.status),
-  env.DB.prepare("UPDATE packing_batches SET status='SHIPPED' WHERE organization_id=? AND id=? AND status='PACKED' AND ?='SHIPPED'").bind(claims.organization_id,before.packing_batch_id,body.status),
-  env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,before_json,after_json,request_id) SELECT ?,?,?,?,'STATUS_CHANGE','shipment',?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify({status:before.status}),JSON.stringify({status:body.status,carrier:body.carrier||null,tracking_number:body.tracking_number||null}),requestId())
+  env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,before_json,after_json,request_id) SELECT ?,?,?,?,'STATUS_CHANGE','shipment',?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify({status:before.status}),JSON.stringify({status:body.status,carrier:body.carrier||null,tracking_number:body.tracking_number||null}),requestId()),
+  env.DB.prepare("UPDATE customer_orders SET status='SHIPPED',updated_at=? WHERE organization_id=? AND id=? AND status='PACKING' AND ?='SHIPPED'").bind(now,claims.organization_id,before.customer_order_id,body.status),
+  env.DB.prepare("UPDATE packing_batches SET status='SHIPPED' WHERE organization_id=? AND id=? AND status='PACKED' AND ?='SHIPPED'").bind(claims.organization_id,before.packing_batch_id,body.status)
  ]);
  if(result[0]?.meta?.changes!==1)return json({error:"shipment_status_conflict"},409);
  return json({data:{id,status:body.status}});
