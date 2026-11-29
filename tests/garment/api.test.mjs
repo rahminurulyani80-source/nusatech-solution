@@ -831,3 +831,10 @@ test("BOM activation retires previous active versions and audits the new version
  assert.ok(batch.statements[1].sql.includes("status='ACTIVE'"));
  assert.ok(batch.statements[2].sql.includes("'STATUS_CHANGE','style_bom'"));
 });
+test("customer order rejects duplicate size codes after trimming before any write", async () => {
+ const db=mockDb();
+ const accessToken=await token();
+ const response=await handleGarmentApi(request("/api/v1/garment/orders",{method:"POST",accessToken,body:{po_number:"PO-SIZE-DUP",buyer_id:"buyer-1",order_date:"2026-12-01",lines:[{style_id:"style-1",color_code:"BLK",color_name:"Black",quantity:20,sizes:[{size_code:"M",quantity:10},{size_code:" m ",quantity:10}]}]}}),{AUTH_SECRET:secret,DB:db});
+ assert.equal(response.status,422);
+ assert.equal(db.calls.some(call=>call.operation==="batch"),false);
+});
