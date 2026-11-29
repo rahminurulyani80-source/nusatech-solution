@@ -17,12 +17,13 @@ Password hashes use PBKDF2-HMAC-SHA-256 with 310,000 iterations. Access tokens e
 - `GET|POST /api/v1/garment/styles`
 - `GET|POST /api/v1/garment/orders`
 
-Protected routes require a signed HS256 JWT in the Authorization Bearer header. The token must include:
+Protected routes require a signed HS256 JWT in the Authorization Bearer header. The token includes:
 - `sub`: existing user ID in the same organization
 - `organization_id`: tenant ID
-- `exp`: expiration timestamp
-- `permissions`: route-specific permission strings
-- optional `branch_id`: branch ID belonging to the organization
+- `iat` and `exp`: issued-at and expiration timestamps
+- optional `branch_id`: branch context
+
+Permissions are deliberately not trusted from token claims; current permissions are reloaded from D1 on every protected request.
 
 Permission examples:
 - `garment:buyers:read`, `garment:buyers:write`
@@ -37,8 +38,9 @@ The Worker expects a Cloudflare D1 binding named `DB`. The existing Worker confi
 1. Create a separate D1 database under the approved Cloudflare account.
 2. Bind it to the Worker as `DB`.
 3. Add `AUTH_SECRET` as a Worker secret.
-4. Apply `apps/garment-management/migrations/0001_initial.sql` to that database.
-5. Verify the migration and API using a non-production test tenant first.
+4. Apply migrations `0001_initial.sql` and `0002_auth_sessions.sql`, then `seeders/0001_permissions.sql`.
+5. Bootstrap the first administrator securely using `docs/garment-setup-auth-deployment.md`.
+6. Verify the migration and API using a non-production test tenant first.
 
 No production database was created or modified by this work.
 
