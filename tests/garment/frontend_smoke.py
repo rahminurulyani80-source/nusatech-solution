@@ -54,7 +54,7 @@ assert "data-tab=\"suppliers\"" in html and "data-tab=\"materials\"" in html and
 assert "data-tab=\"inventory\"" in html and "/api/v1/garment/inventory/receipts" in script and "/api/v1/garment/inventory/issues" in script, "Inventory receipt/issue UI wiring missing"
 assert "data-tab=\"movements\"" in html and "/api/v1/garment/inventory/movements" in script, "Inventory movement history UI wiring missing"
 assert "data-tab=\"production\"" in html and "/api/v1/garment/production/orders" in script, "Production workflow UI wiring missing"
-assert "data-tab=\"qc\"" in html and "/api/v1/garment/qc/inspections" in script, "QC workflow UI wiring missing"
+assert "data-tab=\"qc\"" in html and "/api/v1/garment/qc/inspections" in script and "data-qc-resolve" in script, "QC workflow UI wiring missing"
 assert "data-tab=\"packing\"" in html and "/api/v1/garment/packing/batches" in script, "Packing workflow UI wiring missing"
 assert "data-tab=\"shipments\"" in html and "/api/v1/garment/shipments" in script, "Shipment workflow UI wiring missing"
 assert "data-tab=\"procurement\"" in html and "/api/v1/garment/procurement/purchase-orders" in script, "Supplier procurement UI wiring missing"
