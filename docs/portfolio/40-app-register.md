@@ -29,7 +29,7 @@ A committed source file or a passing syntax check alone does not satisfy DONE. I
 
 | # | Application | Status | Evidence / commit | Completion evidence |
 |---:|---|---|---|---|
-| 1 | Garment Management | PROSES | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 1 | Garment Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
 | 2 | Textile Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
 | 3 | Manufacturing ERP | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
 | 4 | Warehouse Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
@@ -82,4 +82,4 @@ A committed source file or a passing syntax check alone does not satisfy DONE. I
 
 Every progress report must identify actual work performed, files changed, commit SHA, tests actually executed and results, defects/blockers, and next steps. The 20 specialist titles are coordinated virtual work roles, not 20 independent agents or human employees. Daily automation is not continuous 24/7 execution.
 
-**Current verified state:** Garment Management is the first active development priority. All other applications remain BELUM MULAI until actual implementation work is evidenced. No application is declared DONE by this register.
+**Current verified state:** Garment Management is the first development priority; implementation source code has not yet been started. All other applications remain BELUM MULAI until actual implementation work is evidenced. No application is declared DONE by this register.
