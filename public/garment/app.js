@@ -1,0 +1,82 @@
+const $ = (id) => document.getElementById(id);
+const state = { tab:"orders", access:"", refresh:"", user:null, buyers:[], styles:[] };
+const config = {
+  orders:{title:"Daftar Pesanan",hint:"Purchase order pelanggan",path:"/api/v1/garment/orders",columns:[["po_number","Nomor PO"],["buyer_id","ID Buyer"],["order_date","Tanggal"],["status","Status"]]},
+  buyers:{title:"Data Buyer",hint:"Pelanggan dan pemesan",path:"/api/v1/garment/buyers",columns:[["code","Kode"],["name","Nama"],["email","Email"],["phone","Telepon"]]},
+  styles:{title:"Data Style",hint:"Master produk garment",path:"/api/v1/garment/styles",columns:[["style_code","Kode Style"],["name","Nama"],["product_type","Jenis"],["season","Musim"]]}
+};
+function showError(id,message){$(id).textContent=message;$(id).classList.remove("hidden")}
+function clearError(id){$(id).textContent="";$(id).classList.add("hidden")}
+async function api(path,{method="GET",body,auth=true}={}){
+ const headers={"content-type":"application/json"};if(auth&&state.access)headers.authorization="Bearer "+state.access;
+ const response=await fetch(path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),credentials:"same-origin"});
+ const data=await response.json().catch(()=>({error:"invalid_server_response"}));
+ if(response.status===401&&auth&&state.refresh){await renew();return api(path,{method,body,auth});}
+ if(!response.ok)throw new Error(data.error||"Permintaan gagal ("+response.status+")");
+ return data;
+}
+async function renew(){
+ const old=state.refresh;if(!old)throw new Error("Sesi berakhir. Silakan masuk kembali.");
+ const result=await api("/api/v1/auth/refresh",{method:"POST",body:{refresh_token:old},auth:false});
+ state.access=result.access_token;state.refresh=result.refresh_token;sessionStorage.setItem("garment_refresh",state.refresh);
+}
+function setLoggedIn(result){
+ state.access=result.access_token;state.refresh=result.refresh_token;state.user=result.user;
+ sessionStorage.setItem("garment_refresh",state.refresh);
+ $("loginPanel").classList.add("hidden");$("appPanel").classList.remove("hidden");$("logout").classList.remove("hidden");
+ $("welcome").textContent=result.user.full_name+" · "+result.user.email;
+}
+async function loadSession(){
+ const saved=sessionStorage.getItem("garment_refresh");if(!saved)return;
+ state.refresh=saved;
+ try{const result=await api("/api/v1/auth/refresh",{method:"POST",body:{refresh_token:saved},auth:false});setLoggedIn(result);await loadTab();}
+ catch{sessionStorage.removeItem("garment_refresh");state.refresh="";}
+}
+$("loginForm").addEventListener("submit",async(e)=>{
+ e.preventDefault();clearError("loginError");$("loginButton").disabled=true;
+ try{const result=await api("/api/v1/auth/login",{method:"POST",body:{email:$("email").value,password:$("password").value},auth:false});setLoggedIn(result);$("password").value="";await loadTab();}
+ catch(err){showError("loginError",err.message==="invalid_credentials"?"Email atau password tidak valid.":err.message);}
+ finally{$("loginButton").disabled=false;}
+});
+async function loadTab(){
+ const cfg=config[state.tab];$("sectionTitle").textContent=cfg.title;$("sectionHint").textContent=cfg.hint;clearError("dataError");
+ $("tableHead").innerHTML="<tr>"+cfg.columns.map(c=>"<th>"+c[1]+"</th>").join("")+"</tr>";
+ $("tableBody").innerHTML='<tr><td colspan="'+cfg.columns.length+'">Memuat…</td></tr>';
+ try{
+  const result=await api(cfg.path);const rows=result.data||[];
+  if(state.tab==="buyers")state.buyers=rows;if(state.tab==="styles")state.styles=rows;
+  $("tableBody").innerHTML=rows.length?rows.map(row=>"<tr>"+cfg.columns.map(c=>"<td>"+escapeHtml(row[c[0]]??"—")+"</td>").join("")+"</tr>").join(""):'<tr><td colspan="'+cfg.columns.length+'" class="muted">Belum ada data.</td></tr>';
+ }catch(err){$("tableBody").innerHTML="";showError("dataError",err.message);}
+}
+function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{state.tab=button.dataset.tab;document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b===button));loadTab();}));
+$("refresh").addEventListener("click",loadTab);
+$("logout").addEventListener("click",async()=>{try{await api("/api/v1/auth/logout",{method:"POST",body:{refresh_token:state.refresh},auth:false});}catch{}state.access="";state.refresh="";state.user=null;sessionStorage.removeItem("garment_refresh");$("appPanel").classList.add("hidden");$("logout").classList.add("hidden");$("loginPanel").classList.remove("hidden");});
+function field(label,name,type="text",required=true,options=null){
+ const wrapper=document.createElement("div");wrapper.className="field";const l=document.createElement("label");l.textContent=label;l.htmlFor="field_"+name;wrapper.append(l);
+ let el;if(options){el=document.createElement("select");el.innerHTML='<option value="">Pilih…</option>'+options.map(o=>'<option value="'+escapeHtml(o.value)+'">'+escapeHtml(o.label)+'</option>').join("");}
+ else{el=document.createElement("input");el.type=type;el.maxLength=type==="email"?254:160;if(type==="date")el.maxLength=10;}
+ el.id="field_"+name;el.name=name;el.required=required;wrapper.append(el);return wrapper;
+}
+$("addButton").addEventListener("click",async()=>{
+ $("entryFields").replaceChildren();$("entryForm").dataset.tab=state.tab;
+ if(state.tab==="buyers"){$("dialogTitle").textContent="Tambah Buyer";$("entryFields").append(field("Kode Buyer","code"),field("Nama Buyer","name"),field("Email","email","email",false),field("Telepon","phone","tel",false));}
+ if(state.tab==="styles"){$("dialogTitle").textContent="Tambah Style";$("entryFields").append(field("Kode Style","style_code"),field("Nama Style","name"),field("Jenis Produk","product_type","text",false),field("Musim","season","text",false));}
+ if(state.tab==="orders"){
+  if(!state.buyers.length||!state.styles.length){try{const [b,s]=await Promise.all([api(config.buyers.path),api(config.styles.path)]);state.buyers=b.data||[];state.styles=s.data||[];}catch(err){showError("dataError",err.message);return;}}
+  $("dialogTitle").textContent="Buat Pesanan";$("entryFields").append(field("Nomor PO","po_number"),field("Buyer","buyer_id","text",true,state.buyers.map(x=>({value:x.id,label:x.code+" — "+x.name}))),field("Tanggal Pesanan","order_date","date"),field("Style","style_id","text",true,state.styles.map(x=>({value:x.id,label:x.style_code+" — "+x.name}))),field("Kode Warna","color_code"),field("Nama Warna","color_name"),field("Jumlah","quantity","number"));
+  $("field_quantity").min="1";$("field_quantity").step="1";
+ }
+ $("entryDialog").showModal();
+});
+$("cancelDialog").addEventListener("click",()=>$("entryDialog").close());
+$("entryForm").addEventListener("submit",async(e)=>{
+ e.preventDefault();$("saveButton").disabled=true;const data=Object.fromEntries(new FormData(e.currentTarget).entries());
+ try{
+  let path=config[state.tab].path,body=data;
+  if(state.tab==="orders"){body={po_number:data.po_number,buyer_id:data.buyer_id,order_date:data.order_date,lines:[{style_id:data.style_id,color_code:data.color_code,color_name:data.color_name,quantity:Number(data.quantity),unit_price_minor:0}]};}
+  await api(path,{method:"POST",body});$("entryDialog").close();await loadTab();
+ }catch(err){showError("dataError",err.message);}
+ finally{$("saveButton").disabled=false;}
+});
+loadSession();
