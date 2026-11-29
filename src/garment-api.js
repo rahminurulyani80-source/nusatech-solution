@@ -303,6 +303,62 @@ async function archiveWarehouse(env,claims,id) {
   return json({data:{id,is_active:0}});
 }
 
+
+async function inventoryBalances(request,env,claims) {
+  const result=await env.DB.prepare(
+    "SELECT l.id AS lot_id,l.lot_number,l.material_id,m.code AS material_code,m.name AS material_name,l.warehouse_id,w.code AS warehouse_code,w.name AS warehouse_name,l.supplier_id,COALESCE(SUM(sm.quantity_delta),0) AS quantity_on_hand FROM inventory_lots l JOIN materials m ON m.organization_id=l.organization_id AND m.id=l.material_id JOIN warehouses w ON w.organization_id=l.organization_id AND w.id=l.warehouse_id LEFT JOIN stock_movements sm ON sm.organization_id=l.organization_id AND sm.lot_id=l.id WHERE l.organization_id=? GROUP BY l.id ORDER BY l.received_at DESC LIMIT 500"
+  ).bind(claims.organization_id).all();
+  return json({data:result.results||[]});
+}
+async function receiveInventory(request,env,claims) {
+  const body=await request.json().catch(()=>null);
+  const quantity=Number(body?.quantity);
+  if(!body||!validText(body.warehouse_id,80)||!validText(body.material_id,80)||!validText(body.lot_number,80)||
+     !isValidDate(body.received_at)||!Number.isFinite(quantity)||quantity<=0||quantity>100000000||
+     !validText(body.idempotency_key,120)||(body.supplier_id!=null&&!validText(body.supplier_id,80)))
+    return json({error:"validation_failed",fields:["warehouse_id","material_id","lot_number","received_at","quantity","idempotency_key"]},422);
+  const [warehouse,material]=await Promise.all([
+    env.DB.prepare("SELECT id FROM warehouses WHERE organization_id=? AND id=? AND is_active=1").bind(claims.organization_id,body.warehouse_id).first(),
+    env.DB.prepare("SELECT id FROM materials WHERE organization_id=? AND id=? AND is_active=1").bind(claims.organization_id,body.material_id).first()
+  ]);
+  if(!warehouse||!material)return json({error:"warehouse_or_material_not_found"},404);
+  if(body.supplier_id){
+    const supplier=await env.DB.prepare("SELECT id FROM suppliers WHERE organization_id=? AND id=? AND is_active=1").bind(claims.organization_id,body.supplier_id).first();
+    if(!supplier)return json({error:"supplier_not_found"},404);
+  }
+  const existing=await env.DB.prepare("SELECT id FROM inventory_lots WHERE organization_id=? AND warehouse_id=? AND material_id=? AND lot_number=?").bind(claims.organization_id,body.warehouse_id,body.material_id,body.lot_number.trim()).first();
+  const lotId=existing?.id||crypto.randomUUID();
+  const movementId=crypto.randomUUID();
+  try{
+    await env.DB.batch([
+      env.DB.prepare("INSERT OR IGNORE INTO inventory_lots(id,organization_id,warehouse_id,material_id,lot_number,received_at,supplier_id) VALUES(?,?,?,?,?,?,?)").bind(lotId,claims.organization_id,body.warehouse_id,body.material_id,body.lot_number.trim(),body.received_at,body.supplier_id||null),
+      env.DB.prepare("INSERT INTO stock_movements(id,organization_id,lot_id,movement_type,quantity_delta,reference_type,reference_id,idempotency_key,posted_by) VALUES(?,?,?,'RECEIPT',?,'RECEIPT',?,?,?)").bind(movementId,claims.organization_id,lotId,quantity,body.reference_id||movementId,body.idempotency_key.trim(),claims.sub),
+      env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,after_json,request_id) VALUES(?,?,?,?, 'RECEIPT','inventory_lot',?,?,?)").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,lotId,JSON.stringify({movement_id:movementId,quantity,lot_number:body.lot_number.trim(),material_id:body.material_id,warehouse_id:body.warehouse_id}),requestId())
+    ]);
+  }catch(error){if(String(error).includes("UNIQUE"))return json({error:"duplicate_idempotency_key_or_lot"},409);throw error;}
+  return json({data:{lot_id:lotId,movement_id:movementId,quantity_delta:quantity}},201);
+}
+async function issueInventory(request,env,claims) {
+  const body=await request.json().catch(()=>null);
+  const quantity=Number(body?.quantity);
+  if(!body||!validText(body.lot_id,80)||!Number.isFinite(quantity)||quantity<=0||quantity>100000000||
+     !validText(body.idempotency_key,120)||!validText(body.reference_type,40)||!validText(body.reference_id,100))
+    return json({error:"validation_failed",fields:["lot_id","quantity","idempotency_key","reference_type","reference_id"]},422);
+  const lot=await env.DB.prepare("SELECT id FROM inventory_lots WHERE organization_id=? AND id=?").bind(claims.organization_id,body.lot_id).first();
+  if(!lot)return json({error:"lot_not_found"},404);
+  const movementId=crypto.randomUUID();
+  try{
+    const results=await env.DB.batch([
+      env.DB.prepare("INSERT INTO stock_movements(id,organization_id,lot_id,movement_type,quantity_delta,reference_type,reference_id,idempotency_key,posted_by) SELECT ?,?,?, 'ISSUE', ?,?,?,?,? WHERE COALESCE((SELECT SUM(quantity_delta) FROM stock_movements WHERE organization_id=? AND lot_id=?),0) >= ?")
+        .bind(movementId,claims.organization_id,body.lot_id,-quantity,body.reference_type.trim(),body.reference_id.trim(),body.idempotency_key.trim(),claims.sub,claims.organization_id,body.lot_id,quantity),
+      env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,after_json,request_id) SELECT ?,?,?,?,'ISSUE','inventory_lot',?,?,? WHERE changes()=1")
+        .bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,body.lot_id,JSON.stringify({movement_id:movementId,quantity,reference_type:body.reference_type.trim(),reference_id:body.reference_id.trim()}),requestId())
+    ]);
+    if(results[0]?.meta?.changes!==1)return json({error:"insufficient_stock_or_duplicate_request"},409);
+  }catch(error){if(String(error).includes("UNIQUE"))return json({error:"duplicate_idempotency_key"},409);throw error;}
+  return json({data:{movement_id:movementId,lot_id:body.lot_id,quantity_delta:-quantity}},201);
+}
+
 async function listStyles(request, env, claims) {
   const result = await env.DB.prepare(
     "SELECT id, style_code, name, product_type, season, description FROM styles WHERE organization_id = ? ORDER BY style_code LIMIT 100"
