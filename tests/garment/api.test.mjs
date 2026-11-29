@@ -739,6 +739,7 @@ test("QC inspection must reconcile accepted and rejected quantities against comp
  const accessToken=await token();
  const response=await handleGarmentApi(request("/api/v1/garment/qc/inspections",{method:"POST",accessToken,body:{production_order_id:"job-1",inspection_number:"QC-001",inspected_quantity:60,accepted_quantity:58,rejected_quantity:2,result:"HOLD"}}),{AUTH_SECRET:secret,DB:db});
  assert.equal(response.status,201);
+ assert.ok(db.calls.some(call=>call.sql?.includes("UPDATE customer_orders SET status='QC_HOLD'")));
  const insert=db.calls.find(call=>call.sql?.includes("INSERT INTO qc_inspections"));
  assert.equal(insert.values[4],60);
  assert.equal(insert.values[5]+insert.values[6],60);
@@ -812,4 +813,21 @@ test("production material issue cannot exceed the active BOM allowance", async (
  const response=await handleGarmentApi(request("/api/v1/garment/inventory/issues",{method:"POST",accessToken,body:{lot_id:"lot-1",quantity:20,idempotency_key:"issue-bom-1",reference_type:"PRODUCTION",reference_id:"job-1"}}),{AUTH_SECRET:secret,DB:db});
  assert.equal(response.status,409);
  assert.equal(db.calls.some(call=>call.operation==="batch"),false);
+});
+test("production planning is blocked when the style has no active BOM", async () => {
+ const db=mockDb({firstRows:{productionLine:{id:"line-1",order_id:"order-1",style_id:"style-1",quantity:100,status:"APPROVED"}}});
+ const accessToken=await token();
+ const response=await handleGarmentApi(request("/api/v1/garment/production/orders",{method:"POST",accessToken,body:{order_line_id:"line-1",job_number:"JOB-NOBOM",planned_quantity:50,planned_start_date:"2026-12-01",planned_end_date:"2026-12-15"}}),{AUTH_SECRET:secret,DB:db});
+ assert.equal(response.status,409);
+ assert.equal(db.calls.some(call=>call.operation==="batch"),false);
+});
+test("BOM activation retires previous active versions and audits the new version", async () => {
+ const db=mockDb({firstRows:{bom:{id:"bom-2",style_id:"style-1",status:"DRAFT"},bomLines:{total:2}}});
+ const accessToken=await token();
+ const response=await handleGarmentApi(request("/api/v1/garment/boms/bom-2/activate",{method:"POST",accessToken}),{AUTH_SECRET:secret,DB:db});
+ assert.equal(response.status,200);
+ const batch=db.calls.find(call=>call.operation==="batch");
+ assert.ok(batch.statements[0].sql.includes("status='OBSOLETE'"));
+ assert.ok(batch.statements[1].sql.includes("status='ACTIVE'"));
+ assert.ok(batch.statements[2].sql.includes("'STATUS_CHANGE','style_bom'"));
 });
