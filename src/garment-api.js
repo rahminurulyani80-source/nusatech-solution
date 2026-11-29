@@ -546,6 +546,20 @@ export async function handleGarmentApi(request, env) {
   if (url.pathname === "/api/v1/auth/logout" && method === "POST") return logout(request, env);
   const buyerUpdate = /^\/api\/v1\/garment\/buyers\/([A-Za-z0-9-]+)$/.exec(url.pathname);
   const styleUpdate = /^\/api\/v1\/garment\/styles\/([A-Za-z0-9-]+)$/.exec(url.pathname);
+  const supplierUpdate = /^\/api\/v1\/garment\/suppliers\/([A-Za-z0-9-]+)$/.exec(url.pathname);
+  const supplierArchive = /^\/api\/v1\/garment\/suppliers\/([A-Za-z0-9-]+)\/archive$/.exec(url.pathname);
+  if (supplierArchive && method === "POST") {
+    const auth = await authenticate(request, env, "garment:suppliers:write");
+    if (auth.error) return auth.error;
+    try { return await archiveSupplier(env, auth.claims, supplierArchive[1]); }
+    catch { return json({ error: "internal_error", request_id: requestId() }, 500); }
+  }
+  if (supplierUpdate && method === "PATCH") {
+    const auth = await authenticate(request, env, "garment:suppliers:write");
+    if (auth.error) return auth.error;
+    try { return await updateSupplier(request, env, auth.claims, supplierUpdate[1]); }
+    catch { return json({ error: "internal_error", request_id: requestId() }, 500); }
+  }
   if (buyerUpdate && method === "PATCH") {
     const auth = await authenticate(request, env, "garment:buyers:write");
     if (auth.error) return auth.error;
