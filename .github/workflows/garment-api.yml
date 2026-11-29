@@ -4,6 +4,10 @@ on:
   push:
     paths:
       - "src/garment-api.js"
+      - "src/garment-auth.js"
+      - "public/garment/**"
+      - "scripts/hash-garment-password.mjs"
+      - "package.json"
       - "tests/garment/api.test.mjs"
       - ".github/workflows/garment-api.yml"
   pull_request:
