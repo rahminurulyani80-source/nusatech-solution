@@ -373,15 +373,17 @@ async function listProductionOrders(request,env,claims){
 async function createProductionOrder(request,env,claims){
  const body=await request.json().catch(()=>null), qty=Number(body?.planned_quantity);
  if(!body||!validText(body.order_line_id,80)||!validText(body.job_number,60)||!Number.isSafeInteger(qty)||qty<=0||!isValidDate(body.planned_start_date)||!isValidDate(body.planned_end_date)||body.planned_end_date<body.planned_start_date)return json({error:"validation_failed"},422);
- const line=await env.DB.prepare("SELECT l.id,l.order_id,l.quantity,o.status FROM customer_order_lines l JOIN customer_orders o ON o.organization_id=l.organization_id AND o.id=l.order_id WHERE l.organization_id=? AND l.id=?").bind(claims.organization_id,body.order_line_id).first();
+ const line=await env.DB.prepare("SELECT l.id,l.order_id,l.style_id,l.quantity,o.status FROM customer_order_lines l JOIN customer_orders o ON o.organization_id=l.organization_id AND o.id=l.order_id WHERE l.organization_id=? AND l.id=?").bind(claims.organization_id,body.order_line_id).first();
  if(!line)return json({error:"order_line_not_found"},404);
+ const activeBom=await env.DB.prepare("SELECT id FROM style_boms WHERE organization_id=? AND style_id=? AND status='ACTIVE'").bind(claims.organization_id,line.style_id).first();
+
  if(!["APPROVED","IN_PRODUCTION"].includes(line.status))return json({error:"order_not_approved_for_production"},409);
  const reserved=await env.DB.prepare("SELECT COALESCE(SUM(CASE WHEN status='COMPLETED' THEN produced_quantity ELSE planned_quantity END),0) AS total FROM production_orders WHERE organization_id=? AND order_line_id=? AND status<>'CANCELLED'").bind(claims.organization_id,body.order_line_id).first();
  if(Number(reserved?.total||0)+qty>line.quantity)return json({error:"planned_quantity_exceeds_order"},409);
  const id=crypto.randomUUID();
  try{
   await env.DB.batch([
-   env.DB.prepare("INSERT INTO production_orders(id,organization_id,branch_id,customer_order_id,order_line_id,job_number,planned_quantity,planned_start_date,planned_end_date,created_by) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(id,claims.organization_id,claims.branch_id||null,line.order_id,body.order_line_id,body.job_number.trim(),qty,body.planned_start_date,body.planned_end_date,claims.sub),
+   env.DB.prepare("INSERT INTO production_orders(id,organization_id,branch_id,customer_order_id,order_line_id,job_number,planned_quantity,planned_start_date,planned_end_date,created_by,bom_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)").bind(id,claims.organization_id,claims.branch_id||null,line.order_id,body.order_line_id,body.job_number.trim(),qty,body.planned_start_date,body.planned_end_date,claims.sub,activeBom?.id||null),
    env.DB.prepare("UPDATE customer_orders SET status='IN_PRODUCTION',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE organization_id=? AND id=? AND status='APPROVED'").bind(claims.organization_id,line.order_id),
    env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,after_json,request_id) VALUES(?,?,?,?, 'CREATE','production_order',?,?,?)").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify({job_number:body.job_number.trim(),order_line_id:body.order_line_id,planned_quantity:qty}),requestId())
   ]);
