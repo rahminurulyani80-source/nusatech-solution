@@ -134,6 +134,90 @@ async function archiveStyle(env, claims, styleId) {
   return json({ data: { id: styleId, is_active: 0 } });
 }
 
+
+async function listSuppliers(request, env, claims) {
+  const url = new URL(request.url);
+  const requestedLimit = Number(url.searchParams.get("limit") || 50);
+  const limit = Number.isSafeInteger(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 100) : 50;
+  const result = await env.DB.prepare(
+    "SELECT id, code, name, email, phone, is_active, created_at FROM suppliers WHERE organization_id = ? ORDER BY name LIMIT ?"
+  ).bind(claims.organization_id, limit).all();
+  return json({ data: result.results || [] });
+}
+
+async function createSupplier(request, env, claims) {
+  const body = await request.json().catch(() => null);
+  const email = typeof body?.email === "string" && body.email.trim() ? body.email.trim() : null;
+  const phone = typeof body?.phone === "string" && body.phone.trim() ? body.phone.trim() : null;
+  if (!body || !validText(body.code, 40) || !validText(body.name, 160) ||
+      (body.email != null && typeof body.email !== "string") ||
+      (body.phone != null && typeof body.phone !== "string") ||
+      (email != null && !validEmail(email)) || (phone != null && phone.length > 40)) {
+    return json({ error: "validation_failed", fields: ["code", "name", "email", "phone"] }, 422);
+  }
+  const id = crypto.randomUUID();
+  try {
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO suppliers (id, organization_id, code, name, email, phone) VALUES (?, ?, ?, ?, ?, ?)")
+        .bind(id, claims.organization_id, body.code.trim(), body.name.trim(), email, phone),
+      env.DB.prepare("INSERT INTO audit_logs (id, organization_id, branch_id, actor_user_id, action, entity_type, entity_id, after_json, request_id) VALUES (?, ?, ?, ?, 'CREATE', 'supplier', ?, ?, ?)")
+        .bind(crypto.randomUUID(), claims.organization_id, claims.branch_id || null, claims.sub, id,
+          JSON.stringify({ code: body.code.trim(), name: body.name.trim(), email, phone }), requestId())
+    ]);
+  } catch (error) {
+    if (String(error).includes("UNIQUE")) return json({ error: "supplier_code_exists" }, 409);
+    throw error;
+  }
+  return json({ data: { id, code: body.code.trim(), name: body.name.trim(), email, phone } }, 201);
+}
+
+async function updateSupplier(request, env, claims, supplierId) {
+  const body = await request.json().catch(() => null);
+  const email = typeof body?.email === "string" && body.email.trim() ? body.email.trim() : null;
+  const phone = typeof body?.phone === "string" && body.phone.trim() ? body.phone.trim() : null;
+  if (!body || !validText(body.code, 40) || !validText(body.name, 160) ||
+      (body.email != null && typeof body.email !== "string") || (body.phone != null && typeof body.phone !== "string") ||
+      (email != null && !validEmail(email)) || (phone != null && phone.length > 40)) {
+    return json({ error: "validation_failed", fields: ["code", "name", "email", "phone"] }, 422);
+  }
+  const before = await env.DB.prepare("SELECT id, code, name, email, phone, is_active FROM suppliers WHERE organization_id = ? AND id = ? LIMIT 1")
+    .bind(claims.organization_id, supplierId).first();
+  if (!before) return json({ error: "supplier_not_found" }, 404);
+  if (before.is_active !== 1) return json({ error: "supplier_archived" }, 409);
+  try {
+    const results = await env.DB.batch([
+      env.DB.prepare("UPDATE suppliers SET code = ?, name = ?, email = ?, phone = ? WHERE organization_id = ? AND id = ? AND is_active = 1")
+        .bind(body.code.trim(), body.name.trim(), email, phone, claims.organization_id, supplierId),
+      env.DB.prepare("INSERT INTO audit_logs (id, organization_id, branch_id, actor_user_id, action, entity_type, entity_id, before_json, after_json, request_id) SELECT ?, ?, ?, ?, 'UPDATE', 'supplier', ?, ?, ?, ? WHERE changes() = 1")
+        .bind(crypto.randomUUID(), claims.organization_id, claims.branch_id || null, claims.sub, supplierId,
+          JSON.stringify({ code: before.code, name: before.name, email: before.email, phone: before.phone }),
+          JSON.stringify({ code: body.code.trim(), name: body.name.trim(), email, phone }), requestId())
+    ]);
+    if (results[0]?.meta?.changes !== 1) return json({ error: "supplier_update_conflict" }, 409);
+  } catch (error) {
+    if (String(error).includes("UNIQUE")) return json({ error: "supplier_code_exists" }, 409);
+    throw error;
+  }
+  return json({ data: { id: supplierId, code: body.code.trim(), name: body.name.trim(), email, phone } });
+}
+
+async function archiveSupplier(env, claims, supplierId) {
+  const before = await env.DB.prepare("SELECT id, code, name, is_active FROM suppliers WHERE organization_id = ? AND id = ? LIMIT 1")
+    .bind(claims.organization_id, supplierId).first();
+  if (!before) return json({ error: "supplier_not_found" }, 404);
+  if (before.is_active !== 1) return json({ error: "supplier_already_archived" }, 409);
+  const results = await env.DB.batch([
+    env.DB.prepare("UPDATE suppliers SET is_active = 0 WHERE organization_id = ? AND id = ? AND is_active = 1")
+      .bind(claims.organization_id, supplierId),
+    env.DB.prepare("INSERT INTO audit_logs (id, organization_id, branch_id, actor_user_id, action, entity_type, entity_id, before_json, after_json, request_id) SELECT ?, ?, ?, ?, 'ARCHIVE', 'supplier', ?, ?, ?, ? WHERE changes() = 1")
+      .bind(crypto.randomUUID(), claims.organization_id, claims.branch_id || null, claims.sub, supplierId,
+        JSON.stringify({ code: before.code, name: before.name, is_active: 1 }),
+        JSON.stringify({ code: before.code, name: before.name, is_active: 0 }), requestId())
+  ]);
+  if (results[0]?.meta?.changes !== 1) return json({ error: "supplier_archive_conflict" }, 409);
+  return json({ data: { id: supplierId, is_active: 0 } });
+}
+
 async function listStyles(request, env, claims) {
   const result = await env.DB.prepare(
     "SELECT id, style_code, name, product_type, season, description FROM styles WHERE organization_id = ? ORDER BY style_code LIMIT 100"
@@ -510,6 +594,7 @@ export async function handleGarmentApi(request, env) {
   }
   const routes = {
     "/api/v1/garment/buyers": { GET: ["garment:buyers:read", listBuyers], POST: ["garment:buyers:write", createBuyer] },
+    "/api/v1/garment/suppliers": { GET: ["garment:suppliers:read", listSuppliers], POST: ["garment:suppliers:write", createSupplier] },
     "/api/v1/garment/styles": { GET: ["garment:styles:read", listStyles], POST: ["garment:styles:write", createStyle] },
     "/api/v1/garment/orders": { GET: ["garment:orders:read", listOrders], POST: ["garment:orders:write", createOrder] }
   };
