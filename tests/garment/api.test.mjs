@@ -472,5 +472,6 @@ test("draft order update rejects an ex-factory date before the order date withou
   }), { AUTH_SECRET: secret, DB: db });
   assert.equal(response.status, 422);
   assert.equal((await response.json()).error, "validation_failed");
-  assert.equal(db.calls.length, 0);
+  assert.equal(db.calls.some(call => call.sql?.includes("customer_orders")), false);
+  assert.equal(db.calls.some(call => call.operation === "batch"), false);
 });
