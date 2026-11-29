@@ -30,5 +30,7 @@ jobs:
           python-version: "3.12"
       - name: Validate database migrations and tenant constraints
         run: python tests/garment/schema_smoke.py
+      - name: Validate frontend JavaScript syntax
+        run: node --check public/garment/app.js
       - name: Validate frontend structure and API wiring
         run: python tests/garment/frontend_smoke.py
