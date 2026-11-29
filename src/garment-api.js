@@ -383,6 +383,7 @@ async function createProductionOrder(request,env,claims){
  const line=await env.DB.prepare("SELECT l.id,l.order_id,l.style_id,l.quantity,o.status FROM customer_order_lines l JOIN customer_orders o ON o.organization_id=l.organization_id AND o.id=l.order_id WHERE l.organization_id=? AND l.id=?").bind(claims.organization_id,body.order_line_id).first();
  if(!line)return json({error:"order_line_not_found"},404);
  const activeBom=await env.DB.prepare("SELECT id FROM style_boms WHERE organization_id=? AND style_id=? AND status='ACTIVE'").bind(claims.organization_id,line.style_id).first();
+ if(!activeBom)return json({error:"active_style_bom_required"},409);
 
  if(!["APPROVED","IN_PRODUCTION"].includes(line.status))return json({error:"order_not_approved_for_production"},409);
  const reserved=await env.DB.prepare("SELECT COALESCE(SUM(CASE WHEN status='COMPLETED' THEN produced_quantity ELSE planned_quantity END),0) AS total FROM production_orders WHERE organization_id=? AND order_line_id=? AND status<>'CANCELLED'").bind(claims.organization_id,body.order_line_id).first();
