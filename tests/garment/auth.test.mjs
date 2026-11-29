@@ -137,7 +137,7 @@ test("refresh rotates the token and rejects replay of the previous token", async
 
 test("logout revokes refresh token", async () => {
   const user = { id: "u-1", organization_id: "org-1", branch_id: null, email: "admin@example.test",
-    full_name: "Admin", password_hash: "unused", is_active: 1, locked_until: null };
+    full_name: "Admin", password_hash: await passwordHash("unused"), is_active: 1, locked_until: null };
   const DB = makeDb(user);
   const loggedIn = await (await login(req("/api/v1/auth/login", { email: user.email, password: "unused" }), { DB, AUTH_SECRET: secret })).json();
   const response = await logout(req("/api/v1/auth/logout", { refresh_token: loggedIn.refresh_token }), { DB });
