@@ -46,6 +46,7 @@ function mockDb({ rows = [], permissions = ["garment:buyers:read", "garment:buye
               calls.push({ sql, values, operation: "first" });
               if (sql.includes("SELECT id, code, name, email, phone FROM buyers")) return firstRows.buyer || null;
               if (sql.includes("SELECT id, code, name, is_active FROM buyers")) return firstRows.archiveBuyer || null;
+              if (sql.includes("SELECT id, style_code, name, is_active FROM styles")) return firstRows.archiveStyle || null;
               if (sql.includes("SELECT id, style_code, name, product_type, season, description FROM styles")) return firstRows.style || null;
               if (sql.includes("SELECT id, status FROM customer_orders")) return firstRows.orderStatus || null;
               if (sql.includes("SELECT id, po_number, buyer_id, order_date, ex_factory_date, currency_code, status, notes FROM customer_orders")) return firstRows.orderEdit || null;
@@ -523,5 +524,54 @@ test("buyer archive requires buyer-write permission before reading buyer data", 
   }), { AUTH_SECRET: secret, DB: db });
   assert.equal(response.status, 403);
   assert.equal(db.calls.some(call => call.sql?.includes("SELECT id, code, name, is_active FROM buyers")), false);
+  assert.equal(db.calls.some(call => call.operation === "batch"), false);
+});
+
+test("style archive is tenant-scoped and records an audit event atomically", async () => {
+  const db = mockDb({ firstRows: { archiveStyle: { id: "style-1", style_code: "ST-01", name: "Style One", is_active: 1 } } });
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/styles/style-1/archive", {
+    method: "POST", accessToken
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).data, { id: "style-1", is_active: 0 });
+  const batch = db.calls.find(call => call.operation === "batch");
+  assert.ok(batch);
+  assert.ok(batch.statements[0].sql.includes("WHERE organization_id = ? AND id = ? AND is_active = 1"));
+  assert.equal(batch.statements[0].values[0], "org-1");
+  assert.equal(batch.statements[0].values[1], "style-1");
+  assert.ok(batch.statements[1].sql.includes("'ARCHIVE', 'style'"));
+});
+
+test("style archive returns not found outside the authenticated tenant", async () => {
+  const db = mockDb({ firstRows: { archiveStyle: null } });
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/styles/foreign-style/archive", {
+    method: "POST", accessToken
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 404);
+  assert.equal(db.calls.some(call => call.operation === "batch"), false);
+});
+
+test("style archive rejects already archived styles without another write", async () => {
+  const db = mockDb({ firstRows: { archiveStyle: { id: "style-1", style_code: "ST-01", name: "Style One", is_active: 0 } } });
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/styles/style-1/archive", {
+    method: "POST", accessToken
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 409);
+  assert.equal(db.calls.some(call => call.operation === "batch"), false);
+});
+
+test("style archive requires style-write permission before reading style data", async () => {
+  const db = mockDb({ permissions: ["garment:styles:read"], firstRows: {
+    archiveStyle: { id: "style-1", style_code: "ST-01", name: "Style One", is_active: 1 }
+  } });
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/styles/style-1/archive", {
+    method: "POST", accessToken
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 403);
+  assert.equal(db.calls.some(call => call.sql?.includes("SELECT id, style_code, name, is_active FROM styles")), false);
   assert.equal(db.calls.some(call => call.operation === "batch"), false);
 });
