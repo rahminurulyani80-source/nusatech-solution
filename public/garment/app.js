@@ -201,6 +201,23 @@ $("addButton").addEventListener("click",async()=>{
  if(state.tab==="shipments"){
   $("dialogTitle").textContent="Buat Shipment";
   $("entryFields").append(field("ID Batch Packing","packing_batch_id"),field("Nomor Shipment","shipment_number"));
+ } if(state.tab==="procurement"){
+  try{
+   const [sup,wh,mat]=await Promise.all([api(config.suppliers.path),api(config.warehouses.path),api(config.materials.path)]);
+   state.suppliers=sup.data||[];state.warehouses=wh.data||[];state.materials=mat.data||[];
+   $("dialogTitle").textContent="Buat Purchase Order Supplier";
+   $("entryFields").append(field("Supplier","supplier_id","text",true,state.suppliers.filter(x=>x.is_active!==0).map(x=>({value:x.id,label:x.code+" — "+x.name}))),field("Gudang Tujuan","warehouse_id","text",true,state.warehouses.filter(x=>x.is_active!==0).map(x=>({value:x.id,label:x.code+" — "+x.name}))),field("Nomor PO","po_number"),field("Tanggal PO","order_date","date"),field("Tanggal Kedatangan","expected_date","date",false),field("Material","material_id","text",true,state.materials.filter(x=>x.is_active!==0).map(x=>({value:x.id,label:x.code+" — "+x.name}))),field("Jumlah Pesan","ordered_quantity","number"),field("Harga Satuan (minor)","unit_cost_minor","number"));
+   $("field_ordered_quantity").min="0.0001";$("field_ordered_quantity").step="any";$("field_unit_cost_minor").min="0";$("field_unit_cost_minor").step="1";
+  }catch(err){showError("dataError",err.message);return;}
+ }
+ if(state.tab==="boms"){
+  try{
+   const [sty,mat]=await Promise.all([api(config.styles.path),api(config.materials.path)]);
+   state.styles=sty.data||[];state.materials=mat.data||[];
+   $("dialogTitle").textContent="Buat Bill of Materials";
+   $("entryFields").append(field("Style","style_id","text",true,state.styles.filter(x=>x.is_active!==0).map(x=>({value:x.id,label:x.style_code+" — "+x.name}))),field("Versi BOM","version"),field("Tanggal Efektif","effective_from","date",false),field("Material","material_id","text",true,state.materials.filter(x=>x.is_active!==0).map(x=>({value:x.id,label:x.code+" — "+x.name}))),field("Kebutuhan per Unit","quantity_per_unit","number"),field("Waste (%)","wastage_percent","number"));
+   $("field_quantity_per_unit").min="0.0001";$("field_quantity_per_unit").step="any";$("field_wastage_percent").min="0";$("field_wastage_percent").max="100";$("field_wastage_percent").step="any";
+  }catch(err){showError("dataError",err.message);return;}
  }
 
  if(state.tab==="inventory"){
@@ -225,6 +242,8 @@ $("entryForm").addEventListener("submit",async(e)=>{
  e.preventDefault();$("saveButton").disabled=true;const data=Object.fromEntries(new FormData(e.currentTarget).entries());
  try{
   let path=config[state.tab].path,body=data,method="POST";
+  if(state.tab==="procurement"){body={supplier_id:data.supplier_id,warehouse_id:data.warehouse_id,po_number:data.po_number,order_date:data.order_date,expected_date:data.expected_date||null,lines:[{material_id:data.material_id,ordered_quantity:Number(data.ordered_quantity),unit_cost_minor:Number(data.unit_cost_minor)}]};}
+  if(state.tab==="boms"){body={style_id:data.style_id,version:data.version,effective_from:data.effective_from||null,lines:[{material_id:data.material_id,quantity_per_unit:Number(data.quantity_per_unit),wastage_percent:Number(data.wastage_percent||0)}]};}
   if(state.tab==="inventory"){path="/api/v1/garment/inventory/receipts";body={warehouse_id:data.warehouse_id,material_id:data.material_id,lot_number:data.lot_number,received_at:data.received_at,quantity:Number(data.quantity),idempotency_key:crypto.randomUUID()};}
   if(state.tab==="orders"){body={po_number:data.po_number,buyer_id:data.buyer_id,order_date:data.order_date,lines:[{style_id:data.style_id,color_code:data.color_code,color_name:data.color_name,quantity:Number(data.quantity),unit_price_minor:0}]};}
   if(state.tab!=="orders"&&$("entryForm").dataset.mode==="edit"){path+="/"+encodeURIComponent($("entryForm").dataset.recordId);method="PATCH";}
