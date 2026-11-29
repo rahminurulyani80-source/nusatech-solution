@@ -724,7 +724,7 @@ test("production job rejects planned quantity beyond remaining order quantity", 
  assert.equal(db.calls.some(call=>call.operation==="batch"),false);
 });
 test("QC inspection must reconcile accepted and rejected quantities against completed production", async () => {
- const db=mockDb({firstRows:{productionJob:{id:"job-1",status:"COMPLETED",produced_quantity:80},qcTotals:{inspected:20}}});
+ const db=mockDb({firstRows:{productionJob:{id:"job-1",customer_order_id:"order-1",status:"COMPLETED",produced_quantity:80},qcTotals:{inspected:20}}});
  const accessToken=await token();
  const response=await handleGarmentApi(request("/api/v1/garment/qc/inspections",{method:"POST",accessToken,body:{production_order_id:"job-1",inspection_number:"QC-001",inspected_quantity:60,accepted_quantity:58,rejected_quantity:2,result:"HOLD"}}),{AUTH_SECRET:secret,DB:db});
  assert.equal(response.status,201);
