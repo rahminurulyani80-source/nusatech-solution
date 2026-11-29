@@ -12,7 +12,8 @@ Apply the SQL files in numeric order to a disposable D1 database, then seed the 
 4. `apps/garment-management/migrations/0004_warehouse_lifecycle.sql`
 5. `apps/garment-management/migrations/0005_production_qc_packing_shipment.sql`
 6. `apps/garment-management/migrations/0006_procurement_bom.sql`
-7. `apps/garment-management/seeders/0001_permissions.sql`
+7. `apps/garment-management/migrations/0007_finished_goods_inventory.sql`
+8. `apps/garment-management/seeders/0001_permissions.sql`
 
 Use the actual approved D1 database name and ID. The repository's root `wrangler.toml` does not yet contain a D1 binding; do not deploy the app with a placeholder ID.
 
@@ -36,13 +37,13 @@ Create a BOM version for a style with material components, quantity per finished
 - Create production jobs against an order line. An active style BOM is required; planned quantities cannot exceed the remaining order quantity.
 - Start the production job.
 - Issue material by lot with `reference_type=PRODUCTION` and `reference_id=<production job id>`. Stock cannot go negative. If the job has a BOM, only BOM materials can be issued and cumulative issue quantity is limited by planned output × BOM usage × wastage.
-- Complete the job with an actual produced quantity not greater than its plan.
+- Complete the job with an actual produced quantity not greater than its plan. Completion creates a finished-goods lot and a positive finished-goods inventory movement in the selected output warehouse.
 
 ### 5. Quality Control
 Record QC inspections only against completed production jobs. Inspected quantity must reconcile exactly to accepted plus rejected quantity and cannot exceed production output. PASS quantities count toward packing; HOLD/FAIL put the customer order on QC hold. After rework, an authorized QC user can resolve that inspection to PASS; the before/after result is audited. When PASS inspections cover the entire ordered quantity, the order can return to the production-ready state.
 
 ### 6. Packing and finished goods
-Create a packing batch only after QC PASS accepted quantities cover all order lines. Add cartons and carton items; carton quantities cannot exceed QC-accepted quantities. A batch can be marked PACKED only after its packed quantity covers the entire customer order quantity.
+Create a packing batch only after QC PASS accepted quantities cover all order lines. Add cartons and carton items; carton quantities cannot exceed QC-accepted quantities or the available QC-released finished-goods lot balance. Packing posts negative finished-goods movements against the consumed lots. A batch can be marked PACKED only after its packed quantity covers the entire customer order quantity.
 
 ### 7. Shipment and delivery
 Create a shipment only from a PACKED batch. Dispatch requires carrier and tracking number. Delivery confirmation moves the shipment to DELIVERED and closes the customer order. Manual order status changes cannot bypass the packing/shipment status gates.
@@ -57,7 +58,7 @@ All routes are under `/api/v1/garment` and require authenticated, permission-che
 | Orders | `GET/POST /orders`, `GET /orders/:id`, `PATCH /orders/:id`, `PATCH /orders/:id/status` |
 | Procurement | `GET/POST /procurement/purchase-orders`, `PATCH /procurement/purchase-orders/:id/status` |
 | BOM | `GET/POST /boms`, `POST /boms/:id/activate` |
-| Inventory | `GET /inventory/balances`, `GET /inventory/movements`, `POST /inventory/receipts`, `POST /inventory/issues` |
+| Inventory | `GET /inventory/balances`, `GET /inventory/finished-goods`, `GET /inventory/movements`, `POST /inventory/receipts`, `POST /inventory/issues` |
 | Production | `GET/POST /production/orders`, `PATCH /production/orders/:id/status` |
 | QC | `GET/POST /qc/inspections` |
 | Packing | `GET /packing/batches`, `POST /packing/batches`, `GET/POST /packing/batches/:id/cartons`, `PATCH /packing/batches/:id/status` |
