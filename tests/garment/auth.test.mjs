@@ -98,7 +98,7 @@ function req(path, body) {
 test("login verifies PBKDF2 password and creates opaque refresh session", async () => {
   const user = { id: "u-1", organization_id: "org-1", branch_id: null, email: "admin@example.test",
     full_name: "Admin", password_hash: await passwordHash("A-very-strong-password-123!"),
-    is_active: 1, locked_until: null };
+    is_active: 1, organization_active: 1, locked_until: null };
   const DB = makeDb(user);
   const response = await login(req("/api/v1/auth/login", { email: user.email, password: "A-very-strong-password-123!" }), { DB, AUTH_SECRET: secret });
   assert.equal(response.status, 200);
