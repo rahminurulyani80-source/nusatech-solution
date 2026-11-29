@@ -25,7 +25,7 @@ async function token(claims = {}) {
   return data + "." + signature;
 }
 
-function mockDb({ rows = [], permissions = ["garment:buyers:read", "garment:buyers:write"] } = {}) {
+function mockDb({ rows = [], permissions = ["garment:buyers:read", "garment:buyers:write", "garment:orders:write"] } = {}) {
   const calls = [];
   return {
     calls,
