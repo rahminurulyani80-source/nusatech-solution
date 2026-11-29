@@ -5,7 +5,7 @@ const chunks = [];
 for await (const chunk of stdin) chunks.push(chunk);
 const password = Buffer.concat(chunks).toString("utf8").replace(/[\r\n]+$/, "");
 if (password.length < 12 || password.length > 256) {
-  stdout.write("Password harus 12–256 karakter. Tidak ada hash yang dibuat.\\n");
+  stdout.write("Password harus 12–256 karakter. Tidak ada hash yang dibuat.\n");
   process.exitCode = 1;
 } else {
   const salt = webcrypto.getRandomValues(new Uint8Array(16));
