@@ -7,14 +7,23 @@ This application is under development. Do not use real customer data or expose i
 - D1 binding name: `DB`
 - Worker secret: `AUTH_SECRET` — at least 32 random characters; generate with a password manager or `openssl rand -base64 48`.
 - Static assets directory: `public`; app path: `/garment/`.
-The current `wrangler.toml` has no D1 database ID. A real database ID must be created in the approved Cloudflare account and added as a `[[d1_databases]]` binding. Never commit credentials or secret values.
+The current `wrangler.toml` has no D1 database ID. After creating an approved D1 database, add this binding to `wrangler.toml` with the actual ID returned by Cloudflare (do not use the placeholder):
+
+```toml
+[[d1_databases]]
+binding = "DB"
+database_name = "nusatech-garment-dev"
+database_id = "<CLOUDFLARE_D1_DATABASE_ID>"
+migrations_dir = "apps/garment-management/migrations"
+```
+
+Never commit credentials or secret values. The database ID is an identifier, not a password, but it must point to the correct approved account/database.
 
 ## Database initialization
 Run migrations in order against a disposable D1 database first:
 ```sh
-npx wrangler d1 execute <DB_NAME> --remote --file=apps/garment-management/migrations/0001_initial.sql
-npx wrangler d1 execute <DB_NAME> --remote --file=apps/garment-management/migrations/0002_auth_sessions.sql
-npx wrangler d1 execute <DB_NAME> --remote --file=apps/garment-management/seeders/0001_permissions.sql
+npx wrangler d1 migrations apply nusatech-garment-dev --remote
+npx wrangler d1 execute nusatech-garment-dev --remote --file=apps/garment-management/seeders/0001_permissions.sql
 ```
 Verify with `PRAGMA foreign_key_check;` and inspect required tables. These commands have not yet been run against a live database.
 
