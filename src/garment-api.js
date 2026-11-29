@@ -512,29 +512,38 @@ async function createPackingBatch(request,env,claims){
 }
 async function addPackingCarton(request,env,claims,batchId){
  const body=await request.json().catch(()=>null);
- if(!body||!validText(body.carton_number,60)||!Array.isArray(body.items)||body.items.length<1||body.items.length>100)return json({error:"validation_failed"},422);
+ if(!body||!validText(body.carton_number,60)||!Array.isArray(body.items)||body.items.length<1||body.items.length>100||
+    (body.gross_weight_grams!=null&&(!Number.isSafeInteger(body.gross_weight_grams)||body.gross_weight_grams<=0))||
+    (body.net_weight_grams!=null&&(!Number.isSafeInteger(body.net_weight_grams)||body.net_weight_grams<=0))||
+    (body.gross_weight_grams!=null&&body.net_weight_grams!=null&&body.net_weight_grams>body.gross_weight_grams))return json({error:"validation_failed"},422);
  const batch=await env.DB.prepare("SELECT id,customer_order_id,status FROM packing_batches WHERE organization_id=? AND id=?").bind(claims.organization_id,batchId).first();
  if(!batch)return json({error:"packing_batch_not_found"},404);
  if(batch.status!=="OPEN")return json({error:"packing_batch_not_open"},409);
- const items=[];let total=0;
+ const items=[];let total=0;const lineIds=new Set();
  for(const item of body.items){
   const qty=Number(item?.quantity);
-  if(!validText(item?.order_line_id,80)||!Number.isSafeInteger(qty)||qty<=0)return json({error:"invalid_carton_item"},422);
+  if(!validText(item?.order_line_id,80)||!Number.isSafeInteger(qty)||qty<=0||lineIds.has(item.order_line_id))return json({error:"invalid_or_duplicate_carton_item"},422);
+  lineIds.add(item.order_line_id);
   const line=await env.DB.prepare("SELECT id,quantity FROM customer_order_lines WHERE organization_id=? AND order_id=? AND id=?").bind(claims.organization_id,batch.customer_order_id,item.order_line_id).first();
   if(!line)return json({error:"order_line_not_found"},404);
   const accepted=await env.DB.prepare("SELECT COALESCE(SUM(q.accepted_quantity),0) AS quantity FROM production_orders p JOIN qc_inspections q ON q.organization_id=p.organization_id AND q.production_order_id=p.id WHERE p.organization_id=? AND p.order_line_id=? AND q.result='PASS'").bind(claims.organization_id,item.order_line_id).first();
   const packed=await env.DB.prepare("SELECT COALESCE(SUM(i.quantity),0) AS quantity FROM packing_carton_items i JOIN packing_cartons c ON c.organization_id=i.organization_id AND c.id=i.carton_id JOIN packing_batches b ON b.organization_id=c.organization_id AND b.id=c.packing_batch_id WHERE i.organization_id=? AND i.order_line_id=?").bind(claims.organization_id,item.order_line_id).first();
   if(Number(packed?.quantity||0)+qty>Number(accepted?.quantity||0))return json({error:"packed_quantity_exceeds_qc_accepted"},409);
-  items.push({order_line_id:item.order_line_id,quantity:qty});total+=qty;
+  const lots=await env.DB.prepare("SELECT l.id,COALESCE(SUM(m.quantity_delta),0) AS available FROM finished_goods_lots l JOIN production_orders p ON p.organization_id=l.organization_id AND p.id=l.production_order_id LEFT JOIN finished_goods_movements m ON m.organization_id=l.organization_id AND m.lot_id=l.id WHERE l.organization_id=? AND l.order_line_id=? AND p.status='COMPLETED' AND (SELECT COALESCE(SUM(q.accepted_quantity),0) FROM qc_inspections q WHERE q.organization_id=p.organization_id AND q.production_order_id=p.id AND q.result='PASS')>=p.produced_quantity GROUP BY l.id HAVING COALESCE(SUM(m.quantity_delta),0)>0 ORDER BY l.received_at").bind(claims.organization_id,item.order_line_id).all();
+  let remaining=qty;const allocations=[];
+  for(const lot of lots.results||[]){if(remaining<=0)break;const take=Math.min(remaining,Number(lot.available));if(take>0){allocations.push({lot_id:lot.id,quantity:take});remaining-=take;}}
+  if(remaining>0)return json({error:"finished_goods_stock_insufficient_or_qc_not_released"},409);
+  items.push({order_line_id:item.order_line_id,quantity:qty,allocations});total+=qty;
  }
  const cartonId=crypto.randomUUID();
- const statements=[
-  env.DB.prepare("INSERT INTO packing_cartons(id,organization_id,packing_batch_id,carton_number,gross_weight_grams,net_weight_grams) VALUES(?,?,?,?,?,?)").bind(cartonId,claims.organization_id,batchId,body.carton_number.trim(),body.gross_weight_grams||null,body.net_weight_grams||null)
- ];
- for(const item of items)statements.push(env.DB.prepare("INSERT INTO packing_carton_items(id,organization_id,carton_id,order_line_id,quantity) VALUES(?,?,?,?,?)").bind(crypto.randomUUID(),claims.organization_id,cartonId,item.order_line_id,item.quantity));
+ const statements=[env.DB.prepare("INSERT INTO packing_cartons(id,organization_id,packing_batch_id,carton_number,gross_weight_grams,net_weight_grams) VALUES(?,?,?,?,?,?)").bind(cartonId,claims.organization_id,batchId,body.carton_number.trim(),body.gross_weight_grams||null,body.net_weight_grams||null)];
+ for(const item of items){
+  statements.push(env.DB.prepare("INSERT INTO packing_carton_items(id,organization_id,carton_id,order_line_id,quantity) VALUES(?,?,?,?,?)").bind(crypto.randomUUID(),claims.organization_id,cartonId,item.order_line_id,item.quantity));
+  for(const allocation of item.allocations)statements.push(env.DB.prepare("INSERT INTO finished_goods_movements(id,organization_id,lot_id,movement_type,quantity_delta,reference_type,reference_id,idempotency_key,posted_by) VALUES(?,?,?,'PACKING_ISSUE',?,'PACKING',?,?,?)").bind(crypto.randomUUID(),claims.organization_id,allocation.lot_id,-allocation.quantity,batchId+":"+cartonId,"packing:"+cartonId+":"+allocation.lot_id,claims.sub));
+ }
  statements.push(env.DB.prepare("UPDATE packing_batches SET carton_count=carton_count+1,packed_quantity=packed_quantity+? WHERE organization_id=? AND id=? AND status='OPEN'").bind(total,claims.organization_id,batchId));
  statements.push(env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,after_json,request_id) VALUES(?,?,?,?, 'CREATE','packing_carton',?,?,?)").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,cartonId,JSON.stringify({batch_id:batchId,carton_number:body.carton_number,items}),requestId()));
- try{await env.DB.batch(statements);}catch(error){if(String(error).includes("UNIQUE"))return json({error:"carton_number_exists"},409);throw error;}
+ try{await env.DB.batch(statements);}catch(error){if(String(error).includes("UNIQUE"))return json({error:"carton_number_exists_or_stock_already_issued"},409);throw error;}
  return json({data:{id:cartonId,carton_number:body.carton_number,packed_quantity:total}},201);
 }
 async function packBatch(request,env,claims,batchId){
