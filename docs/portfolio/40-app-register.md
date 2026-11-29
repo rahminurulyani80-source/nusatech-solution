@@ -96,3 +96,7 @@ Latest Garment increment (30 Nov 2026): Style archive API added with tenant isol
 - Schema/frontend CI [46325281456](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46325281456): **32 required tables** and tenant/schema checks passed; frontend syntax and structural wiring passed.
 - Logs and job steps were inspected. API tests remain mocked-D1 tests; schema checks use ephemeral SQLite; frontend checks are not browser E2E. No live D1 or production readiness claim.
 - The daily automation remains enabled, but its execution history was still null at this inspection; next scheduled run is 1 Dec 2026 08:00 WIB. Manual execution in chat is not continuous background work.
+
+
+### UI archive-action guard — 30 November 2026
+The generic master-data table previously showed archive buttons for supplier/material/warehouse rows even though the backend archive routes only support Buyer and Style. The frontend now limits archive actions to active Buyer/Style rows. Regression assertion committed in `c7c00783f3b727b62cdcaf21a1756ad6f26f57be`; UI fix in `6992096f2dd5d074d0896a6ffe37447b3d55bb21`. Final API CI [46326121530](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46326121530) passed **75/75**; schema/frontend CI [46326121522](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46326121522) passed including the new frontend smoke assertion. This does not satisfy live D1 or browser E2E gates.
