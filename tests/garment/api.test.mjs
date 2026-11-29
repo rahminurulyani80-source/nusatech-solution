@@ -25,7 +25,7 @@ async function token(claims = {}) {
   return data + "." + signature;
 }
 
-function mockDb({ rows = [], permissions = ["garment:buyers:read", "garment:buyers:write", "garment:orders:write"] } = {}) {
+function mockDb({ rows = [], permissions = ["garment:buyers:read", "garment:buyers:write", "garment:orders:write", "garment:orders:status", "garment:styles:write"], firstRows = {} } = {}) {
   const calls = [];
   return {
     calls,
@@ -56,7 +56,7 @@ function mockDb({ rows = [], permissions = ["garment:buyers:read", "garment:buye
     },
     async batch(statements) {
       calls.push({ operation: "batch", count: statements.length });
-      return statements.map(() => ({ success: true }));
+      return statements.map(() => ({ success: true, meta: { changes: 1 } }));
     }
   };
 }
