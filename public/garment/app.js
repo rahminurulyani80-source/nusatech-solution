@@ -110,7 +110,7 @@ function field(label,name,type="text",required=true,options=null){
  el.id="field_"+name;el.name=name;el.required=required;wrapper.append(el);return wrapper;
 }
 async function openEditRecord(tab,id){
- const record=(tab==="buyers"?state.buyers:tab==="styles"?state.styles:state.suppliers).find(item=>item.id===id);
+ const record=(tab==="buyers"?state.buyers:tab==="styles"?state.styles:tab==="suppliers"?state.suppliers:tab==="materials"?state.materials:state.warehouses).find(item=>item.id===id);
  if(!record)return;
  $("entryFields").replaceChildren();$("entryForm").dataset.tab=tab;$("entryForm").dataset.mode="edit";$("entryForm").dataset.recordId=id;
  if(tab==="buyers"){
@@ -137,11 +137,6 @@ async function openEditRecord(tab,id){
  $("entryDialog").showModal();
 }
 
-  $("entryFields").append(field("Kode Supplier","code"),field("Nama Supplier","name"),field("Email","email","email",false),field("Telepon","phone","tel",false));
-  for(const key of ["code","name","email","phone"])$("field_"+key).value=record[key]||"";
- }
- $("entryDialog").showModal();
-}
 $("addButton").addEventListener("click",async()=>{
  $("entryFields").replaceChildren();$("entryForm").dataset.tab=state.tab;$("entryForm").dataset.mode="create";delete $("entryForm").dataset.recordId;
  if(state.tab==="buyers"){$("dialogTitle").textContent="Tambah Buyer";$("entryFields").append(field("Kode Buyer","code"),field("Nama Buyer","name"),field("Email","email","email",false),field("Telepon","phone","tel",false));}
