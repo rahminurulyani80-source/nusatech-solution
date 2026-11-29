@@ -9,6 +9,12 @@ function validText(value, max = 160) {
   return typeof value === "string" && value.trim().length > 0 && value.trim().length <= max;
 }
 
+function isValidDate(value) {
+  if (typeof value !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  const date = new Date(value + "T00:00:00.000Z");
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 function requestId() {
   return crypto.randomUUID();
 }
@@ -77,7 +83,7 @@ async function listOrders(request, env, claims) {
 async function createOrder(request, env, claims) {
   const body = await request.json().catch(() => null);
   if (!body || !validText(body.po_number, 60) || !validText(body.buyer_id, 80) ||
-      !/^\\d{4}-\\d{2}-\\d{2}$/.test(body.order_date || "") ||
+      !isValidDate(body.order_date) ||
       !Array.isArray(body.lines) || body.lines.length < 1 || body.lines.length > 100) {
     return json({ error: "validation_failed", fields: ["po_number", "buyer_id", "order_date", "lines"] }, 422);
   }
