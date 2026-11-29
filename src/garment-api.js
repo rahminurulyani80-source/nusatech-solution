@@ -346,6 +346,11 @@ async function issueInventory(request,env,claims) {
      !validText(body.idempotency_key,120)||!validText(body.reference_type,40)||!validText(body.reference_id,100))
     return json({error:"validation_failed",fields:["lot_id","quantity","idempotency_key","reference_type","reference_id"]},422);
   const lot=await env.DB.prepare("SELECT id FROM inventory_lots WHERE organization_id=? AND id=?").bind(claims.organization_id,body.lot_id).first();
+ if(body.reference_type==="PRODUCTION"){
+  const job=await env.DB.prepare("SELECT id,status FROM production_orders WHERE organization_id=? AND id=?").bind(claims.organization_id,body.reference_id).first();
+  if(!job)return json({error:"production_order_not_found"},404);
+  if(job.status!=="IN_PROGRESS")return json({error:"production_order_not_in_progress"},409);
+ }
   if(!lot)return json({error:"lot_not_found"},404);
   const movementId=crypto.randomUUID();
   try{
@@ -371,7 +376,7 @@ async function createProductionOrder(request,env,claims){
  const line=await env.DB.prepare("SELECT l.id,l.order_id,l.quantity,o.status FROM customer_order_lines l JOIN customer_orders o ON o.organization_id=l.organization_id AND o.id=l.order_id WHERE l.organization_id=? AND l.id=?").bind(claims.organization_id,body.order_line_id).first();
  if(!line)return json({error:"order_line_not_found"},404);
  if(!["APPROVED","IN_PRODUCTION"].includes(line.status))return json({error:"order_not_approved_for_production"},409);
- const reserved=await env.DB.prepare("SELECT COALESCE(SUM(planned_quantity),0) AS total FROM production_orders WHERE organization_id=? AND order_line_id=? AND status<>'CANCELLED'").bind(claims.organization_id,body.order_line_id).first();
+ const reserved=await env.DB.prepare("SELECT COALESCE(SUM(CASE WHEN status='COMPLETED' THEN produced_quantity ELSE planned_quantity END),0) AS total FROM production_orders WHERE organization_id=? AND order_line_id=? AND status<>'CANCELLED'").bind(claims.organization_id,body.order_line_id).first();
  if(Number(reserved?.total||0)+qty>line.quantity)return json({error:"planned_quantity_exceeds_order"},409);
  const id=crypto.randomUUID();
  try{
