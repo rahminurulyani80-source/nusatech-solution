@@ -55,6 +55,8 @@ function mockDb({ rows = [], batchChanges = 1, permissions = ["garment:buyers:re
               if (sql.includes("SELECT id,customer_order_id,status,produced_quantity FROM production_orders")) return firstRows.productionJob || null;
               if (sql.includes("SELECT COALESCE(SUM(inspected_quantity)")) return firstRows.qcTotals || { inspected: 0 };
               if (sql.includes("SELECT id,status FROM customer_orders")) return firstRows.customerOrder || null;
+              if (sql.includes("SELECT status FROM customer_orders")) return firstRows.orderStatusForShipment || null;
+              if (sql.includes("SELECT status FROM packing_batches")) return firstRows.packingStatus || null;
               if (sql.includes("SELECT COALESCE(SUM(l.quantity)")) return firstRows.orderPackingTotals || { ordered_quantity: 100, qc_accepted: 100 };
               if (sql.includes("SELECT id,customer_order_id,status FROM packing_batches")) return firstRows.packingBatch || null;
               if (sql.includes("SELECT id,customer_order_id,packing_batch_id,shipment_number,status FROM shipments")) return firstRows.shipment || null;
@@ -754,7 +756,7 @@ test("carton creation cannot exceed QC-accepted quantity for an order line", asy
  assert.equal(db.calls.some(call=>call.sql?.includes("INSERT INTO packing_cartons")),false);
 });
 test("shipment dispatch requires carrier and tracking number and writes audit immediately after status", async () => {
- const db=mockDb({firstRows:{shipment:{id:"ship-1",customer_order_id:"order-1",packing_batch_id:"batch-1",shipment_number:"SHP-1",status:"READY"}}});
+ const db=mockDb({firstRows:{shipment:{id:"ship-1",customer_order_id:"order-1",packing_batch_id:"batch-1",shipment_number:"SHP-1",status:"READY"},orderStatusForShipment:{status:"PACKING"},packingStatus:{status:"PACKED"}}});
  const accessToken=await token();
  const response=await handleGarmentApi(request("/api/v1/garment/shipments/ship-1/status",{method:"PATCH",accessToken,body:{status:"SHIPPED",carrier:"Carrier",tracking_number:"TRACK-1"}}),{AUTH_SECRET:secret,DB:db});
  assert.equal(response.status,200);
