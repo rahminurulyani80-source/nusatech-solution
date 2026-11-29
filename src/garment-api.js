@@ -113,6 +113,27 @@ async function archiveBuyer(env, claims, buyerId) {
   return json({ data: { id: buyerId, is_active: 0 } });
 }
 
+async function archiveStyle(env, claims, styleId) {
+  const before = await env.DB.prepare(
+    "SELECT id, style_code, name, is_active FROM styles WHERE organization_id = ? AND id = ? LIMIT 1"
+  ).bind(claims.organization_id, styleId).first();
+  if (!before) return json({ error: "style_not_found" }, 404);
+  if (before.is_active !== 1) return json({ error: "style_already_archived" }, 409);
+
+  const results = await env.DB.batch([
+    env.DB.prepare(
+      "UPDATE styles SET is_active = 0 WHERE organization_id = ? AND id = ? AND is_active = 1"
+    ).bind(claims.organization_id, styleId),
+    env.DB.prepare(
+      "INSERT INTO audit_logs (id, organization_id, branch_id, actor_user_id, action, entity_type, entity_id, before_json, after_json, request_id) SELECT ?, ?, ?, ?, 'ARCHIVE', 'style', ?, ?, ?, ? WHERE changes() = 1"
+    ).bind(crypto.randomUUID(), claims.organization_id, claims.branch_id || null, claims.sub,
+      styleId, JSON.stringify({ code: before.style_code, name: before.name, is_active: 1 }),
+      JSON.stringify({ code: before.style_code, name: before.name, is_active: 0 }), requestId())
+  ]);
+  if (results[0]?.meta?.changes !== 1) return json({ error: "style_archive_conflict" }, 409);
+  return json({ data: { id: styleId, is_active: 0 } });
+}
+
 async function listStyles(request, env, claims) {
   const result = await env.DB.prepare(
     "SELECT id, style_code, name, product_type, season, description FROM styles WHERE organization_id = ? ORDER BY style_code LIMIT 100"
@@ -452,6 +473,13 @@ export async function handleGarmentApi(request, env) {
     const auth = await authenticate(request, env, "garment:buyers:write");
     if (auth.error) return auth.error;
     try { return await archiveBuyer(env, auth.claims, buyerArchive[1]); }
+    catch { return json({ error: "internal_error", request_id: requestId() }, 500); }
+  }
+  const styleArchive = /^\/api\/v1\/garment\/styles\/([A-Za-z0-9-]+)\/archive$/.exec(url.pathname);
+  if (styleArchive && method === "POST") {
+    const auth = await authenticate(request, env, "garment:styles:write");
+    if (auth.error) return auth.error;
+    try { return await archiveStyle(env, auth.claims, styleArchive[1]); }
     catch { return json({ error: "internal_error", request_id: requestId() }, 500); }
   }
   if (styleUpdate && method === "PATCH") {
