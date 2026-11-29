@@ -62,6 +62,35 @@ async function createBuyer(request, env, claims) {
   return json({ data: { id, code: body.code.trim(), name: body.name.trim() } }, 201);
 }
 
+async function updateBuyer(request, env, claims, buyerId) {
+  const body = await request.json().catch(() => null);
+  const email = typeof body?.email === "string" && body.email.trim() ? body.email.trim() : null;
+  const phone = typeof body?.phone === "string" && body.phone.trim() ? body.phone.trim() : null;
+  if (!body || !validText(body.code, 40) || !validText(body.name, 160) ||
+      (body.email != null && typeof body.email !== "string") || (body.phone != null && typeof body.phone !== "string") ||
+      (email != null && !validEmail(email)) || (phone != null && phone.length > 40)) {
+    return json({ error: "validation_failed", fields: ["code", "name", "email", "phone"] }, 422);
+  }
+  const before = await env.DB.prepare("SELECT id, code, name, email, phone FROM buyers WHERE organization_id = ? AND id = ? LIMIT 1")
+    .bind(claims.organization_id, buyerId).first();
+  if (!before) return json({ error: "buyer_not_found" }, 404);
+  try {
+    const results = await env.DB.batch([
+      env.DB.prepare("UPDATE buyers SET code = ?, name = ?, email = ?, phone = ? WHERE organization_id = ? AND id = ?")
+        .bind(body.code.trim(), body.name.trim(), email, phone, claims.organization_id, buyerId),
+      env.DB.prepare("INSERT INTO audit_logs (id, organization_id, branch_id, actor_user_id, action, entity_type, entity_id, before_json, after_json, request_id) SELECT ?, ?, ?, ?, 'UPDATE', 'buyer', ?, ?, ?, ? WHERE changes() = 1")
+        .bind(crypto.randomUUID(), claims.organization_id, claims.branch_id || null, claims.sub, buyerId,
+          JSON.stringify({ code: before.code, name: before.name, email: before.email, phone: before.phone }),
+          JSON.stringify({ code: body.code.trim(), name: body.name.trim(), email, phone }), requestId())
+    ]);
+    if (results[0]?.meta?.changes !== 1) return json({ error: "buyer_update_conflict" }, 409);
+  } catch (error) {
+    if (String(error).includes("UNIQUE")) return json({ error: "buyer_code_exists" }, 409);
+    throw error;
+  }
+  return json({ data: { id: buyerId, code: body.code.trim(), name: body.name.trim(), email, phone } });
+}
+
 async function listStyles(request, env, claims) {
   const result = await env.DB.prepare(
     "SELECT id, style_code, name, product_type, season, description FROM styles WHERE organization_id = ? ORDER BY style_code LIMIT 100"
@@ -99,6 +128,39 @@ async function createStyle(request, env, claims) {
     throw error;
   }
   return json({ data: { id, style_code: body.style_code.trim(), name: body.name.trim() } }, 201);
+}
+
+async function updateStyle(request, env, claims, styleId) {
+  const body = await request.json().catch(() => null);
+  const productType = typeof body?.product_type === "string" && body.product_type.trim() ? body.product_type.trim() : null;
+  const season = typeof body?.season === "string" && body.season.trim() ? body.season.trim() : null;
+  const description = typeof body?.description === "string" && body.description.trim() ? body.description.trim() : null;
+  if (!body || !validText(body.style_code, 60) || !validText(body.name, 160) ||
+      (body.product_type != null && typeof body.product_type !== "string") ||
+      (body.season != null && typeof body.season !== "string") ||
+      (body.description != null && typeof body.description !== "string") ||
+      (productType != null && productType.length > 80) || (season != null && season.length > 40) ||
+      (description != null && description.length > 2000)) {
+    return json({ error: "validation_failed", fields: ["style_code", "name", "product_type", "season", "description"] }, 422);
+  }
+  const before = await env.DB.prepare("SELECT id, style_code, name, product_type, season, description FROM styles WHERE organization_id = ? AND id = ? LIMIT 1")
+    .bind(claims.organization_id, styleId).first();
+  if (!before) return json({ error: "style_not_found" }, 404);
+  try {
+    const results = await env.DB.batch([
+      env.DB.prepare("UPDATE styles SET style_code = ?, name = ?, product_type = ?, season = ?, description = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE organization_id = ? AND id = ?")
+        .bind(body.style_code.trim(), body.name.trim(), productType, season, description, claims.organization_id, styleId),
+      env.DB.prepare("INSERT INTO audit_logs (id, organization_id, branch_id, actor_user_id, action, entity_type, entity_id, before_json, after_json, request_id) SELECT ?, ?, ?, ?, 'UPDATE', 'style', ?, ?, ?, ? WHERE changes() = 1")
+        .bind(crypto.randomUUID(), claims.organization_id, claims.branch_id || null, claims.sub, styleId,
+          JSON.stringify({ style_code: before.style_code, name: before.name, product_type: before.product_type, season: before.season, description: before.description }),
+          JSON.stringify({ style_code: body.style_code.trim(), name: body.name.trim(), product_type: productType, season, description }), requestId())
+    ]);
+    if (results[0]?.meta?.changes !== 1) return json({ error: "style_update_conflict" }, 409);
+  } catch (error) {
+    if (String(error).includes("UNIQUE")) return json({ error: "style_code_exists" }, 409);
+    throw error;
+  }
+  return json({ data: { id: styleId, style_code: body.style_code.trim(), name: body.name.trim(), product_type: productType, season, description } });
 }
 
 async function listOrders(request, env, claims) {
@@ -249,6 +311,20 @@ export async function handleGarmentApi(request, env) {
   if (url.pathname === "/api/v1/auth/login" && method === "POST") return login(request, env);
   if (url.pathname === "/api/v1/auth/refresh" && method === "POST") return refresh(request, env);
   if (url.pathname === "/api/v1/auth/logout" && method === "POST") return logout(request, env);
+  const buyerUpdate = /^\/api\/v1\/garment\/buyers\/([A-Za-z0-9-]+)$/.exec(url.pathname);
+  const styleUpdate = /^\/api\/v1\/garment\/styles\/([A-Za-z0-9-]+)$/.exec(url.pathname);
+  if (buyerUpdate && method === "PATCH") {
+    const auth = await authenticate(request, env, "garment:buyers:write");
+    if (auth.error) return auth.error;
+    try { return await updateBuyer(request, env, auth.claims, buyerUpdate[1]); }
+    catch { return json({ error: "internal_error", request_id: requestId() }, 500); }
+  }
+  if (styleUpdate && method === "PATCH") {
+    const auth = await authenticate(request, env, "garment:styles:write");
+    if (auth.error) return auth.error;
+    try { return await updateStyle(request, env, auth.claims, styleUpdate[1]); }
+    catch { return json({ error: "internal_error", request_id: requestId() }, 500); }
+  }
   const orderDetail = /^\/api\/v1\/garment\/orders\/([A-Za-z0-9-]+)$/.exec(url.pathname);
   const orderStatus = /^\/api\/v1\/garment\/orders\/([A-Za-z0-9-]+)\/status$/.exec(url.pathname);
   if (orderDetail && method === "GET") {
