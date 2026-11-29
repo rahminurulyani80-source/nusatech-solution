@@ -1,52 +1,9 @@
+import { authenticate, login, refresh, logout } from "./garment-auth.js";
+
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status,
   headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }
 });
-
-function base64UrlToBytes(value) {
-  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
-  const binary = atob(normalized + "=".repeat((4 - normalized.length % 4) % 4));
-  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
-}
-
-async function verifyAccessToken(token, secret) {
-  if (!secret || typeof token !== "string") return null;
-  const parts = token.split(".");
-  if (parts.length !== 3) return null;
-  const [encodedHeader, encodedPayload, signature] = parts;
-  let header;
-  let claims;
-  try {
-    header = JSON.parse(new TextDecoder().decode(base64UrlToBytes(encodedHeader)));
-    claims = JSON.parse(new TextDecoder().decode(base64UrlToBytes(encodedPayload)));
-  } catch {
-    return null;
-  }
-  if (header.alg !== "HS256" || header.typ !== "JWT") return null;
-  const key = await crypto.subtle.importKey(
-    "raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]
-  );
-  const valid = await crypto.subtle.verify(
-    "HMAC", key, base64UrlToBytes(signature), new TextEncoder().encode(encodedHeader + "." + encodedPayload)
-  );
-  const now = Math.floor(Date.now() / 1000);
-  if (!valid || !claims || typeof claims.sub !== "string" ||
-      typeof claims.organization_id !== "string" || !claims.organization_id ||
-      !Number.isFinite(claims.exp) || claims.exp <= now ||
-      (claims.nbf !== undefined && (!Number.isFinite(claims.nbf) || claims.nbf > now))) return null;
-  return claims;
-}
-
-async function authenticate(request, env, permission) {
-  const header = request.headers.get("authorization") || "";
-  const match = /^Bearer ([A-Za-z0-9._-]+)$/.exec(header);
-  const claims = match && await verifyAccessToken(match[1], env.AUTH_SECRET);
-  if (!claims) return { error: json({ error: "unauthorized" }, 401) };
-  const permissions = Array.isArray(claims.permissions) ? claims.permissions : [];
-  if (!permissions.includes(permission)) return { error: json({ error: "forbidden" }, 403) };
-  if (!env.DB) return { error: json({ error: "database_unavailable" }, 503) };
-  return { claims };
-}
 
 function validText(value, max = 160) {
   return typeof value === "string" && value.trim().length > 0 && value.trim().length <= max;
@@ -187,6 +144,9 @@ export async function handleGarmentApi(request, env) {
   if (url.pathname === "/api/v1/health" && method === "GET") {
     return json({ service: "garment-management-api", status: "ok" });
   }
+  if (url.pathname === "/api/v1/auth/login" && method === "POST") return login(request, env);
+  if (url.pathname === "/api/v1/auth/refresh" && method === "POST") return refresh(request, env);
+  if (url.pathname === "/api/v1/auth/logout" && method === "POST") return logout(request, env);
   const routes = {
     "/api/v1/garment/buyers": { GET: ["garment:buyers:read", listBuyers], POST: ["garment:buyers:write", createBuyer] },
     "/api/v1/garment/styles": { GET: ["garment:styles:read", listStyles], POST: ["garment:styles:write", createStyle] },
