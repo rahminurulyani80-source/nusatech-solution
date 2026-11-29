@@ -407,7 +407,7 @@ async function listQcInspections(request,env,claims){
 async function createQcInspection(request,env,claims){
  const body=await request.json().catch(()=>null),inspected=Number(body?.inspected_quantity),accepted=Number(body?.accepted_quantity),rejected=Number(body?.rejected_quantity);
  if(!body||!validText(body.production_order_id,80)||!validText(body.inspection_number,60)||![inspected,accepted,rejected].every(Number.isSafeInteger)||inspected<=0||accepted<0||rejected<0||accepted+rejected!==inspected||!["PASS","FAIL","HOLD"].includes(body.result)||(body.result==="PASS"&&rejected!==0)||(body.result==="FAIL"&&accepted!==0)|| (body.notes!=null&&typeof body.notes!=="string"))return json({error:"validation_failed"},422);
- const job=await env.DB.prepare("SELECT id,status,produced_quantity FROM production_orders WHERE organization_id=? AND id=?").bind(claims.organization_id,body.production_order_id).first();
+ const job=await env.DB.prepare("SELECT id,customer_order_id,status,produced_quantity FROM production_orders WHERE organization_id=? AND id=?").bind(claims.organization_id,body.production_order_id).first();
  if(!job)return json({error:"production_order_not_found"},404);
  if(job.status!=="COMPLETED")return json({error:"production_not_completed"},409);
  const totals=await env.DB.prepare("SELECT COALESCE(SUM(inspected_quantity),0) AS inspected FROM qc_inspections WHERE organization_id=? AND production_order_id=?").bind(claims.organization_id,body.production_order_id).first();
@@ -432,8 +432,8 @@ async function createPackingBatch(request,env,claims){
  if(!body||!validText(body.customer_order_id,80)||!validText(body.batch_number,60))return json({error:"validation_failed"},422);
  const order=await env.DB.prepare("SELECT id,status FROM customer_orders WHERE organization_id=? AND id=?").bind(claims.organization_id,body.customer_order_id).first();
  if(!order)return json({error:"order_not_found"},404);
- if(!["IN_PRODUCTION","QC_HOLD","PACKING"].includes(order.status))return json({error:"order_not_ready_for_packing"},409);
- const totals=await env.DB.prepare("SELECT COALESCE(SUM(l.quantity),0) AS ordered_quantity,COALESCE(SUM((SELECT COALESCE(SUM(q.accepted_quantity),0) FROM production_orders p JOIN qc_inspections q ON q.organization_id=p.organization_id AND q.production_order_id=p.id WHERE p.organization_id=l.organization_id AND p.order_line_id=l.id)),0) AS qc_accepted FROM customer_order_lines l WHERE l.organization_id=? AND l.order_id=?").bind(claims.organization_id,body.customer_order_id).first();
+ if(!["IN_PRODUCTION","PACKING"].includes(order.status))return json({error:"order_not_ready_for_packing"},409);
+ const totals=await env.DB.prepare("SELECT COALESCE(SUM(l.quantity),0) AS ordered_quantity,COALESCE(SUM((SELECT COALESCE(SUM(q.accepted_quantity),0) FROM production_orders p JOIN qc_inspections q ON q.organization_id=p.organization_id AND q.production_order_id=p.id WHERE p.organization_id=l.organization_id AND p.order_line_id=l.id AND q.result='PASS')),0) AS qc_accepted FROM customer_order_lines l WHERE l.organization_id=? AND l.order_id=?").bind(claims.organization_id,body.customer_order_id).first();
  if(!totals||Number(totals.ordered_quantity)<=0||Number(totals.qc_accepted)<Number(totals.ordered_quantity))return json({error:"qc_accepted_quantity_incomplete"},409);
  const id=crypto.randomUUID();
  try{
@@ -457,7 +457,7 @@ async function addPackingCarton(request,env,claims,batchId){
   if(!validText(item?.order_line_id,80)||!Number.isSafeInteger(qty)||qty<=0)return json({error:"invalid_carton_item"},422);
   const line=await env.DB.prepare("SELECT id,quantity FROM customer_order_lines WHERE organization_id=? AND order_id=? AND id=?").bind(claims.organization_id,batch.customer_order_id,item.order_line_id).first();
   if(!line)return json({error:"order_line_not_found"},404);
-  const accepted=await env.DB.prepare("SELECT COALESCE(SUM(q.accepted_quantity),0) AS quantity FROM production_orders p JOIN qc_inspections q ON q.organization_id=p.organization_id AND q.production_order_id=p.id WHERE p.organization_id=? AND p.order_line_id=?").bind(claims.organization_id,item.order_line_id).first();
+  const accepted=await env.DB.prepare("SELECT COALESCE(SUM(q.accepted_quantity),0) AS quantity FROM production_orders p JOIN qc_inspections q ON q.organization_id=p.organization_id AND q.production_order_id=p.id WHERE p.organization_id=? AND p.order_line_id=? AND q.result='PASS'").bind(claims.organization_id,item.order_line_id).first();
   const packed=await env.DB.prepare("SELECT COALESCE(SUM(i.quantity),0) AS quantity FROM packing_carton_items i JOIN packing_cartons c ON c.organization_id=i.organization_id AND c.id=i.carton_id JOIN packing_batches b ON b.organization_id=c.organization_id AND b.id=c.packing_batch_id WHERE i.organization_id=? AND i.order_line_id=?").bind(claims.organization_id,item.order_line_id).first();
   if(Number(packed?.quantity||0)+qty>Number(accepted?.quantity||0))return json({error:"packed_quantity_exceeds_qc_accepted"},409);
   items.push({order_line_id:item.order_line_id,quantity:qty});total+=qty;
