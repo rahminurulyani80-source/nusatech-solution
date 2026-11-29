@@ -156,6 +156,63 @@ async function createOrder(request, env, claims) {
   return json({ data: { id: orderId, po_number: body.po_number.trim(), status: "DRAFT" } }, 201);
 }
 
+const ORDER_TRANSITIONS = {
+  DRAFT: ["SUBMITTED", "CANCELLED"],
+  SUBMITTED: ["APPROVED", "CANCELLED"],
+  APPROVED: ["IN_PRODUCTION", "CANCELLED"],
+  IN_PRODUCTION: ["QC_HOLD", "PACKING", "CANCELLED"],
+  QC_HOLD: ["IN_PRODUCTION", "PACKING"],
+  PACKING: ["SHIPPED"],
+  SHIPPED: ["CLOSED"],
+  CLOSED: [],
+  CANCELLED: []
+};
+
+async function getOrder(request, env, claims, orderId) {
+  const order = await env.DB.prepare(
+    "SELECT o.id, o.po_number, o.order_date, o.ex_factory_date, o.currency_code, o.status, o.notes, o.created_at, b.id AS buyer_id, b.code AS buyer_code, b.name AS buyer_name FROM customer_orders o JOIN buyers b ON b.organization_id = o.organization_id AND b.id = o.buyer_id WHERE o.organization_id = ? AND o.id = ? LIMIT 1"
+  ).bind(claims.organization_id, orderId).first();
+  if (!order) return json({ error: "order_not_found" }, 404);
+  const lines = await env.DB.prepare(
+    "SELECT l.id, l.line_number, l.style_id, s.style_code, s.name AS style_name, l.color_code, l.color_name, l.quantity, l.unit_price_minor FROM customer_order_lines l JOIN styles s ON s.organization_id = l.organization_id AND s.id = l.style_id WHERE l.organization_id = ? AND l.order_id = ? ORDER BY l.line_number"
+  ).bind(claims.organization_id, orderId).all();
+  const lineRows = lines.results || [];
+  for (const line of lineRows) {
+    const sizes = await env.DB.prepare(
+      "SELECT size_code, quantity FROM order_size_quantities WHERE organization_id = ? AND order_line_id = ? ORDER BY size_code"
+    ).bind(claims.organization_id, line.id).all();
+    line.sizes = sizes.results || [];
+  }
+  return json({ data: { ...order, lines: lineRows } });
+}
+
+async function changeOrderStatus(request, env, claims, orderId) {
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body.status !== "string" || !Object.hasOwn(ORDER_TRANSITIONS, body.status) ||
+      (body.notes != null && (typeof body.notes !== "string" || body.notes.length > 1000))) {
+    return json({ error: "validation_failed" }, 422);
+  }
+  const current = await env.DB.prepare(
+    "SELECT id, status FROM customer_orders WHERE organization_id = ? AND id = ? LIMIT 1"
+  ).bind(claims.organization_id, orderId).first();
+  if (!current) return json({ error: "order_not_found" }, 404);
+  if (!ORDER_TRANSITIONS[current.status]?.includes(body.status)) {
+    return json({ error: "invalid_status_transition", current_status: current.status, requested_status: body.status }, 409);
+  }
+  const auditId = crypto.randomUUID();
+  const statements = [
+    env.DB.prepare(
+      "UPDATE customer_orders SET status = ?, notes = COALESCE(?, notes), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE organization_id = ? AND id = ? AND status = ?"
+    ).bind(body.status, body.notes ?? null, claims.organization_id, orderId, current.status),
+    env.DB.prepare(
+      "INSERT INTO audit_logs (id, organization_id, branch_id, actor_user_id, action, entity_type, entity_id, before_json, after_json, request_id) VALUES (?, ?, ?, ?, 'STATUS_CHANGE', 'customer_order', ?, ?, ?, ?)"
+    ).bind(auditId, claims.organization_id, claims.branch_id || null, claims.sub, orderId,
+      JSON.stringify({ status: current.status }), JSON.stringify({ status: body.status }), requestId())
+  ];
+  await env.DB.batch(statements);
+  return json({ data: { id: orderId, previous_status: current.status, status: body.status } });
+}
+
 export async function handleGarmentApi(request, env) {
   const url = new URL(request.url);
   const method = request.method.toUpperCase();
@@ -165,6 +222,19 @@ export async function handleGarmentApi(request, env) {
   if (url.pathname === "/api/v1/auth/login" && method === "POST") return login(request, env);
   if (url.pathname === "/api/v1/auth/refresh" && method === "POST") return refresh(request, env);
   if (url.pathname === "/api/v1/auth/logout" && method === "POST") return logout(request, env);
+  const orderDetail = /^\/api\/v1\/garment\/orders\/([A-Za-z0-9-]+)$/.exec(url.pathname);
+  const orderStatus = /^\/api\/v1\/garment\/orders\/([A-Za-z0-9-]+)\/status$/.exec(url.pathname);
+  if (orderDetail && method === "GET") {
+    const auth = await authenticate(request, env, "garment:orders:read");
+    if (auth.error) return auth.error;
+    return getOrder(request, env, auth.claims, orderDetail[1]);
+  }
+  if (orderStatus && method === "PATCH") {
+    const auth = await authenticate(request, env, "garment:orders:status");
+    if (auth.error) return auth.error;
+    try { return await changeOrderStatus(request, env, auth.claims, orderStatus[1]); }
+    catch { return json({ error: "internal_error", request_id: requestId() }, 500); }
+  }
   const routes = {
     "/api/v1/garment/buyers": { GET: ["garment:buyers:read", listBuyers], POST: ["garment:buyers:write", createBuyer] },
     "/api/v1/garment/styles": { GET: ["garment:styles:read", listStyles], POST: ["garment:styles:write", createStyle] },
