@@ -218,6 +218,91 @@ async function archiveSupplier(env, claims, supplierId) {
   return json({ data: { id: supplierId, is_active: 0 } });
 }
 
+
+async function listMaterials(request, env, claims) {
+  const result = await env.DB.prepare("SELECT id, code, name, category, unit_code, is_active FROM materials WHERE organization_id = ? ORDER BY code LIMIT 100").bind(claims.organization_id).all();
+  return json({ data: result.results || [] });
+}
+async function saveMaterial(request, env, claims, id = null) {
+  const body = await request.json().catch(() => null);
+  if (!body || !validText(body.code,40) || !validText(body.name,160) || !validText(body.category,80) || !validText(body.unit_code,20)) return json({error:"validation_failed"},422);
+  const values = [body.code.trim(),body.name.trim(),body.category.trim(),body.unit_code.trim()];
+  if (!id) {
+    const newId = crypto.randomUUID();
+    try {
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO materials(id,organization_id,code,name,category,unit_code) VALUES(?,?,?,?,?,?)").bind(newId,claims.organization_id,...values),
+        env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,after_json,request_id) VALUES(?,?,?,?, 'CREATE','material',?,?,?)").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,newId,JSON.stringify({code:values[0],name:values[1],category:values[2],unit_code:values[3]}),requestId())
+      ]);
+    } catch(error) { if(String(error).includes("UNIQUE")) return json({error:"material_code_exists"},409); throw error; }
+    return json({data:{id:newId,code:values[0],name:values[1],category:values[2],unit_code:values[3]}},201);
+  }
+  const before=await env.DB.prepare("SELECT id,code,name,category,unit_code,is_active FROM materials WHERE organization_id=? AND id=?").bind(claims.organization_id,id).first();
+  if(!before)return json({error:"material_not_found"},404);
+  if(before.is_active!==1)return json({error:"material_archived"},409);
+  try {
+    const result=await env.DB.batch([
+      env.DB.prepare("UPDATE materials SET code=?,name=?,category=?,unit_code=? WHERE organization_id=? AND id=? AND is_active=1").bind(...values,claims.organization_id,id),
+      env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,before_json,after_json,request_id) SELECT ?,?,?,?,'UPDATE','material',?,?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify(before),JSON.stringify({code:values[0],name:values[1],category:values[2],unit_code:values[3]}),requestId())
+    ]);
+    if(result[0]?.meta?.changes!==1)return json({error:"material_update_conflict"},409);
+  } catch(error) { if(String(error).includes("UNIQUE"))return json({error:"material_code_exists"},409); throw error; }
+  return json({data:{id,code:values[0],name:values[1],category:values[2],unit_code:values[3]}});
+}
+async function archiveMaterial(env,claims,id) {
+  const before=await env.DB.prepare("SELECT id,code,name,is_active FROM materials WHERE organization_id=? AND id=?").bind(claims.organization_id,id).first();
+  if(!before)return json({error:"material_not_found"},404);
+  if(before.is_active!==1)return json({error:"material_already_archived"},409);
+  const result=await env.DB.batch([
+    env.DB.prepare("UPDATE materials SET is_active=0 WHERE organization_id=? AND id=? AND is_active=1").bind(claims.organization_id,id),
+    env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,before_json,after_json,request_id) SELECT ?,?,?,?,'ARCHIVE','material',?,?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify(before),JSON.stringify({code:before.code,name:before.name,is_active:0}),requestId())
+  ]);
+  if(result[0]?.meta?.changes!==1)return json({error:"material_archive_conflict"},409);
+  return json({data:{id,is_active:0}});
+}
+async function listWarehouses(request,env,claims) {
+  const result=await env.DB.prepare("SELECT id,branch_id,code,name,is_active FROM warehouses WHERE organization_id=? ORDER BY code LIMIT 100").bind(claims.organization_id).all();
+  return json({data:result.results||[]});
+}
+async function saveWarehouse(request,env,claims,id=null) {
+  const body=await request.json().catch(()=>null);
+  if(!body||!validText(body.code,40)||!validText(body.name,160)||(body.branch_id!=null&&typeof body.branch_id!=="string"))return json({error:"validation_failed"},422);
+  const branchId=body.branch_id||null;
+  if(branchId){const branch=await env.DB.prepare("SELECT id FROM branches WHERE organization_id=? AND id=? AND is_active=1").bind(claims.organization_id,branchId).first();if(!branch)return json({error:"branch_not_found"},404);}
+  if(!id){
+    const newId=crypto.randomUUID();
+    try{
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO warehouses(id,organization_id,branch_id,code,name) VALUES(?,?,?,?,?)").bind(newId,claims.organization_id,branchId,body.code.trim(),body.name.trim()),
+        env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,after_json,request_id) VALUES(?,?,?,?, 'CREATE','warehouse',?,?,?)").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,newId,JSON.stringify({code:body.code.trim(),name:body.name.trim(),branch_id:branchId}),requestId())
+      ]);
+    }catch(error){if(String(error).includes("UNIQUE"))return json({error:"warehouse_code_exists"},409);throw error;}
+    return json({data:{id:newId,branch_id:branchId,code:body.code.trim(),name:body.name.trim()}},201);
+  }
+  const before=await env.DB.prepare("SELECT id,branch_id,code,name,is_active FROM warehouses WHERE organization_id=? AND id=?").bind(claims.organization_id,id).first();
+  if(!before)return json({error:"warehouse_not_found"},404);
+  if(before.is_active!==1)return json({error:"warehouse_archived"},409);
+  try{
+    const result=await env.DB.batch([
+      env.DB.prepare("UPDATE warehouses SET branch_id=?,code=?,name=? WHERE organization_id=? AND id=? AND is_active=1").bind(branchId,body.code.trim(),body.name.trim(),claims.organization_id,id),
+      env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,before_json,after_json,request_id) SELECT ?,?,?,?,'UPDATE','warehouse',?,?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify(before),JSON.stringify({branch_id:branchId,code:body.code.trim(),name:body.name.trim()}),requestId())
+    ]);
+    if(result[0]?.meta?.changes!==1)return json({error:"warehouse_update_conflict"},409);
+  }catch(error){if(String(error).includes("UNIQUE"))return json({error:"warehouse_code_exists"},409);throw error;}
+  return json({data:{id,branch_id:branchId,code:body.code.trim(),name:body.name.trim()}});
+}
+async function archiveWarehouse(env,claims,id) {
+  const before=await env.DB.prepare("SELECT id,code,name,is_active FROM warehouses WHERE organization_id=? AND id=?").bind(claims.organization_id,id).first();
+  if(!before)return json({error:"warehouse_not_found"},404);
+  if(before.is_active!==1)return json({error:"warehouse_already_archived"},409);
+  const result=await env.DB.batch([
+    env.DB.prepare("UPDATE warehouses SET is_active=0 WHERE organization_id=? AND id=? AND is_active=1").bind(claims.organization_id,id),
+    env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,before_json,after_json,request_id) SELECT ?,?,?,?,'ARCHIVE','warehouse',?,?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify(before),JSON.stringify({code:before.code,name:before.name,is_active:0}),requestId())
+  ]);
+  if(result[0]?.meta?.changes!==1)return json({error:"warehouse_archive_conflict"},409);
+  return json({data:{id,is_active:0}});
+}
+
 async function listStyles(request, env, claims) {
   const result = await env.DB.prepare(
     "SELECT id, style_code, name, product_type, season, description FROM styles WHERE organization_id = ? ORDER BY style_code LIMIT 100"
