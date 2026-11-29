@@ -685,6 +685,10 @@ async function activateStyleBom(env,claims,id){
  return json({data:{id,status:"ACTIVE"}});
 }
 
+async function finishedGoodsBalances(request,env,claims){
+ const result=await env.DB.prepare("SELECT l.id AS lot_id,l.lot_number,l.style_id,s.style_code,s.name AS style_name,l.order_line_id,l.production_order_id,p.job_number,l.warehouse_id,w.name AS warehouse_name,p.produced_quantity,COALESCE(SUM(m.quantity_delta),0) AS quantity_on_hand,COALESCE((SELECT SUM(q.accepted_quantity) FROM qc_inspections q WHERE q.organization_id=p.organization_id AND q.production_order_id=p.id AND q.result='PASS'),0) AS qc_accepted_quantity,CASE WHEN COALESCE((SELECT SUM(q.accepted_quantity) FROM qc_inspections q WHERE q.organization_id=p.organization_id AND q.production_order_id=p.id AND q.result='PASS'),0)>=p.produced_quantity THEN 'QC_RELEASED' ELSE 'QC_HOLD' END AS qc_status FROM finished_goods_lots l JOIN styles s ON s.organization_id=l.organization_id AND s.id=l.style_id JOIN warehouses w ON w.organization_id=l.organization_id AND w.id=l.warehouse_id JOIN production_orders p ON p.organization_id=l.organization_id AND p.id=l.production_order_id LEFT JOIN finished_goods_movements m ON m.organization_id=l.organization_id AND m.lot_id=l.id WHERE l.organization_id=? GROUP BY l.id ORDER BY l.received_at DESC LIMIT 500").bind(claims.organization_id).all();
+ return json({data:result.results||[]});
+}
 async function listInventoryMovements(request,env,claims){
  const result=await env.DB.prepare("SELECT sm.id,sm.movement_type,sm.quantity_delta,sm.reference_type,sm.reference_id,sm.idempotency_key,sm.posted_at,sm.posted_by,l.lot_number,m.code AS material_code,m.name AS material_name,w.code AS warehouse_code,w.name AS warehouse_name FROM stock_movements sm JOIN inventory_lots l ON l.organization_id=sm.organization_id AND l.id=sm.lot_id JOIN materials m ON m.organization_id=l.organization_id AND m.id=l.material_id JOIN warehouses w ON w.organization_id=l.organization_id AND w.id=l.warehouse_id WHERE sm.organization_id=? ORDER BY sm.posted_at DESC LIMIT 500").bind(claims.organization_id).all();
  return json({data:result.results||[]});
@@ -1119,6 +1123,7 @@ export async function handleGarmentApi(request, env) {
     "/api/v1/garment/packing/batches": { GET: ["garment:packing:read", listPackingBatches], POST: ["garment:packing:write", createPackingBatch] },
     "/api/v1/garment/shipments": { GET: ["garment:shipments:read", listShipments], POST: ["garment:shipments:write", createShipment] },
     "/api/v1/garment/qc/inspections": { GET: ["garment:qc:read", listQcInspections], POST: ["garment:qc:write", createQcInspection] },
+    "/api/v1/garment/inventory/finished-goods": { GET: ["garment:inventory:read", finishedGoodsBalances] },
     "/api/v1/garment/inventory/movements": { GET: ["garment:inventory:read", listInventoryMovements] },
     "/api/v1/garment/inventory/balances": { GET: ["garment:inventory:read", inventoryBalances] },
     "/api/v1/garment/inventory/receipts": { POST: ["garment:inventory:write", receiveInventory] },
