@@ -24,3 +24,9 @@ The Business Suite prototype stores entries in the current browser's localStorag
 
 ## Free-first delivery
 Keep the initial hosting on Cloudflare's free allowance. Add paid services only after explicit business approval.
+
+## Product policy and 1,000-app catalog
+- [Product policy and quality gates](docs/PRODUCT_POLICY_1000_APPS.md)
+- [Global catalog draft — 1,000 entries](catalog/apps-1000.json)
+
+The catalog is a structured product backlog across 20 industry/community domains. Entries are concepts, not claims of completed applications. Status must be advanced only after evidence of specification, prototype, MVP, or production readiness.
