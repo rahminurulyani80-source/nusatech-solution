@@ -2,11 +2,17 @@ from pathlib import Path
 import sqlite3
 
 ROOT = Path(__file__).resolve().parents[2]
-MIGRATION = ROOT / "apps/garment-management/migrations/0001_initial.sql"
+MIGRATIONS = [
+    ROOT / "apps/garment-management/migrations/0001_initial.sql",
+    ROOT / "apps/garment-management/migrations/0002_auth_sessions.sql",
+]
+SEEDER = ROOT / "apps/garment-management/seeders/0001_permissions.sql"
 
 db = sqlite3.connect(":memory:")
 db.execute("PRAGMA foreign_keys = ON")
-db.executescript(MIGRATION.read_text(encoding="utf-8"))
+for migration in MIGRATIONS:
+    db.executescript(migration.read_text(encoding="utf-8"))
+db.executescript(SEEDER.read_text(encoding="utf-8"))
 
 tables = {
     row[0] for row in db.execute(
@@ -18,6 +24,7 @@ required = {
     "role_permissions", "user_roles", "buyers", "suppliers", "styles",
     "customer_orders", "customer_order_lines", "order_size_quantities",
     "materials", "warehouses", "inventory_lots", "stock_movements", "audit_logs",
+    "auth_sessions", "auth_login_attempts",
 }
 missing = required - tables
 assert not missing, f"Missing tables: {sorted(missing)}"
@@ -30,6 +37,7 @@ db.execute(
     "VALUES ('user-a','org-a','branch-a','admin@example.test','Admin','test-hash')"
 )
 db.execute("INSERT INTO buyers(id,organization_id,code,name) VALUES ('buyer-a','org-a','BUY-1','Buyer A')")
+assert db.execute("SELECT COUNT(*) FROM permissions").fetchone()[0] == 8, "Permission seeder did not insert all permissions"
 db.execute("INSERT INTO styles(id,organization_id,style_code,name) VALUES ('style-a','org-a','ST-1','Style A')")
 db.execute(
     "INSERT INTO customer_orders(id,organization_id,branch_id,buyer_id,po_number,order_date,created_by) "
@@ -56,4 +64,4 @@ else:
 
 violations = list(db.execute("PRAGMA foreign_key_check"))
 assert not violations, f"Foreign key violations: {violations}"
-print(f"PASS: {len(required)} required tables created; core order flow and tenant FK isolation checks passed.")
+print(f"PASS: {len(required)} required tables created; auth migration, 8 permissions, core order flow and tenant FK isolation checks passed.")
