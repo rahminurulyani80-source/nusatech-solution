@@ -254,7 +254,8 @@ export async function handleGarmentApi(request, env) {
   if (orderDetail && method === "GET") {
     const auth = await authenticate(request, env, "garment:orders:read");
     if (auth.error) return auth.error;
-    return getOrder(request, env, auth.claims, orderDetail[1]);
+    try { return await getOrder(request, env, auth.claims, orderDetail[1]); }
+    catch { return json({ error: "internal_error", request_id: requestId() }, 500); }
   }
   if (orderStatus && method === "PATCH") {
     const auth = await authenticate(request, env, "garment:orders:status");
