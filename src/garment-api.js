@@ -631,6 +631,14 @@ export async function handleGarmentApi(request, env) {
   if (url.pathname === "/api/v1/auth/logout" && method === "POST") return logout(request, env);
   const buyerUpdate = /^\/api\/v1\/garment\/buyers\/([A-Za-z0-9-]+)$/.exec(url.pathname);
   const styleUpdate = /^\/api\/v1\/garment\/styles\/([A-Za-z0-9-]+)$/.exec(url.pathname);
+  const materialUpdate = /^\/api\/v1\/garment\/materials\/([A-Za-z0-9-]+)$/.exec(url.pathname);
+  const materialArchive = /^\/api\/v1\/garment\/materials\/([A-Za-z0-9-]+)\/archive$/.exec(url.pathname);
+  const warehouseUpdate = /^\/api\/v1\/garment\/warehouses\/([A-Za-z0-9-]+)$/.exec(url.pathname);
+  const warehouseArchive = /^\/api\/v1\/garment\/warehouses\/([A-Za-z0-9-]+)\/archive$/.exec(url.pathname);
+  if (materialArchive && method === "POST") { const auth=await authenticate(request,env,"garment:materials:write"); if(auth.error)return auth.error; try{return await archiveMaterial(env,auth.claims,materialArchive[1]);}catch{return json({error:"internal_error",request_id:requestId()},500);} }
+  if (warehouseArchive && method === "POST") { const auth=await authenticate(request,env,"garment:warehouses:write"); if(auth.error)return auth.error; try{return await archiveWarehouse(env,auth.claims,warehouseArchive[1]);}catch{return json({error:"internal_error",request_id:requestId()},500);} }
+  if (materialUpdate && method === "PATCH") { const auth=await authenticate(request,env,"garment:materials:write"); if(auth.error)return auth.error; try{return await saveMaterial(request,env,auth.claims,materialUpdate[1]);}catch{return json({error:"internal_error",request_id:requestId()},500);} }
+  if (warehouseUpdate && method === "PATCH") { const auth=await authenticate(request,env,"garment:warehouses:write"); if(auth.error)return auth.error; try{return await saveWarehouse(request,env,auth.claims,warehouseUpdate[1]);}catch{return json({error:"internal_error",request_id:requestId()},500);} }
   const supplierUpdate = /^\/api\/v1\/garment\/suppliers\/([A-Za-z0-9-]+)$/.exec(url.pathname);
   const supplierArchive = /^\/api\/v1\/garment\/suppliers\/([A-Za-z0-9-]+)\/archive$/.exec(url.pathname);
   if (supplierArchive && method === "POST") {
@@ -693,6 +701,8 @@ export async function handleGarmentApi(request, env) {
   }
   const routes = {
     "/api/v1/garment/buyers": { GET: ["garment:buyers:read", listBuyers], POST: ["garment:buyers:write", createBuyer] },
+    "/api/v1/garment/materials": { GET: ["garment:materials:read", listMaterials], POST: ["garment:materials:write", saveMaterial] },
+    "/api/v1/garment/warehouses": { GET: ["garment:warehouses:read", listWarehouses], POST: ["garment:warehouses:write", saveWarehouse] },
     "/api/v1/garment/suppliers": { GET: ["garment:suppliers:read", listSuppliers], POST: ["garment:suppliers:write", createSupplier] },
     "/api/v1/garment/styles": { GET: ["garment:styles:read", listStyles], POST: ["garment:styles:write", createStyle] },
     "/api/v1/garment/orders": { GET: ["garment:orders:read", listOrders], POST: ["garment:orders:write", createOrder] }
