@@ -5,11 +5,13 @@ on:
     paths:
       - "apps/garment-management/migrations/**"
       - "tests/garment/**"
+      - "public/garment/**"
       - ".github/workflows/garment-schema.yml"
   pull_request:
     paths:
       - "apps/garment-management/migrations/**"
       - "tests/garment/**"
+      - "public/garment/**"
       - ".github/workflows/garment-schema.yml"
   workflow_dispatch:
 
