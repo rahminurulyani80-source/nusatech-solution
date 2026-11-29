@@ -29,7 +29,7 @@ A committed source file or a passing syntax check alone does not satisfy DONE. I
 
 | # | Application | Status | Evidence / commit | Completion evidence |
 |---:|---|---|---|---|
-| 1 | Garment Management | PROSES | [D1 migration](../../apps/garment-management/migrations/0001_initial.sql) · `f13edf2` | Fondasi skema tenant, user/role, buyer/supplier/style, order, ukuran, material, gudang, lot, stock ledger, audit; backend/API, DB provisioning, tests, dan fresh-install belum selesai |
+| 1 | Garment Management | PROSES | [D1 migration](../../apps/garment-management/migrations/0001_initial.sql) · [API](../../src/garment-api.js) · [API tests](../../tests/garment/api.test.mjs) · `0a064d1` | Skema 18 tabel + API awal buyer/style/order, JWT verification, tenant scoping; 7 unit tests lulus di CI. Login/token issuance, D1 nyata, frontend, integrasi, dan fresh-install E2E belum selesai |
 | 2 | Textile Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
 | 3 | Manufacturing ERP | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
 | 4 | Warehouse Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
@@ -82,4 +82,4 @@ A committed source file or a passing syntax check alone does not satisfy DONE. I
 
 Every progress report must identify actual work performed, files changed, commit SHA, tests actually executed and results, defects/blockers, and next steps. The 20 specialist titles are coordinated virtual work roles, not 20 independent agents or human employees. Daily automation is not continuous 24/7 execution.
 
-**Current verified state (29 November 2026):** Garment Management implementation has started with the first D1/SQLite schema migration committed as `f13edf222c1900a783d1a681413257dc95a23a7a`. This is an initial database foundation only; it has not yet been applied to a provisioned database or tested. Backend/API, authentication flows, business workflows, frontend, full test suite, backup/restore, and fresh-install verification remain outstanding. Garment is PROSES, not TESTING or DONE. The other 39 applications remain BELUM MULAI. No application is DONE.
+**Current verified state (30 November 2026):** Garment Management is PROSES. The initial D1/SQLite schema migration has 18-table smoke-test evidence in GitHub Actions (`46268637131`), and an initial Worker API slice for buyers, styles, and customer orders has seven passing Node.js unit tests in GitHub Actions (`46313267922`). These tests include authorization, permission checks, tenant-scoped buyer listing, validation, and route handling; API unit tests use a mocked D1 interface. No production/test D1 database is provisioned or bound. Login/token issuance and lifecycle, full frontend, real D1 integration, complete workflows, independent QA, backup/restore, and fresh-install E2E remain outstanding. Garment is PROSES, not DONE. The other 39 applications remain BELUM MULAI. No application is DONE.
