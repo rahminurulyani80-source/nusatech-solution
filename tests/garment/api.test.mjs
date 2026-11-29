@@ -460,3 +460,17 @@ test("draft order update rejects duplicate size codes after trimming before any 
   assert.equal((await response.json()).error, "invalid_size_quantity");
   assert.equal(db.calls.some(call => call.operation === "batch"), false);
 });
+
+test("draft order update rejects an ex-factory date before the order date without database access", async () => {
+  const db = mockDb();
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/orders/order-1", {
+    method: "PATCH", accessToken,
+    body: { po_number: "PO-NEW", buyer_id: "buyer-1", order_date: "2026-11-10",
+      ex_factory_date: "2026-11-09",
+      lines: [{ style_id: "style-1", color_code: "NVY", color_name: "Navy", quantity: 1 }] }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 422);
+  assert.equal((await response.json()).error, "validation_failed");
+  assert.equal(db.calls.length, 0);
+});
