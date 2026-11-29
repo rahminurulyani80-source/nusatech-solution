@@ -508,6 +508,8 @@ async function createShipment(request,env,claims){
  const batch=await env.DB.prepare("SELECT id,customer_order_id,status FROM packing_batches WHERE organization_id=? AND id=?").bind(claims.organization_id,body.packing_batch_id).first();
  if(!batch)return json({error:"packing_batch_not_found"},404);
  if(batch.status!=="PACKED")return json({error:"packing_batch_not_complete"},409);
+ const order=await env.DB.prepare("SELECT id,status FROM customer_orders WHERE organization_id=? AND id=?").bind(claims.organization_id,batch.customer_order_id).first();
+ if(!order||order.status!=="PACKING")return json({error:"order_not_in_packing_status"},409);
  const existing=await env.DB.prepare("SELECT id FROM shipments WHERE organization_id=? AND packing_batch_id=? AND status<>'CANCELLED'").bind(claims.organization_id,batch.id).first();
  if(existing)return json({error:"packing_batch_already_shipped"},409);
  const id=crypto.randomUUID();
@@ -526,6 +528,11 @@ async function changeShipmentStatus(request,env,claims,id){
  if(!before)return json({error:"shipment_not_found"},404);
  if(body.status==="SHIPPED"&&(before.status!=="READY"||!validText(body.carrier,120)||!validText(body.tracking_number,120)))return json({error:"carrier_and_tracking_required_or_invalid_transition"},409);
  if(body.status==="DELIVERED"&&before.status!=="SHIPPED")return json({error:"invalid_shipment_transition"},409);
+ if(body.status==="SHIPPED"){
+  const order=await env.DB.prepare("SELECT status FROM customer_orders WHERE organization_id=? AND id=?").bind(claims.organization_id,before.customer_order_id).first();
+  const batch=await env.DB.prepare("SELECT status FROM packing_batches WHERE organization_id=? AND id=?").bind(claims.organization_id,before.packing_batch_id).first();
+  if(order?.status!=="PACKING"||batch?.status!=="PACKED")return json({error:"order_or_packing_batch_not_ready"},409);
+ }
  const now=new Date().toISOString();
  const result=await env.DB.batch([
   env.DB.prepare("UPDATE shipments SET status=?,carrier=COALESCE(?,carrier),tracking_number=COALESCE(?,tracking_number),shipped_at=CASE WHEN ?='SHIPPED' THEN ? ELSE shipped_at END,delivered_at=CASE WHEN ?='DELIVERED' THEN ? ELSE delivered_at END WHERE organization_id=? AND id=? AND status=?").bind(body.status,body.carrier||null,body.tracking_number||null,body.status,now,body.status,now,claims.organization_id,id,before.status),
