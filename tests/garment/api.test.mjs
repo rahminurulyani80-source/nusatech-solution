@@ -339,7 +339,7 @@ test("buyer update returns not found for a record outside the authenticated tena
 });
 
 test("style update writes validated fields and before/after audit atomically", async () => {
-  const db = mockDb({ firstRows: { style: { id: "style-1", style_code: "S-OLD", name: "Old", product_type: null, season: null, description: null } } });
+  const db = mockDb({ firstRows: { style: { id: "style-1", style_code: "S-OLD", name: "Old", product_type: null, season: null, description: null, is_active: 1 } } });
   const accessToken = await token();
   const response = await handleGarmentApi(request("/api/v1/garment/styles/style-1", {
     method: "PATCH", accessToken, body: { style_code: "S-NEW", name: "New Style", product_type: "Shirt", season: "2027", description: "" }
@@ -353,7 +353,7 @@ test("style update writes validated fields and before/after audit atomically", a
 });
 
 test("style update rejects invalid payload without writing", async () => {
-  const db = mockDb({ firstRows: { style: { id: "style-1", style_code: "S-OLD", name: "Old" } } });
+  const db = mockDb({ firstRows: { style: { id: "style-1", style_code: "S-OLD", name: "Old", is_active: 1 } } });
   const accessToken = await token();
   const response = await handleGarmentApi(request("/api/v1/garment/styles/style-1", {
     method: "PATCH", accessToken, body: { style_code: "", name: "New Style" }
