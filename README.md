@@ -21,10 +21,10 @@ Open `/operations.html` from the deployed site. The current browser-local protot
 
 ## Garment Management — implementation in progress
 - Frontend: `public/garment/` includes Buyer, Style, Supplier, Material, Warehouse, Procurement, BOM, Inventory, Orders, Production, QC, Packing, and Shipment modules.
-- Backend: tenant-scoped APIs, permission checks, audit records, supplier purchase orders and receipts, BOM-controlled material issues, production orders, QC inspections, packing cartons, and shipment/delivery status.
-- Database: six ordered SQL migrations and a permission seeder under `apps/garment-management/`.
+- Backend: tenant-scoped APIs, permission checks, audit records, supplier purchase orders and receipts, BOM-controlled material issues, production orders, QC inspections, finished-goods stock lots, packing cartons, and shipment/delivery status.
+- Database: seven ordered SQL migrations and a permission seeder under `apps/garment-management/`.
 - Workflow and setup instructions: [Garment operational workflow](docs/garment-workflows.md) and [setup/auth guide](docs/garment-setup-auth-deployment.md).
-- Latest verified CI at this code slice: 71 API/auth tests passed; schema/frontend workflow passed with a full SQLite supplier-to-shipment relational path and foreign-key checks.
+- Latest verified CI at this code slice: 75 API/auth tests passed; schema/frontend workflow passed with a full SQLite supplier-to-shipment relational path and foreign-key checks.
 - **Not production-ready:** API tests still use mocked D1, SQLite is ephemeral rather than a live Cloudflare D1 binding, and browser E2E, live D1 integration, independent security/accessibility review, fresh-install test, and backup/restore drill remain outstanding. No live database is provisioned or deployed.
 
 ## Deployment
