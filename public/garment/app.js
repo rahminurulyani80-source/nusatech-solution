@@ -154,6 +154,15 @@ $("addButton").addEventListener("click",async()=>{
  if(state.tab==="suppliers"){$("dialogTitle").textContent="Tambah Supplier";$("entryFields").append(field("Kode Supplier","code"),field("Nama Supplier","name"),field("Email","email","email",false),field("Telepon","phone","tel",false));}
  if(state.tab==="materials"){$("dialogTitle").textContent="Tambah Material";$("entryFields").append(field("Kode Material","code"),field("Nama Material","name"),field("Kategori","category"),field("Satuan","unit_code"));}
  if(state.tab==="warehouses"){$("dialogTitle").textContent="Tambah Gudang";$("entryFields").append(field("Kode Gudang","code"),field("Nama Gudang","name"),field("ID Cabang (opsional)","branch_id","text",false));}
+ if(state.tab==="inventory"){
+  try{
+   const [m,w]=await Promise.all([api(config.materials.path),api(config.warehouses.path)]);
+   state.materials=m.data||[];state.warehouses=w.data||[];
+   $("dialogTitle").textContent="Terima Material";
+   $("entryFields").append(field("Gudang","warehouse_id","text",true,state.warehouses.filter(x=>x.is_active!==0).map(x=>({value:x.id,label:x.code+" — "+x.name}))),field("Material","material_id","text",true,state.materials.filter(x=>x.is_active!==0).map(x=>({value:x.id,label:x.code+" — "+x.name}))),field("Nomor Lot","lot_number"),field("Tanggal Terima","received_at","date"),field("Jumlah","quantity","number"));
+   $("field_quantity").min="0.0001";$("field_quantity").step="any";$("field_received_at").value=new Date().toISOString().slice(0,10);
+  }catch(err){showError("dataError",err.message);return;}
+ }
 
  if(state.tab==="orders"){
   if(!state.buyers.length||!state.styles.length){try{const [b,s]=await Promise.all([api(config.buyers.path),api(config.styles.path)]);state.buyers=b.data||[];state.styles=s.data||[];}catch(err){showError("dataError",err.message);return;}}
@@ -167,6 +176,7 @@ $("entryForm").addEventListener("submit",async(e)=>{
  e.preventDefault();$("saveButton").disabled=true;const data=Object.fromEntries(new FormData(e.currentTarget).entries());
  try{
   let path=config[state.tab].path,body=data,method="POST";
+  if(state.tab==="inventory"){path="/api/v1/garment/inventory/receipts";body={warehouse_id:data.warehouse_id,material_id:data.material_id,lot_number:data.lot_number,received_at:data.received_at,quantity:Number(data.quantity),idempotency_key:crypto.randomUUID()};}
   if(state.tab==="orders"){body={po_number:data.po_number,buyer_id:data.buyer_id,order_date:data.order_date,lines:[{style_id:data.style_id,color_code:data.color_code,color_name:data.color_name,quantity:Number(data.quantity),unit_price_minor:0}]};}
   if(state.tab!=="orders"&&$("entryForm").dataset.mode==="edit"){path+="/"+encodeURIComponent($("entryForm").dataset.recordId);method="PATCH";}
   await api(path,{method,body});$("entryDialog").close();await loadTab();
