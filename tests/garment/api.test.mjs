@@ -50,7 +50,7 @@ function mockDb({ rows = [], batchChanges = 1, permissions = ["garment:buyers:re
               if (sql.includes("SELECT id FROM warehouses")) return firstRows.warehouse || null;
               if (sql.includes("SELECT id FROM suppliers WHERE organization_id")) return firstRows.activeSupplier || null;
               if (sql.includes("SELECT l.id,l.material_id,l.ordered_quantity")) return firstRows.purchaseLine || null;
-              if (sql.includes("SELECT id FROM styles WHERE organization_id")) return firstRows.activeStyle || null;
+              if (sql.includes("SELECT id FROM styles WHERE organization_id")) return firstRows.activeStyle ?? { id: "style-1" };
               if (sql.includes("SELECT id FROM style_boms WHERE organization_id")) return firstRows.activeBom || null;
               if (sql.includes("SELECT id,style_id,status FROM style_boms")) return firstRows.bom || null;
               if (sql.includes("SELECT COUNT(*) AS total FROM style_bom_materials")) return firstRows.bomLines || { total: 1 };
