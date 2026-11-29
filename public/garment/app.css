@@ -17,3 +17,5 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 .table-wrap{overflow:auto}.notice{padding:12px 14px;background:#eff6f1;border-radius:9px;color:#42614f;font-size:13px}
 dialog{border:0;border-radius:14px;width:min(560px,calc(100% - 24px));padding:24px;box-shadow:0 20px 60px #0003}dialog::backdrop{background:#10271dcc}
 @media(max-width:600px){.wrap{margin:16px auto}.card{padding:17px}.top{padding:15px 18px}}
+
+.full{width:100%}.small-note{font-size:12px}.dialog-actions{justify-content:flex-end;margin-top:20px}
