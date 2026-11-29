@@ -487,7 +487,7 @@ test("buyer archive is tenant-scoped and records an audit event atomically", asy
   assert.deepEqual((await response.json()).data, { id: "buyer-1", is_active: 0 });
   const batch = db.calls.find(call => call.operation === "batch");
   assert.ok(batch);
-  assert.match(batch.statements[0].sql, /WHERE organization_id = \\? AND id = \\? AND is_active = 1/);
+  assert.ok(batch.statements[0].sql.includes("WHERE organization_id = ? AND id = ? AND is_active = 1"));
   assert.equal(batch.statements[0].values[0], "org-1");
   assert.equal(batch.statements[0].values[1], "buyer-1");
   assert.ok(batch.statements[1].sql.includes("'ARCHIVE', 'buyer'"));
