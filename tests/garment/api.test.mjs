@@ -727,7 +727,7 @@ test("inventory issue cannot exceed stock and uses a conditional ledger insert",
 test("production job creation reserves no more than the approved order line quantity", async () => {
  const db=mockDb({firstRows:{productionLine:{id:"line-1",order_id:"order-1",style_id:"style-1",quantity:120,status:"APPROVED"},activeBom:{id:"bom-1"},warehouse:{id:"wh-1"},productionReserved:{total:20}}});
  const accessToken=await token();
- const response=await handleGarmentApi(request("/api/v1/garment/production/orders",{method:"POST",accessToken,body:{order_line_id:"line-1",job_number:"JOB-001",planned_quantity:100,planned_start_date:"2026-12-01",planned_end_date:"2026-12-15"}}),{AUTH_SECRET:secret,DB:db});
+ const response=await handleGarmentApi(request("/api/v1/garment/production/orders",{method:"POST",accessToken,body:{order_line_id:"line-1",job_number:"JOB-001",output_warehouse_id:"wh-1",planned_quantity:100,planned_start_date:"2026-12-01",planned_end_date:"2026-12-15"}}),{AUTH_SECRET:secret,DB:db});
  assert.equal(response.status,201);
  const batch=db.calls.find(call=>call.operation==="batch");
  assert.ok(batch.statements[0].sql.includes("INSERT INTO production_orders"));
@@ -736,7 +736,7 @@ test("production job creation reserves no more than the approved order line quan
 test("production job rejects planned quantity beyond remaining order quantity", async () => {
  const db=mockDb({firstRows:{productionLine:{id:"line-1",order_id:"order-1",quantity:120,status:"APPROVED"},productionReserved:{total:30}}});
  const accessToken=await token();
- const response=await handleGarmentApi(request("/api/v1/garment/production/orders",{method:"POST",accessToken,body:{order_line_id:"line-1",job_number:"JOB-002",planned_quantity:100,planned_start_date:"2026-12-01",planned_end_date:"2026-12-15"}}),{AUTH_SECRET:secret,DB:db});
+ const response=await handleGarmentApi(request("/api/v1/garment/production/orders",{method:"POST",accessToken,body:{order_line_id:"line-1",job_number:"JOB-002",output_warehouse_id:"wh-1",planned_quantity:100,planned_start_date:"2026-12-01",planned_end_date:"2026-12-15"}}),{AUTH_SECRET:secret,DB:db});
  assert.equal(response.status,409);
  assert.equal(db.calls.some(call=>call.operation==="batch"),false);
 });
@@ -823,7 +823,7 @@ test("production material issue cannot exceed the active BOM allowance", async (
 test("production planning is blocked when the style has no active BOM", async () => {
  const db=mockDb({firstRows:{productionLine:{id:"line-1",order_id:"order-1",style_id:"style-1",quantity:100,status:"APPROVED"}}});
  const accessToken=await token();
- const response=await handleGarmentApi(request("/api/v1/garment/production/orders",{method:"POST",accessToken,body:{order_line_id:"line-1",job_number:"JOB-NOBOM",planned_quantity:50,planned_start_date:"2026-12-01",planned_end_date:"2026-12-15"}}),{AUTH_SECRET:secret,DB:db});
+ const response=await handleGarmentApi(request("/api/v1/garment/production/orders",{method:"POST",accessToken,body:{order_line_id:"line-1",job_number:"JOB-NOBOM",output_warehouse_id:"wh-1",planned_quantity:50,planned_start_date:"2026-12-01",planned_end_date:"2026-12-15"}}),{AUTH_SECRET:secret,DB:db});
  assert.equal(response.status,409);
  assert.equal(db.calls.some(call=>call.operation==="batch"),false);
 });
