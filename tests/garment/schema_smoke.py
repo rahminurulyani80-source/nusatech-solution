@@ -5,6 +5,7 @@ ROOT = Path(__file__).resolve().parents[2]
 MIGRATIONS = [
     ROOT / "apps/garment-management/migrations/0001_initial.sql",
     ROOT / "apps/garment-management/migrations/0002_auth_sessions.sql",
+    ROOT / "apps/garment-management/migrations/0003_style_archive.sql",
 ]
 SEEDER = ROOT / "apps/garment-management/seeders/0001_permissions.sql"
 
@@ -37,7 +38,7 @@ db.execute(
     "VALUES ('user-a','org-a','branch-a','admin@example.test','Admin','test-hash')"
 )
 db.execute("INSERT INTO buyers(id,organization_id,code,name) VALUES ('buyer-a','org-a','BUY-1','Buyer A')")
-assert db.execute("SELECT COUNT(*) FROM permissions").fetchone()[0] == 9, "Permission seeder did not insert all permissions"
+assert db.execute("SELECT COUNT(*) FROM permissions").fetchone()[0] == 11, "Permission seeder did not insert all permissions"
 db.execute("INSERT INTO styles(id,organization_id,style_code,name) VALUES ('style-a','org-a','ST-1','Style A')")
 db.execute(
     "INSERT INTO customer_orders(id,organization_id,branch_id,buyer_id,po_number,order_date,created_by) "
