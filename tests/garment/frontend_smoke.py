@@ -2,7 +2,9 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PAGE = ROOT / "public/garment/index.html"\nSCRIPT = ROOT / "public/garment/app.js"\nSTYLES = ROOT / "public/garment/app.css"
+PAGE = ROOT / "public/garment/index.html"
+SCRIPT = ROOT / "public/garment/app.js"
+STYLES = ROOT / "public/garment/app.css"
 
 class GarmentHTMLAudit(HTMLParser):
     def __init__(self):
@@ -26,7 +28,9 @@ class GarmentHTMLAudit(HTMLParser):
         if tag == "label":
             self.labels += 1
 
-html = PAGE.read_text(encoding="utf-8")\nscript = SCRIPT.read_text(encoding="utf-8")\nstyles = STYLES.read_text(encoding="utf-8")
+html = PAGE.read_text(encoding="utf-8")
+script = SCRIPT.read_text(encoding="utf-8")
+styles = STYLES.read_text(encoding="utf-8")
 parser = GarmentHTMLAudit()
 parser.feed(html)
 parser.close()
@@ -37,9 +41,15 @@ assert not missing, f"Missing frontend elements: {sorted(missing)}"
 assert not parser.errors, "; ".join(parser.errors)
 assert not parser.external_scripts, f"Unexpected external scripts: {parser.external_scripts}"
 assert {"loginForm", "entryForm"} <= parser.forms, "Login and data-entry forms must exist"
-assert 'sessionStorage.setItem("garment_refresh"' in html, "Refresh token must be held in sessionStorage"
-assert "localStorage" not in html, "Persistent browser localStorage must not be used for credentials"
+assert 'sessionStorage.setItem("garment_refresh"' in script, "Refresh token must be held in sessionStorage"
+assert "localStorage" not in script, "Persistent browser localStorage must not be used for credentials"
+assert '<script type="module" src="/garment/app.js"></script>' in html, "Same-origin JavaScript module must be loaded"
+assert '<link rel="stylesheet" href="/garment/app.css">' in html, "Same-origin stylesheet must be loaded"
+assert "<script" not in html.replace('<script type="module" src="/garment/app.js"></script>', ""), "Inline script is not permitted"
+assert "style=" not in html, "Inline styles are not permitted"
+assert "fetch(" in script and "escapeHtml" in script, "Frontend API client or output escaping missing"
+assert len(styles) > 1000, "Stylesheet is unexpectedly empty"
 for route in ("/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout",
               "/api/v1/garment/buyers", "/api/v1/garment/styles", "/api/v1/garment/orders"):
-    assert route in html, f"Missing frontend API integration: {route}"
-assert "fetch(" in script and "escapeHtml" in script, "Frontend API client or output escaping missing"\nprint(f"PASS: Garment frontend parsed; {len(parser.ids)} unique IDs, {parser.labels} labels, strict same-origin JS/CSS and login/master/order API wiring present.")
+    assert route in script, f"Missing frontend API integration: {route}"
+print(f"PASS: Garment frontend parsed; {len(parser.ids)} unique IDs, {parser.labels} labels, strict same-origin JS/CSS and login/master/order API wiring present.")
