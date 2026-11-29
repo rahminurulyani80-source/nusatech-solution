@@ -42,6 +42,8 @@ function mockDb({ rows = [], permissions = ["garment:buyers:read", "garment:buye
             },
             async first() {
               calls.push({ sql, values, operation: "first" });
+              if (sql.includes("SELECT id, code, name, email, phone FROM buyers")) return firstRows.buyer || null;
+              if (sql.includes("SELECT id, style_code, name, product_type, season, description FROM styles")) return firstRows.style || null;
               if (sql.includes("SELECT id, status FROM customer_orders")) return firstRows.orderStatus || null;
               if (sql.includes("SELECT o.id, o.po_number")) return firstRows.orderDetail || null;
               if (sql.includes("FROM users u JOIN organizations")) return {
@@ -207,4 +209,53 @@ test("optional blank style fields normalize to null", async () => {
   assert.equal(insert.values[4], null);
   assert.equal(insert.values[5], null);
   assert.equal(insert.values[6], null);
+});
+
+
+test("buyer update is tenant-scoped and writes before/after audit atomically", async () => {
+  const db = mockDb({ firstRows: { buyer: { id: "buyer-1", code: "B-OLD", name: "Old Buyer", email: null, phone: null } } });
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/buyers/buyer-1", {
+    method: "PATCH", accessToken, body: { code: "B-NEW", name: "New Buyer", email: "buyer@example.test", phone: "" }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 200);
+  const update = db.calls.find(call => call.sql?.startsWith("UPDATE buyers SET"));
+  assert.equal(update.values[4], "org-1");
+  assert.equal(update.values[5], "buyer-1");
+  assert.ok(db.calls.some(call => call.sql?.includes("'UPDATE', 'buyer'") && call.sql.includes("before_json")));
+  assert.ok(db.calls.some(call => call.operation === "batch"));
+});
+
+test("buyer update returns not found for a record outside the authenticated tenant", async () => {
+  const db = mockDb({ firstRows: { buyer: null } });
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/buyers/foreign-buyer", {
+    method: "PATCH", accessToken, body: { code: "B-X", name: "Foreign" }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 404);
+  assert.equal(db.calls.some(call => call.operation === "batch"), false);
+});
+
+test("style update writes validated fields and before/after audit atomically", async () => {
+  const db = mockDb({ firstRows: { style: { id: "style-1", style_code: "S-OLD", name: "Old", product_type: null, season: null, description: null } } });
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/styles/style-1", {
+    method: "PATCH", accessToken, body: { style_code: "S-NEW", name: "New Style", product_type: "Shirt", season: "2027", description: "" }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 200);
+  const update = db.calls.find(call => call.sql?.startsWith("UPDATE styles SET"));
+  assert.equal(update.values[5], "org-1");
+  assert.equal(update.values[6], "style-1");
+  assert.ok(db.calls.some(call => call.sql?.includes("'UPDATE', 'style'") && call.sql.includes("before_json")));
+  assert.ok(db.calls.some(call => call.operation === "batch"));
+});
+
+test("style update rejects invalid payload without writing", async () => {
+  const db = mockDb({ firstRows: { style: { id: "style-1", style_code: "S-OLD", name: "Old" } } });
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/styles/style-1", {
+    method: "PATCH", accessToken, body: { style_code: "", name: "New Style" }
+  }), { AUTH_SECRET: secret, DB: mockDb({ firstRows: { style: { id: "style-1" } } }) });
+  assert.equal(response.status, 422);
+  assert.equal(db.calls.some(call => call.operation === "batch"), false);
 });
