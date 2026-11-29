@@ -68,7 +68,7 @@ db.execute(
 db.execute(
     "INSERT INTO audit_logs (id, organization_id, branch_id, actor_user_id, action, entity_type, entity_id, before_json, after_json, request_id) "
     "SELECT 'audit-status-1', 'org-a', 'branch-a', 'user-a', 'STATUS_CHANGE', 'customer_order', 'order-a', "
-    "'{\\"status\\":\\"DRAFT\\"}', '{\\"status\\":\\"SUBMITTED\\"}', 'req-1' WHERE changes() = 1"
+    "'DRAFT', 'SUBMITTED', 'req-1' WHERE changes() = 1"
 )
 assert db.execute("SELECT status FROM customer_orders WHERE id='order-a'").fetchone()[0] == "SUBMITTED"
 assert db.execute("SELECT COUNT(*) FROM audit_logs WHERE id='audit-status-1'").fetchone()[0] == 1
