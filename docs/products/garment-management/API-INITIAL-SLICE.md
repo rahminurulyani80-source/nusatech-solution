@@ -1,3 +1,7 @@
+## Delivery mode decision — repository only
+
+Owner instruction (30 November 2026): keep all application development and deliverables in this GitHub repository for now. Do not connect Cloudflare D1, provision remote infrastructure, configure production bindings, or deploy the application until the owner explicitly authorizes a later phase. Prepare migrations, seeders, local test fixtures, environment templates, and installation instructions so the project can be installed later.
+
 # Garment API — initial backend slice
 
 This document describes the first API slice committed on 30 November 2026. It is implementation in progress, not a production-ready release.
