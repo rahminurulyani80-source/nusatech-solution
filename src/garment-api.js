@@ -359,6 +359,68 @@ async function issueInventory(request,env,claims) {
   return json({data:{movement_id:movementId,lot_id:body.lot_id,quantity_delta:-quantity}},201);
 }
 
+
+async function listProductionOrders(request,env,claims){
+ const result=await env.DB.prepare("SELECT p.id,p.job_number,p.customer_order_id,o.po_number,p.order_line_id,p.planned_quantity,p.produced_quantity,p.status,p.planned_start_date,p.planned_end_date FROM production_orders p JOIN customer_orders o ON o.organization_id=p.organization_id AND o.id=p.customer_order_id WHERE p.organization_id=? ORDER BY p.created_at DESC LIMIT 200").bind(claims.organization_id).all();
+ return json({data:result.results||[]});
+}
+async function createProductionOrder(request,env,claims){
+ const body=await request.json().catch(()=>null), qty=Number(body?.planned_quantity);
+ if(!body||!validText(body.order_line_id,80)||!validText(body.job_number,60)||!Number.isSafeInteger(qty)||qty<=0||!isValidDate(body.planned_start_date)||!isValidDate(body.planned_end_date)||body.planned_end_date<body.planned_start_date)return json({error:"validation_failed"},422);
+ const line=await env.DB.prepare("SELECT l.id,l.order_id,l.quantity,o.status FROM customer_order_lines l JOIN customer_orders o ON o.organization_id=l.organization_id AND o.id=l.order_id WHERE l.organization_id=? AND l.id=?").bind(claims.organization_id,body.order_line_id).first();
+ if(!line)return json({error:"order_line_not_found"},404);
+ if(!["APPROVED","IN_PRODUCTION"].includes(line.status))return json({error:"order_not_approved_for_production"},409);
+ const reserved=await env.DB.prepare("SELECT COALESCE(SUM(planned_quantity),0) AS total FROM production_orders WHERE organization_id=? AND order_line_id=? AND status<>'CANCELLED'").bind(claims.organization_id,body.order_line_id).first();
+ if(Number(reserved?.total||0)+qty>line.quantity)return json({error:"planned_quantity_exceeds_order"},409);
+ const id=crypto.randomUUID();
+ try{
+  await env.DB.batch([
+   env.DB.prepare("INSERT INTO production_orders(id,organization_id,branch_id,customer_order_id,order_line_id,job_number,planned_quantity,planned_start_date,planned_end_date,created_by) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(id,claims.organization_id,claims.branch_id||null,line.order_id,body.order_line_id,body.job_number.trim(),qty,body.planned_start_date,body.planned_end_date,claims.sub),
+   env.DB.prepare("UPDATE customer_orders SET status='IN_PRODUCTION',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE organization_id=? AND id=? AND status='APPROVED'").bind(claims.organization_id,line.order_id),
+   env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,after_json,request_id) VALUES(?,?,?,?, 'CREATE','production_order',?,?,?)").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify({job_number:body.job_number.trim(),order_line_id:body.order_line_id,planned_quantity:qty}),requestId())
+  ]);
+ }catch(error){if(String(error).includes("UNIQUE"))return json({error:"job_number_exists"},409);throw error;}
+ return json({data:{id,job_number:body.job_number.trim(),planned_quantity:qty,status:"PLANNED"}},201);
+}
+async function changeProductionStatus(request,env,claims,id){
+ const body=await request.json().catch(()=>null);
+ if(!body||!["IN_PROGRESS","COMPLETED","CANCELLED"].includes(body.status))return json({error:"invalid_status"},422);
+ const before=await env.DB.prepare("SELECT id,job_number,status,planned_quantity,produced_quantity FROM production_orders WHERE organization_id=? AND id=?").bind(claims.organization_id,id).first();
+ if(!before)return json({error:"production_order_not_found"},404);
+ const allowed={PLANNED:["IN_PROGRESS","CANCELLED"],IN_PROGRESS:["COMPLETED","CANCELLED"],COMPLETED:[],CANCELLED:[]};
+ if(!(allowed[before.status]||[]).includes(body.status))return json({error:"invalid_production_transition"},409);
+ const produced=body.status==="COMPLETED"?Number(body.produced_quantity):before.produced_quantity;
+ if(body.status==="COMPLETED"&&(!Number.isSafeInteger(produced)||produced<=0||produced>before.planned_quantity))return json({error:"invalid_produced_quantity"},422);
+ const now=new Date().toISOString();
+ const result=await env.DB.batch([
+  env.DB.prepare("UPDATE production_orders SET status=?,produced_quantity=?,started_at=CASE WHEN ?='IN_PROGRESS' AND started_at IS NULL THEN ? ELSE started_at END,completed_at=CASE WHEN ?='COMPLETED' THEN ? ELSE completed_at END,updated_at=? WHERE organization_id=? AND id=? AND status=?").bind(body.status,produced,body.status,now,body.status,now,now,claims.organization_id,id,before.status),
+  env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,before_json,after_json,request_id) SELECT ?,?,?,?,'STATUS_CHANGE','production_order',?,?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify({status:before.status,produced_quantity:before.produced_quantity}),JSON.stringify({status:body.status,produced_quantity:produced}),requestId())
+ ]);
+ if(result[0]?.meta?.changes!==1)return json({error:"production_status_conflict"},409);
+ return json({data:{id,status:body.status,produced_quantity:produced}});
+}
+async function listQcInspections(request,env,claims){
+ const result=await env.DB.prepare("SELECT q.id,q.inspection_number,q.production_order_id,p.job_number,q.inspected_quantity,q.accepted_quantity,q.rejected_quantity,q.result,q.notes,q.inspected_at FROM qc_inspections q JOIN production_orders p ON p.organization_id=q.organization_id AND p.id=q.production_order_id WHERE q.organization_id=? ORDER BY q.inspected_at DESC LIMIT 200").bind(claims.organization_id).all();
+ return json({data:result.results||[]});
+}
+async function createQcInspection(request,env,claims){
+ const body=await request.json().catch(()=>null),inspected=Number(body?.inspected_quantity),accepted=Number(body?.accepted_quantity),rejected=Number(body?.rejected_quantity);
+ if(!body||!validText(body.production_order_id,80)||!validText(body.inspection_number,60)||![inspected,accepted,rejected].every(Number.isSafeInteger)||inspected<=0||accepted<0||rejected<0||accepted+rejected!==inspected||!["PASS","FAIL","HOLD"].includes(body.result)||(body.result==="PASS"&&rejected!==0)||(body.result==="FAIL"&&accepted!==0)|| (body.notes!=null&&typeof body.notes!=="string"))return json({error:"validation_failed"},422);
+ const job=await env.DB.prepare("SELECT id,status,produced_quantity FROM production_orders WHERE organization_id=? AND id=?").bind(claims.organization_id,body.production_order_id).first();
+ if(!job)return json({error:"production_order_not_found"},404);
+ if(job.status!=="COMPLETED")return json({error:"production_not_completed"},409);
+ const totals=await env.DB.prepare("SELECT COALESCE(SUM(inspected_quantity),0) AS inspected FROM qc_inspections WHERE organization_id=? AND production_order_id=?").bind(claims.organization_id,body.production_order_id).first();
+ if(Number(totals?.inspected||0)+inspected>job.produced_quantity)return json({error:"inspection_exceeds_produced_quantity"},409);
+ const id=crypto.randomUUID();
+ try{
+  await env.DB.batch([
+   env.DB.prepare("INSERT INTO qc_inspections(id,organization_id,production_order_id,inspection_number,inspected_quantity,accepted_quantity,rejected_quantity,result,notes,inspected_by) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(id,claims.organization_id,body.production_order_id,body.inspection_number.trim(),inspected,accepted,rejected,body.result,body.notes||null,claims.sub),
+   env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,after_json,request_id) VALUES(?,?,?,?, 'CREATE','qc_inspection',?,?,?)").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify({inspection_number:body.inspection_number,inspected,accepted,rejected,result:body.result}),requestId())
+  ]);
+ }catch(error){if(String(error).includes("UNIQUE"))return json({error:"inspection_number_exists"},409);throw error;}
+ return json({data:{id,inspection_number:body.inspection_number,inspected_quantity:inspected,accepted_quantity:accepted,rejected_quantity:rejected,result:body.result}},201);
+}
+
 async function listStyles(request, env, claims) {
   const result = await env.DB.prepare(
     "SELECT id, style_code, name, product_type, season, description FROM styles WHERE organization_id = ? ORDER BY style_code LIMIT 100"
