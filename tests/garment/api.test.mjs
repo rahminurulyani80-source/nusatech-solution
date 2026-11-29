@@ -25,7 +25,7 @@ async function token(claims = {}) {
   return data + "." + signature;
 }
 
-function mockDb({ rows = [], batchChanges = 1, permissions = ["garment:buyers:read", "garment:buyers:write", "garment:orders:write", "garment:orders:status", "garment:styles:write", "garment:suppliers:read", "garment:suppliers:write", "garment:materials:read", "garment:materials:write", "garment:warehouses:read", "garment:warehouses:write", "garment:inventory:read", "garment:inventory:write", "garment:production:read", "garment:production:write", "garment:qc:read", "garment:qc:write", "garment:packing:read", "garment:packing:write", "garment:shipments:read", "garment:shipments:write"], firstRows = {} } = {}) {
+function mockDb({ rows = [], batchChanges = 1, permissions = ["garment:buyers:read", "garment:buyers:write", "garment:orders:write", "garment:orders:status", "garment:styles:write", "garment:suppliers:read", "garment:suppliers:write", "garment:materials:read", "garment:materials:write", "garment:warehouses:read", "garment:warehouses:write", "garment:inventory:read", "garment:inventory:write", "garment:production:read", "garment:production:write", "garment:qc:read", "garment:qc:write", "garment:packing:read", "garment:packing:write", "garment:shipments:read", "garment:shipments:write", "garment:procurement:read", "garment:procurement:write", "garment:bom:read", "garment:bom:write"], firstRows = {} } = {}) {
   const calls = [];
   return {
     calls,
@@ -48,6 +48,10 @@ function mockDb({ rows = [], batchChanges = 1, permissions = ["garment:buyers:re
               if (sql.includes("SELECT id, code, name, is_active FROM buyers")) return firstRows.archiveBuyer || null;
               if (sql.includes("SELECT id, code, name, email, phone, is_active FROM suppliers")) return firstRows.supplier || null;
               if (sql.includes("SELECT id FROM warehouses")) return firstRows.warehouse || null;
+              if (sql.includes("SELECT id FROM suppliers WHERE organization_id")) return firstRows.activeSupplier || null;
+              if (sql.includes("SELECT id FROM styles WHERE organization_id")) return firstRows.activeStyle || null;
+              if (sql.includes("SELECT id,style_id,status FROM style_boms")) return firstRows.bom || null;
+              if (sql.includes("SELECT COUNT(*) AS total FROM style_bom_materials")) return firstRows.bomLines || { total: 1 };
               if (sql.includes("SELECT id FROM materials")) return firstRows.material || null;
               if (sql.includes("SELECT id,material_id FROM inventory_lots")) return firstRows.lot || null;
               if (sql.includes("SELECT l.id,l.order_id,l.quantity,o.status")) return firstRows.productionLine || null;
@@ -765,4 +769,21 @@ test("shipment dispatch requires carrier and tracking number and writes audit im
  const batch=db.calls.find(call=>call.operation==="batch");
  assert.ok(batch.statements[1].sql.includes("INSERT INTO audit_logs"));
  assert.ok(batch.statements[1].sql.includes("'STATUS_CHANGE','shipment'"));
+});
+test("supplier purchase order requires active supplier, warehouse, and materials", async () => {
+ const db=mockDb({firstRows:{activeSupplier:{id:"supplier-1"},warehouse:{id:"wh-1"},material:{id:"mat-1"}}});
+ const accessToken=await token();
+ const response=await handleGarmentApi(request("/api/v1/garment/procurement/purchase-orders",{method:"POST",accessToken,body:{po_number:"SUP-PO-001",supplier_id:"supplier-1",warehouse_id:"wh-1",order_date:"2026-12-01",expected_date:"2026-12-10",lines:[{material_id:"mat-1",ordered_quantity:500,unit_cost_minor:1200}]}}),{AUTH_SECRET:secret,DB:db});
+ assert.equal(response.status,201);
+ const batch=db.calls.find(call=>call.operation==="batch");
+ assert.ok(batch.statements.some(statement=>statement.sql.includes("INSERT INTO supplier_purchase_order_lines")));
+ assert.ok(batch.statements.some(statement=>statement.sql.includes("'CREATE','supplier_purchase_order'")));
+});
+test("style BOM requires active style and material component rows", async () => {
+ const db=mockDb({firstRows:{activeStyle:{id:"style-1"},material:{id:"mat-1"}}});
+ const accessToken=await token();
+ const response=await handleGarmentApi(request("/api/v1/garment/boms",{method:"POST",accessToken,body:{style_id:"style-1",version:"V1",effective_from:"2026-12-01",lines:[{material_id:"mat-1",quantity_per_unit:1.25,wastage_percent:5}]}}),{AUTH_SECRET:secret,DB:db});
+ assert.equal(response.status,201);
+ const batch=db.calls.find(call=>call.operation==="batch");
+ assert.ok(batch.statements.some(statement=>statement.sql.includes("INSERT INTO style_bom_materials")));
 });
