@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Garment Management — Nusatech</title>
+<style>
+:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#18231f;background:#f4f7f5;font-synthesis:none}
+*{box-sizing:border-box}body{margin:0}button,input,select,textarea{font:inherit}
+.top{background:#155d47;color:white;padding:18px max(20px,calc((100vw - 1180px)/2));display:flex;align-items:center;justify-content:space-between}
+.brand{font-weight:750;letter-spacing:.2px}.muted{color:#718078}.top .muted{color:#d3e4dc}
+.wrap{max-width:1180px;margin:28px auto;padding:0 18px}.card{background:white;border:1px solid #e1e9e4;border-radius:14px;padding:22px;box-shadow:0 5px 20px #173b2a0a}
+.login{max-width:420px;margin:8vh auto}.hidden{display:none!important}
+h1{font-size:25px;margin:0 0 8px}h2{font-size:18px;margin:0 0 16px}
+p{line-height:1.5}.field{display:grid;gap:6px;margin:14px 0}label{font-size:13px;font-weight:650;color:#43534b}
+input,select,textarea{width:100%;padding:11px 12px;border:1px solid #cdd9d1;border-radius:8px;background:#fff;color:#18231f}
+button{border:0;border-radius:8px;padding:10px 15px;background:#176b50;color:white;font-weight:650;cursor:pointer}
+button.secondary{background:#edf4ef;color:#245b45}button:disabled{opacity:.6;cursor:wait}
+.error{color:#b42318;background:#fff1f0;padding:10px;border-radius:8px}.success{color:#176b50}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}.tabs button{background:#e8f0eb;color:#355448}.tabs button.active{background:#176b50;color:white}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid #edf1ee}th{color:#64746b;font-size:12px;text-transform:uppercase}
+.table-wrap{overflow:auto}.notice{padding:12px 14px;background:#eff6f1;border-radius:9px;color:#42614f;font-size:13px}
+dialog{border:0;border-radius:14px;width:min(560px,calc(100% - 24px));padding:24px;box-shadow:0 20px 60px #0003}dialog::backdrop{background:#10271dcc}
+@media(max-width:600px){.wrap{margin:16px auto}.card{padding:17px}.top{padding:15px 18px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="brand">NUSATECH <span class="muted">/ GARMENT MANAGEMENT</span></div><button id="logout" class="secondary hidden">Keluar</button></header>
+<main class="wrap">
+<section id="loginPanel" class="card login">
+<h1>Masuk ke Garment</h1><p class="muted">Gunakan akun organisasi Anda untuk melanjutkan.</p>
+<form id="loginForm">
+<div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="username" maxlength="254" required></div>
+<div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" maxlength="256" required></div>
+<div id="loginError" class="error hidden" role="alert"></div>
+<button id="loginButton" type="submit" style="width:100%">Masuk</button>
+</form><p class="muted" style="font-size:12px">Akses memerlukan akun yang sudah dibuat oleh administrator organisasi.</p>
+</section>
+<section id="appPanel" class="hidden">
+<div class="toolbar"><div><h1>Dashboard Garment</h1><div id="welcome" class="muted"></div></div><button id="refresh" class="secondary">Muat ulang</button></div>
+<div class="notice">Data ditampilkan dari API. Jika database belum dikonfigurasi, hubungi administrator sistem.</div>
+<nav class="tabs" aria-label="Modul Garment">
+<button data-tab="orders" class="active">Pesanan</button><button data-tab="buyers">Buyer</button><button data-tab="styles">Style</button>
+</nav>
+<section class="card">
+<div class="toolbar"><div><h2 id="sectionTitle">Daftar Pesanan</h2><div id="sectionHint" class="muted">Purchase order pelanggan</div></div><button id="addButton">Tambah data</button></div>
+<div id="dataError" class="error hidden" role="alert"></div>
+<div class="table-wrap"><table><thead id="tableHead"></thead><tbody id="tableBody"><tr><td class="muted">Memuat data…</td></tr></tbody></table></div>
+</section>
+</section>
+</main>
+<dialog id="entryDialog"><form id="entryForm"><h2 id="dialogTitle">Tambah data</h2><div id="entryFields"></div><div class="toolbar" style="justify-content:flex-end;margin-top:20px"><button type="button" id="cancelDialog" class="secondary">Batal</button><button id="saveButton" type="submit">Simpan</button></div></form></dialog>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const state = { tab:"orders", access:"", refresh:"", user:null, buyers:[], styles:[] };
+const config = {
+  orders:{title:"Daftar Pesanan",hint:"Purchase order pelanggan",path:"/api/v1/garment/orders",columns:[["po_number","Nomor PO"],["buyer_id","ID Buyer"],["order_date","Tanggal"],["status","Status"]]},
+  buyers:{title:"Data Buyer",hint:"Pelanggan dan pemesan",path:"/api/v1/garment/buyers",columns:[["code","Kode"],["name","Nama"],["email","Email"],["phone","Telepon"]]},
+  styles:{title:"Data Style",hint:"Master produk garment",path:"/api/v1/garment/styles",columns:[["style_code","Kode Style"],["name","Nama"],["product_type","Jenis"],["season","Musim"]]}
+};
+function showError(id,message){$(id).textContent=message;$(id).classList.remove("hidden")}
+function clearError(id){$(id).textContent="";$(id).classList.add("hidden")}
+async function api(path,{method="GET",body,auth=true}={}){
+ const headers={"content-type":"application/json"};if(auth&&state.access)headers.authorization="Bearer "+state.access;
+ const response=await fetch(path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),credentials:"same-origin"});
+ const data=await response.json().catch(()=>({error:"invalid_server_response"}));
+ if(response.status===401&&auth&&state.refresh){await renew();return api(path,{method,body,auth});}
+ if(!response.ok)throw new Error(data.error||"Permintaan gagal ("+response.status+")");
+ return data;
+}
+async function renew(){
+ const old=state.refresh;if(!old)throw new Error("Sesi berakhir. Silakan masuk kembali.");
+ const result=await api("/api/v1/auth/refresh",{method:"POST",body:{refresh_token:old},auth:false});
+ state.access=result.access_token;state.refresh=result.refresh_token;sessionStorage.setItem("garment_refresh",state.refresh);
+}
+function setLoggedIn(result){
+ state.access=result.access_token;state.refresh=result.refresh_token;state.user=result.user;
+ sessionStorage.setItem("garment_refresh",state.refresh);
+ $("loginPanel").classList.add("hidden");$("appPanel").classList.remove("hidden");$("logout").classList.remove("hidden");
+ $("welcome").textContent=result.user.full_name+" · "+result.user.email;
+}
+async function loadSession(){
+ const saved=sessionStorage.getItem("garment_refresh");if(!saved)return;
+ state.refresh=saved;
+ try{const result=await api("/api/v1/auth/refresh",{method:"POST",body:{refresh_token:saved},auth:false});setLoggedIn(result);await loadTab();}
+ catch{sessionStorage.removeItem("garment_refresh");state.refresh="";}
+}
+$("loginForm").addEventListener("submit",async(e)=>{
+ e.preventDefault();clearError("loginError");$("loginButton").disabled=true;
+ try{const result=await api("/api/v1/auth/login",{method:"POST",body:{email:$("email").value,password:$("password").value},auth:false});setLoggedIn(result);$("password").value="";await loadTab();}
+ catch(err){showError("loginError",err.message==="invalid_credentials"?"Email atau password tidak valid.":err.message);}
+ finally{$("loginButton").disabled=false;}
+});
+async function loadTab(){
+ const cfg=config[state.tab];$("sectionTitle").textContent=cfg.title;$("sectionHint").textContent=cfg.hint;clearError("dataError");
+ $("tableHead").innerHTML="<tr>"+cfg.columns.map(c=>"<th>"+c[1]+"</th>").join("")+"</tr>";
+ $("tableBody").innerHTML='<tr><td colspan="'+cfg.columns.length+'">Memuat…</td></tr>';
+ try{
+  const result=await api(cfg.path);const rows=result.data||[];
+  if(state.tab==="buyers")state.buyers=rows;if(state.tab==="styles")state.styles=rows;
+  $("tableBody").innerHTML=rows.length?rows.map(row=>"<tr>"+cfg.columns.map(c=>"<td>"+escapeHtml(row[c[0]]??"—")+"</td>").join("")+"</tr>").join(""):'<tr><td colspan="'+cfg.columns.length+'" class="muted">Belum ada data.</td></tr>';
+ }catch(err){$("tableBody").innerHTML="";showError("dataError",err.message);}
+}
+function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{state.tab=button.dataset.tab;document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b===button));loadTab();}));
+$("refresh").addEventListener("click",loadTab);
+$("logout").addEventListener("click",async()=>{try{await api("/api/v1/auth/logout",{method:"POST",body:{refresh_token:state.refresh},auth:false});}catch{}state.access="";state.refresh="";state.user=null;sessionStorage.removeItem("garment_refresh");$("appPanel").classList.add("hidden");$("logout").classList.add("hidden");$("loginPanel").classList.remove("hidden");});
+function field(label,name,type="text",required=true,options=null){
+ const wrapper=document.createElement("div");wrapper.className="field";const l=document.createElement("label");l.textContent=label;l.htmlFor="field_"+name;wrapper.append(l);
+ let el;if(options){el=document.createElement("select");el.innerHTML='<option value="">Pilih…</option>'+options.map(o=>'<option value="'+escapeHtml(o.value)+'">'+escapeHtml(o.label)+'</option>').join("");}
+ else{el=document.createElement("input");el.type=type;el.maxLength=type==="email"?254:160;if(type==="date")el.maxLength=10;}
+ el.id="field_"+name;el.name=name;el.required=required;wrapper.append(el);return wrapper;
+}
+$("addButton").addEventListener("click",async()=>{
+ $("entryFields").replaceChildren();$("entryForm").dataset.tab=state.tab;
+ if(state.tab==="buyers"){$("dialogTitle").textContent="Tambah Buyer";$("entryFields").append(field("Kode Buyer","code"),field("Nama Buyer","name"),field("Email","email","email",false),field("Telepon","phone","tel",false));}
+ if(state.tab==="styles"){$("dialogTitle").textContent="Tambah Style";$("entryFields").append(field("Kode Style","style_code"),field("Nama Style","name"),field("Jenis Produk","product_type","text",false),field("Musim","season","text",false));}
+ if(state.tab==="orders"){
+  if(!state.buyers.length||!state.styles.length){try{const [b,s]=await Promise.all([api(config.buyers.path),api(config.styles.path)]);state.buyers=b.data||[];state.styles=s.data||[];}catch(err){showError("dataError",err.message);return;}}
+  $("dialogTitle").textContent="Buat Pesanan";$("entryFields").append(field("Nomor PO","po_number"),field("Buyer","buyer_id","text",true,state.buyers.map(x=>({value:x.id,label:x.code+" — "+x.name}))),field("Tanggal Pesanan","order_date","date"),field("Style","style_id","text",true,state.styles.map(x=>({value:x.id,label:x.style_code+" — "+x.name}))),field("Kode Warna","color_code"),field("Nama Warna","color_name"),field("Jumlah","quantity","number"));
+  $("field_quantity").min="1";$("field_quantity").step="1";
+ }
+ $("entryDialog").showModal();
+});
+$("cancelDialog").addEventListener("click",()=>$("entryDialog").close());
+$("entryForm").addEventListener("submit",async(e)=>{
+ e.preventDefault();$("saveButton").disabled=true;const data=Object.fromEntries(new FormData(e.currentTarget).entries());
+ try{
+  let path=config[state.tab].path,body=data;
+  if(state.tab==="orders"){body={po_number:data.po_number,buyer_id:data.buyer_id,order_date:data.order_date,lines:[{style_id:data.style_id,color_code:data.color_code,color_name:data.color_name,quantity:Number(data.quantity),unit_price_minor:0}]};}
+  await api(path,{method:"POST",body});$("entryDialog").close();await loadTab();
+ }catch(err){showError("dataError",err.message);}
+ finally{$("saveButton").disabled=false;}
+});
+loadSession();
+</script>
+</body></html>
