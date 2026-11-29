@@ -25,7 +25,7 @@ async function token(claims = {}) {
   return data + "." + signature;
 }
 
-function mockDb({ rows = [], permissions = ["garment:buyers:read", "garment:buyers:write", "garment:orders:write", "garment:orders:status", "garment:styles:write", "garment:suppliers:read", "garment:suppliers:write"], firstRows = {} } = {}) {
+function mockDb({ rows = [], permissions = ["garment:buyers:read", "garment:buyers:write", "garment:orders:write", "garment:orders:status", "garment:styles:write", "garment:suppliers:read", "garment:suppliers:write", "garment:materials:read", "garment:materials:write", "garment:warehouses:read", "garment:warehouses:write"], firstRows = {} } = {}) {
   const calls = [];
   return {
     calls,
@@ -636,6 +636,36 @@ test("supplier listing always scopes data to the authenticated tenant", async ()
   const response = await handleGarmentApi(request("/api/v1/garment/suppliers", { accessToken }), { AUTH_SECRET: secret, DB: db });
   assert.equal(response.status, 200);
   const query = db.calls.find(call => call.sql?.includes("FROM suppliers WHERE organization_id"));
+  assert.ok(query);
+  assert.equal(query.values[0], "org-1");
+});
+test("material creation validates master fields and audits tenant-scoped insert", async () => {
+  const db = mockDb();
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/materials", {
+    method: "POST", accessToken, body: { code: "FAB-01", name: "Cotton", category: "Fabric", unit_code: "MTR" }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 201);
+  const insert = db.calls.find(call => call.sql?.includes("INSERT INTO materials"));
+  assert.equal(insert.values[1], "org-1");
+  assert.equal(insert.values[2], "FAB-01");
+  assert.ok(db.calls.some(call => call.sql?.includes("'CREATE','material'")));
+});
+test("warehouse creation rejects a branch outside the authenticated organization", async () => {
+  const db = mockDb();
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/warehouses", {
+    method: "POST", accessToken, body: { code: "WH-01", name: "Main Warehouse", branch_id: "foreign-branch" }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 404);
+  assert.equal(db.calls.some(call => call.sql?.includes("INSERT INTO warehouses")), false);
+});
+test("warehouse listing scopes results to the authenticated organization", async () => {
+  const db = mockDb();
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/warehouses", { accessToken }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 200);
+  const query = db.calls.find(call => call.sql?.includes("FROM warehouses WHERE organization_id"));
   assert.ok(query);
   assert.equal(query.values[0], "org-1");
 });
