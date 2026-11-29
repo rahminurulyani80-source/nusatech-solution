@@ -58,6 +58,9 @@ function mockDb({ rows = [], batchChanges = 1, permissions = ["garment:buyers:re
               if (sql.includes("SELECT COALESCE(SUM(l.quantity)")) return firstRows.orderPackingTotals || { ordered_quantity: 100, qc_accepted: 100 };
               if (sql.includes("SELECT id,customer_order_id,status FROM packing_batches")) return firstRows.packingBatch || null;
               if (sql.includes("SELECT id,customer_order_id,packing_batch_id,shipment_number,status FROM shipments")) return firstRows.shipment || null;
+              if (sql.includes("SELECT id,quantity FROM customer_order_lines")) return firstRows.packingLine || null;
+              if (sql.includes("SELECT COALESCE(SUM(q.accepted_quantity)")) return firstRows.qcAccepted || { quantity: 100 };
+              if (sql.includes("SELECT COALESCE(SUM(i.quantity)")) return firstRows.packed || { quantity: 0 };
               if (sql.includes("SELECT id, code, name, is_active FROM suppliers")) return firstRows.archiveSupplier || null;
               if (sql.includes("SELECT id, style_code, name, is_active FROM styles")) return firstRows.archiveStyle || null;
               if (sql.includes("SELECT id, style_code, name, product_type, season, description FROM styles")) return firstRows.style || null;
@@ -742,4 +745,20 @@ test("shipment creation requires a fully packed batch", async () => {
  const response=await handleGarmentApi(request("/api/v1/garment/shipments",{method:"POST",accessToken,body:{packing_batch_id:"batch-1",shipment_number:"SHP-001"}}),{AUTH_SECRET:secret,DB:db});
  assert.equal(response.status,409);
  assert.equal(db.calls.some(call=>call.sql?.includes("INSERT INTO shipments")),false);
+});
+test("carton creation cannot exceed QC-accepted quantity for an order line", async () => {
+ const db=mockDb({firstRows:{packingBatch:{id:"batch-1",customer_order_id:"order-1",status:"OPEN"},packingLine:{id:"line-1",quantity:100},qcAccepted:{quantity:50},packed:{quantity:0}}});
+ const accessToken=await token();
+ const response=await handleGarmentApi(request("/api/v1/garment/packing/batches/batch-1/cartons",{method:"POST",accessToken,body:{carton_number:"CTN-01",items:[{order_line_id:"line-1",quantity:60}]}}),{AUTH_SECRET:secret,DB:db});
+ assert.equal(response.status,409);
+ assert.equal(db.calls.some(call=>call.sql?.includes("INSERT INTO packing_cartons")),false);
+});
+test("shipment dispatch requires carrier and tracking number and writes audit immediately after status", async () => {
+ const db=mockDb({firstRows:{shipment:{id:"ship-1",customer_order_id:"order-1",packing_batch_id:"batch-1",shipment_number:"SHP-1",status:"READY"}}});
+ const accessToken=await token();
+ const response=await handleGarmentApi(request("/api/v1/garment/shipments/ship-1/status",{method:"PATCH",accessToken,body:{status:"SHIPPED",carrier:"Carrier",tracking_number:"TRACK-1"}}),{AUTH_SECRET:secret,DB:db});
+ assert.equal(response.status,200);
+ const batch=db.calls.find(call=>call.operation==="batch");
+ assert.ok(batch.statements[1].sql.includes("INSERT INTO audit_logs"));
+ assert.ok(batch.statements[1].sql.includes("'STATUS_CHANGE','shipment'"));
 });
