@@ -9,6 +9,11 @@ function validText(value, max = 160) {
   return typeof value === "string" && value.trim().length > 0 && value.trim().length <= max;
 }
 
+function validEmail(value) {
+  return typeof value === "string" && value.length <= 254 &&
+    /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value.trim());
+}
+
 function isValidDate(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(value + "T00:00:00.000Z");
@@ -21,7 +26,8 @@ function requestId() {
 
 async function listBuyers(request, env, claims) {
   const url = new URL(request.url);
-  const limit = Math.min(Math.max(Number(url.searchParams.get("limit") || 50), 1), 100);
+  const requestedLimit = Number(url.searchParams.get("limit") || 50);
+  const limit = Number.isSafeInteger(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 100) : 50;
   const result = await env.DB.prepare(
     "SELECT id, code, name, email, phone, is_active, created_at FROM buyers WHERE organization_id = ? ORDER BY name LIMIT ?"
   ).bind(claims.organization_id, limit).all();
@@ -31,7 +37,7 @@ async function listBuyers(request, env, claims) {
 async function createBuyer(request, env, claims) {
   const body = await request.json().catch(() => null);
   if (!body || !validText(body.code, 40) || !validText(body.name, 160) ||
-      (body.email != null && !validText(body.email, 254)) ||
+      (body.email != null && !validEmail(body.email)) ||
       (body.phone != null && !validText(body.phone, 40))) {
     return json({ error: "validation_failed", fields: ["code", "name", "email", "phone"] }, 422);
   }
@@ -63,7 +69,10 @@ async function listStyles(request, env, claims) {
 
 async function createStyle(request, env, claims) {
   const body = await request.json().catch(() => null);
-  if (!body || !validText(body.style_code, 60) || !validText(body.name, 160)) {
+  if (!body || !validText(body.style_code, 60) || !validText(body.name, 160) ||
+      (body.product_type != null && !validText(body.product_type, 80)) ||
+      (body.season != null && !validText(body.season, 40)) ||
+      (body.description != null && (typeof body.description !== "string" || body.description.length > 2000))) {
     return json({ error: "validation_failed", fields: ["style_code", "name"] }, 422);
   }
   const id = crypto.randomUUID();
@@ -96,6 +105,9 @@ async function createOrder(request, env, claims) {
   const body = await request.json().catch(() => null);
   if (!body || !validText(body.po_number, 60) || !validText(body.buyer_id, 80) ||
       !isValidDate(body.order_date) ||
+      (body.ex_factory_date != null && (!isValidDate(body.ex_factory_date) || body.ex_factory_date < body.order_date)) ||
+      (body.currency_code != null && !/^[A-Z]{3}$/.test(body.currency_code)) ||
+      (body.notes != null && (typeof body.notes !== "string" || body.notes.length > 1000)) ||
       !Array.isArray(body.lines) || body.lines.length < 1 || body.lines.length > 100) {
     return json({ error: "validation_failed", fields: ["po_number", "buyer_id", "order_date", "lines"] }, 422);
   }
@@ -115,10 +127,15 @@ async function createOrder(request, env, claims) {
       "SELECT id FROM styles WHERE organization_id = ? AND id = ?"
     ).bind(claims.organization_id, line.style_id).first();
     if (!style) return json({ error: "style_not_found" }, 422);
+    let sizeTotal = 0;
     for (const size of line.sizes || []) {
       if (!validText(size.size_code, 20) || !Number.isSafeInteger(size.quantity) || size.quantity < 0) {
         return json({ error: "invalid_size_quantity" }, 422);
       }
+      sizeTotal += size.quantity;
+    }
+    if (line.sizes?.length && sizeTotal !== line.quantity) {
+      return json({ error: "size_quantities_must_equal_line_quantity" }, 422);
     }
   }
 
