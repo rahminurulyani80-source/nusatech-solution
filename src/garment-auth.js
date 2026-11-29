@@ -89,23 +89,23 @@ async function loadActiveUser(db, organizationId, userId) {
   ).bind(organizationId, userId).first();
 }
 
-async function issueTokens(db, env, user, oldSessionId = null) {
+async function issueAccessToken(env, user) {
   const now = Math.floor(Date.now() / 1000);
-  const accessToken = await signAccessToken({
+  return signAccessToken({
     sub: user.id, organization_id: user.organization_id, branch_id: user.branch_id || null,
     iat: now, exp: now + ACCESS_TTL_SECONDS
   }, env.AUTH_SECRET);
+}
+
+async function issueTokens(db, env, user) {
+  const now = Math.floor(Date.now() / 1000);
+  const accessToken = await issueAccessToken(env, user);
   const refreshToken = randomToken();
   const sessionId = crypto.randomUUID();
   const expiresAt = new Date((now + REFRESH_TTL_SECONDS) * 1000).toISOString();
-  const statements = [];
-  if (oldSessionId) statements.push(db.prepare(
-    "UPDATE auth_sessions SET revoked_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), last_used_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND revoked_at IS NULL"
-  ).bind(oldSessionId));
-  statements.push(db.prepare(
+  await db.prepare(
     "INSERT INTO auth_sessions (id, organization_id, user_id, refresh_token_hash, expires_at) VALUES (?, ?, ?, ?, ?)"
-  ).bind(sessionId, user.organization_id, user.id, await sha256(refreshToken), expiresAt));
-  await db.batch(statements);
+  ).bind(sessionId, user.organization_id, user.id, await sha256(refreshToken), expiresAt).run();
   return {
     access_token: accessToken, token_type: "Bearer", expires_in: ACCESS_TTL_SECONDS,
     refresh_token: refreshToken, refresh_expires_at: expiresAt,
@@ -195,8 +195,19 @@ export async function refresh(request, env) {
   }
   const user = { id: session.user_id, organization_id: session.organization_id, branch_id: session.branch_id,
     email: session.email, full_name: session.full_name };
+  const newRefreshToken = randomToken();
+  const newExpiresAt = new Date(Date.now() + REFRESH_TTL_SECONDS * 1000).toISOString();
   try {
-    return json(await issueTokens(env.DB, env, user, session.id));
+    const rotated = await env.DB.prepare(
+      "UPDATE auth_sessions SET refresh_token_hash = ?, expires_at = ?, last_used_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND refresh_token_hash = ? AND revoked_at IS NULL AND expires_at > ?"
+    ).bind(await sha256(newRefreshToken), newExpiresAt, session.id, hash, new Date().toISOString()).run();
+    if (rotated.meta?.changes !== 1) return json({ error: "invalid_refresh_token" }, 401);
+    return json({
+      access_token: await issueAccessToken(env, user), token_type: "Bearer",
+      expires_in: ACCESS_TTL_SECONDS, refresh_token: newRefreshToken,
+      refresh_expires_at: newExpiresAt,
+      user: { id: user.id, email: user.email, full_name: user.full_name, organization_id: user.organization_id }
+    });
   } catch {
     return json({ error: "refresh_failed" }, 401);
   }
