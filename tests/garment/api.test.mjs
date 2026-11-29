@@ -25,7 +25,7 @@ async function token(claims = {}) {
   return data + "." + signature;
 }
 
-function mockDb({ rows = [], batchChanges = 1, permissions = ["garment:buyers:read", "garment:buyers:write", "garment:orders:write", "garment:orders:status", "garment:styles:write", "garment:suppliers:read", "garment:suppliers:write", "garment:materials:read", "garment:materials:write", "garment:warehouses:read", "garment:warehouses:write", "garment:inventory:read", "garment:inventory:write", "garment:production:read", "garment:production:write", "garment:qc:read", "garment:qc:write"], firstRows = {} } = {}) {
+function mockDb({ rows = [], batchChanges = 1, permissions = ["garment:buyers:read", "garment:buyers:write", "garment:orders:write", "garment:orders:status", "garment:styles:write", "garment:suppliers:read", "garment:suppliers:write", "garment:materials:read", "garment:materials:write", "garment:warehouses:read", "garment:warehouses:write", "garment:inventory:read", "garment:inventory:write", "garment:production:read", "garment:production:write", "garment:qc:read", "garment:qc:write", "garment:packing:read", "garment:packing:write", "garment:shipments:read", "garment:shipments:write"], firstRows = {} } = {}) {
   const calls = [];
   return {
     calls,
@@ -54,6 +54,10 @@ function mockDb({ rows = [], batchChanges = 1, permissions = ["garment:buyers:re
               if (sql.includes("SELECT COALESCE(SUM(planned_quantity)")) return firstRows.productionReserved || { total: 0 };
               if (sql.includes("SELECT id,status,produced_quantity FROM production_orders")) return firstRows.productionJob || null;
               if (sql.includes("SELECT COALESCE(SUM(inspected_quantity)")) return firstRows.qcTotals || { inspected: 0 };
+              if (sql.includes("SELECT id,status FROM customer_orders")) return firstRows.customerOrder || null;
+              if (sql.includes("SELECT COALESCE(SUM(l.quantity)")) return firstRows.orderPackingTotals || { ordered_quantity: 100, qc_accepted: 100 };
+              if (sql.includes("SELECT id,customer_order_id,status FROM packing_batches")) return firstRows.packingBatch || null;
+              if (sql.includes("SELECT id,customer_order_id,packing_batch_id,shipment_number,status FROM shipments")) return firstRows.shipment || null;
               if (sql.includes("SELECT id, code, name, is_active FROM suppliers")) return firstRows.archiveSupplier || null;
               if (sql.includes("SELECT id, style_code, name, is_active FROM styles")) return firstRows.archiveStyle || null;
               if (sql.includes("SELECT id, style_code, name, product_type, season, description FROM styles")) return firstRows.style || null;
@@ -724,4 +728,18 @@ test("QC inspection must reconcile accepted and rejected quantities against comp
  const insert=db.calls.find(call=>call.sql?.includes("INSERT INTO qc_inspections"));
  assert.equal(insert.values[4],60);
  assert.equal(insert.values[5]+insert.values[6],60);
+});
+test("packing batch is blocked until QC accepted quantity covers the full order", async () => {
+ const db=mockDb({firstRows:{customerOrder:{id:"order-1",status:"IN_PRODUCTION"},orderPackingTotals:{ordered_quantity:100,qc_accepted:80}}});
+ const accessToken=await token();
+ const response=await handleGarmentApi(request("/api/v1/garment/packing/batches",{method:"POST",accessToken,body:{customer_order_id:"order-1",batch_number:"PK-001"}}),{AUTH_SECRET:secret,DB:db});
+ assert.equal(response.status,409);
+ assert.equal(db.calls.some(call=>call.sql?.includes("INSERT INTO packing_batches")),false);
+});
+test("shipment creation requires a fully packed batch", async () => {
+ const db=mockDb({firstRows:{packingBatch:{id:"batch-1",customer_order_id:"order-1",status:"OPEN"}}});
+ const accessToken=await token();
+ const response=await handleGarmentApi(request("/api/v1/garment/shipments",{method:"POST",accessToken,body:{packing_batch_id:"batch-1",shipment_number:"SHP-001"}}),{AUTH_SECRET:secret,DB:db});
+ assert.equal(response.status,409);
+ assert.equal(db.calls.some(call=>call.sql?.includes("INSERT INTO shipments")),false);
 });
