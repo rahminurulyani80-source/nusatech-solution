@@ -259,3 +259,18 @@ test("style update rejects invalid payload without writing", async () => {
   assert.equal(response.status, 422);
   assert.equal(db.calls.some(call => call.operation === "batch"), false);
 });
+
+
+test("order status route requires its dedicated permission", async () => {
+  const db = mockDb({
+    permissions: ["garment:orders:read", "garment:orders:write"],
+    firstRows: { orderStatus: { id: "order-1", status: "DRAFT" } }
+  });
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/orders/order-1/status", {
+    method: "PATCH", accessToken, body: { status: "SUBMITTED" }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 403);
+  assert.equal(db.calls.some(call => call.sql?.includes("SELECT id, status FROM customer_orders")), false);
+  assert.equal(db.calls.some(call => call.operation === "batch"), false);
+});
