@@ -36,9 +36,12 @@ async function listBuyers(request, env, claims) {
 
 async function createBuyer(request, env, claims) {
   const body = await request.json().catch(() => null);
+  const email = typeof body?.email === "string" && body.email.trim() ? body.email.trim() : null;
+  const phone = typeof body?.phone === "string" && body.phone.trim() ? body.phone.trim() : null;
   if (!body || !validText(body.code, 40) || !validText(body.name, 160) ||
-      (body.email != null && !validEmail(body.email)) ||
-      (body.phone != null && !validText(body.phone, 40))) {
+      (body.email != null && typeof body.email !== "string") ||
+      (body.phone != null && typeof body.phone !== "string") ||
+      (email != null && !validEmail(email)) || (phone != null && phone.length > 40)) {
     return json({ error: "validation_failed", fields: ["code", "name", "email", "phone"] }, 422);
   }
   const id = crypto.randomUUID();
@@ -46,8 +49,7 @@ async function createBuyer(request, env, claims) {
     await env.DB.batch([
       env.DB.prepare(
         "INSERT INTO buyers (id, organization_id, code, name, email, phone) VALUES (?, ?, ?, ?, ?, ?)"
-      ).bind(id, claims.organization_id, body.code.trim(), body.name.trim(),
-        body.email?.trim() || null, body.phone?.trim() || null),
+      ).bind(id, claims.organization_id, body.code.trim(), body.name.trim(), email, phone),
       env.DB.prepare(
         "INSERT INTO audit_logs (id, organization_id, branch_id, actor_user_id, action, entity_type, entity_id, after_json, request_id) VALUES (?, ?, ?, ?, 'CREATE', 'buyer', ?, ?, ?)"
       ).bind(crypto.randomUUID(), claims.organization_id, claims.branch_id || null, claims.sub,
@@ -69,19 +71,24 @@ async function listStyles(request, env, claims) {
 
 async function createStyle(request, env, claims) {
   const body = await request.json().catch(() => null);
+  const productType = typeof body?.product_type === "string" && body.product_type.trim() ? body.product_type.trim() : null;
+  const season = typeof body?.season === "string" && body.season.trim() ? body.season.trim() : null;
+  const description = typeof body?.description === "string" && body.description.trim() ? body.description.trim() : null;
   if (!body || !validText(body.style_code, 60) || !validText(body.name, 160) ||
-      (body.product_type != null && !validText(body.product_type, 80)) ||
-      (body.season != null && !validText(body.season, 40)) ||
-      (body.description != null && (typeof body.description !== "string" || body.description.length > 2000))) {
-    return json({ error: "validation_failed", fields: ["style_code", "name"] }, 422);
+      (body.product_type != null && typeof body.product_type !== "string") ||
+      (body.season != null && typeof body.season !== "string") ||
+      (body.description != null && typeof body.description !== "string") ||
+      (productType != null && productType.length > 80) ||
+      (season != null && season.length > 40) ||
+      (description != null && description.length > 2000)) {
+    return json({ error: "validation_failed", fields: ["style_code", "name", "product_type", "season", "description"] }, 422);
   }
   const id = crypto.randomUUID();
   try {
     await env.DB.batch([
       env.DB.prepare(
         "INSERT INTO styles (id, organization_id, style_code, name, product_type, season, description) VALUES (?, ?, ?, ?, ?, ?, ?)"
-      ).bind(id, claims.organization_id, body.style_code.trim(), body.name.trim(),
-        body.product_type || null, body.season || null, body.description || null),
+      ).bind(id, claims.organization_id, body.style_code.trim(), body.name.trim(), productType, season, description),
       env.DB.prepare(
         "INSERT INTO audit_logs (id, organization_id, branch_id, actor_user_id, action, entity_type, entity_id, after_json, request_id) VALUES (?, ?, ?, ?, 'CREATE', 'style', ?, ?, ?)"
       ).bind(crypto.randomUUID(), claims.organization_id, claims.branch_id || null, claims.sub,
