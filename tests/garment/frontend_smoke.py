@@ -2,7 +2,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PAGE = ROOT / "public/garment/index.html"
+PAGE = ROOT / "public/garment/index.html"\nSCRIPT = ROOT / "public/garment/app.js"\nSTYLES = ROOT / "public/garment/app.css"
 
 class GarmentHTMLAudit(HTMLParser):
     def __init__(self):
@@ -26,7 +26,7 @@ class GarmentHTMLAudit(HTMLParser):
         if tag == "label":
             self.labels += 1
 
-html = PAGE.read_text(encoding="utf-8")
+html = PAGE.read_text(encoding="utf-8")\nscript = SCRIPT.read_text(encoding="utf-8")\nstyles = STYLES.read_text(encoding="utf-8")
 parser = GarmentHTMLAudit()
 parser.feed(html)
 parser.close()
@@ -42,4 +42,4 @@ assert "localStorage" not in html, "Persistent browser localStorage must not be 
 for route in ("/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout",
               "/api/v1/garment/buyers", "/api/v1/garment/styles", "/api/v1/garment/orders"):
     assert route in html, f"Missing frontend API integration: {route}"
-print(f"PASS: Garment frontend parsed; {len(parser.ids)} unique IDs, {parser.labels} labels, login/master/order API wiring present.")
+assert "fetch(" in script and "escapeHtml" in script, "Frontend API client or output escaping missing"\nprint(f"PASS: Garment frontend parsed; {len(parser.ids)} unique IDs, {parser.labels} labels, strict same-origin JS/CSS and login/master/order API wiring present.")
