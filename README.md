@@ -20,11 +20,12 @@ Responsive company website and workspace UI preview.
 Open `/operations.html` from the deployed site. The current browser-local prototype supports product and stock entry, retail sales with stock deduction, restaurant order tracking, and CSV export. It is separate from the new Garment API implementation.
 
 ## Garment Management — implementation in progress
-- Frontend source: `public/garment/` (login, buyer/style master data, order entry, order detail and status controls).
-- API: buyer/style/order routes, password login, access/refresh sessions, tenant/permission checks, and order status transitions.
-- Database: D1 migrations and permission seeder under `apps/garment-management/`.
-- Latest CI evidence: 17 API/auth tests passed; schema and frontend structural smoke tests passed. See [progress report](docs/progress/2026-11-30.md) and [setup/auth guide](docs/garment-setup-auth-deployment.md).
-- **Not production-ready:** no D1 database is provisioned or bound, API tests use a mocked D1 interface, and complete garment workflows/browser E2E/independent QA remain outstanding. `/garment/` is not confirmed live until an approved D1 binding and deployment are completed.
+- Frontend: `public/garment/` includes Buyer, Style, Supplier, Material, Warehouse, Procurement, BOM, Inventory, Orders, Production, QC, Packing, and Shipment modules.
+- Backend: tenant-scoped APIs, permission checks, audit records, supplier purchase orders and receipts, BOM-controlled material issues, production orders, QC inspections, packing cartons, and shipment/delivery status.
+- Database: six ordered SQL migrations and a permission seeder under `apps/garment-management/`.
+- Workflow and setup instructions: [Garment operational workflow](docs/garment-workflows.md) and [setup/auth guide](docs/garment-setup-auth-deployment.md).
+- Latest verified CI at this code slice: 67 API/auth tests passed; schema/frontend workflow passed with a full SQLite supplier-to-shipment relational path and foreign-key checks.
+- **Not production-ready:** API tests still use mocked D1, SQLite is ephemeral rather than a live Cloudflare D1 binding, and browser E2E, live D1 integration, independent security/accessibility review, fresh-install test, and backup/restore drill remain outstanding. No live database is provisioned or deployed.
 
 ## Deployment
 The repository is prepared for Cloudflare Workers Builds. In Cloudflare, connect this repository under the existing Worker’s **Settings → Builds**, select branch `main`, and use the root `wrangler.toml`. The Worker name must remain `quiet-glitter-fddd`.
