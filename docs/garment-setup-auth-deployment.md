@@ -54,9 +54,12 @@ INSERT INTO role_permissions (organization_id, role_id, permission_code)
 SELECT '<ORG_UUID>', '<ROLE_UUID>', code FROM permissions WHERE code IN (
   'garment:buyers:read', 'garment:buyers:write',
   'garment:styles:read', 'garment:styles:write',
-  'garment:orders:read', 'garment:orders:write'
+  'garment:orders:read', 'garment:orders:write', 'garment:orders:status'
 );
 ```
+
+The bootstrap administrator needs `garment:orders:status` to perform the order status workflow in the current UI. The permission is included explicitly above; without it, order detail/status actions return 403.
+
 No hardcoded default account or password is created.
 
 ## Authentication behavior
