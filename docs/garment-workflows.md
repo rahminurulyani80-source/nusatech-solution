@@ -39,7 +39,7 @@ Create a BOM version for a style with material components, quantity per finished
 - Complete the job with an actual produced quantity not greater than its plan.
 
 ### 5. Quality Control
-Record QC inspections only against completed production jobs. Inspected quantity must reconcile exactly to accepted plus rejected quantity and cannot exceed production output. PASS quantities count toward packing; HOLD/FAIL put the customer order on QC hold. When PASS inspections cover the entire ordered quantity, the order can return to the production-ready state.
+Record QC inspections only against completed production jobs. Inspected quantity must reconcile exactly to accepted plus rejected quantity and cannot exceed production output. PASS quantities count toward packing; HOLD/FAIL put the customer order on QC hold. After rework, an authorized QC user can resolve that inspection to PASS; the before/after result is audited. When PASS inspections cover the entire ordered quantity, the order can return to the production-ready state.
 
 ### 6. Packing and finished goods
 Create a packing batch only after QC PASS accepted quantities cover all order lines. Add cartons and carton items; carton quantities cannot exceed QC-accepted quantities. A batch can be marked PACKED only after its packed quantity covers the entire customer order quantity.
