@@ -5,6 +5,7 @@ on:
     paths:
       - "src/garment-api.js"
       - "src/garment-auth.js"
+      - "src/index.js"
       - "public/garment/**"
       - "scripts/hash-garment-password.mjs"
       - "package.json"
@@ -29,5 +30,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Run API unit tests
+      - name: Check JavaScript syntax
+        run: node --check src/garment-auth.js && node --check src/garment-api.js && node --check src/index.js && node --check scripts/hash-garment-password.mjs
+      - name: Run API and authentication tests
         run: npm run test:garment
