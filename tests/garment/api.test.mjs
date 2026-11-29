@@ -25,7 +25,7 @@ async function token(claims = {}) {
   return data + "." + signature;
 }
 
-function mockDb({ rows = [], permissions = ["garment:buyers:read", "garment:buyers:write", "garment:orders:write", "garment:orders:status", "garment:styles:write"], firstRows = {} } = {}) {
+function mockDb({ rows = [], permissions = ["garment:buyers:read", "garment:buyers:write", "garment:orders:write", "garment:orders:status", "garment:styles:write", "garment:suppliers:read", "garment:suppliers:write"], firstRows = {} } = {}) {
   const calls = [];
   return {
     calls,
@@ -46,6 +46,8 @@ function mockDb({ rows = [], permissions = ["garment:buyers:read", "garment:buye
               calls.push({ sql, values, operation: "first" });
               if (sql.includes("SELECT id, code, name, email, phone FROM buyers")) return firstRows.buyer || null;
               if (sql.includes("SELECT id, code, name, is_active FROM buyers")) return firstRows.archiveBuyer || null;
+              if (sql.includes("SELECT id, code, name, email, phone, is_active FROM suppliers")) return firstRows.supplier || null;
+              if (sql.includes("SELECT id, code, name, is_active FROM suppliers")) return firstRows.archiveSupplier || null;
               if (sql.includes("SELECT id, style_code, name, is_active FROM styles")) return firstRows.archiveStyle || null;
               if (sql.includes("SELECT id, style_code, name, product_type, season, description FROM styles")) return firstRows.style || null;
               if (sql.includes("SELECT id, status FROM customer_orders")) return firstRows.orderStatus || null;
@@ -574,4 +576,66 @@ test("style archive requires style-write permission before reading style data", 
   assert.equal(response.status, 403);
   assert.equal(db.calls.some(call => call.sql?.includes("SELECT id, style_code, name, is_active FROM styles")), false);
   assert.equal(db.calls.some(call => call.operation === "batch"), false);
+});
+
+test("supplier creation stores tenant data and audit event in one batch", async () => {
+  const db = mockDb();
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/suppliers", {
+    method: "POST", accessToken,
+    body: { code: "SUP-01", name: "Fabric Partner", email: "sales@supplier.test", phone: "+621234" }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 201);
+  const insert = db.calls.find(call => call.sql?.includes("INSERT INTO suppliers"));
+  assert.equal(insert.values[1], "org-1");
+  assert.equal(insert.values[2], "SUP-01");
+  assert.ok(db.calls.some(call => call.sql?.includes("'CREATE', 'supplier'")));
+  assert.ok(db.calls.some(call => call.operation === "batch"));
+});
+
+test("supplier update is tenant-scoped and audited", async () => {
+  const db = mockDb({ firstRows: { supplier: { id: "supplier-1", code: "SUP-OLD", name: "Old", email: null, phone: null, is_active: 1 } } });
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/suppliers/supplier-1", {
+    method: "PATCH", accessToken, body: { code: "SUP-NEW", name: "New Supplier" }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 200);
+  const update = db.calls.find(call => call.sql?.startsWith("UPDATE suppliers SET"));
+  assert.equal(update.values[4], "org-1");
+  assert.equal(update.values[5], "supplier-1");
+  assert.ok(db.calls.some(call => call.sql?.includes("'UPDATE', 'supplier'") && call.sql.includes("before_json")));
+});
+
+test("supplier archive preserves the record and audits the soft archive", async () => {
+  const db = mockDb({ firstRows: { archiveSupplier: { id: "supplier-1", code: "SUP-01", name: "Fabric Partner", is_active: 1 } } });
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/suppliers/supplier-1/archive", {
+    method: "POST", accessToken
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).data, { id: "supplier-1", is_active: 0 });
+  const batch = db.calls.find(call => call.operation === "batch");
+  assert.ok(batch.statements[0].sql.includes("WHERE organization_id = ? AND id = ? AND is_active = 1"));
+  assert.ok(batch.statements[1].sql.includes("'ARCHIVE', 'supplier'"));
+});
+
+test("supplier write endpoints enforce permission before reading records", async () => {
+  const db = mockDb({ permissions: ["garment:suppliers:read"] });
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/suppliers/supplier-1", {
+    method: "PATCH", accessToken, body: { code: "SUP-02", name: "No Access" }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 403);
+  assert.equal(db.calls.some(call => call.sql?.includes("FROM suppliers WHERE organization_id")), false);
+  assert.equal(db.calls.some(call => call.operation === "batch"), false);
+});
+
+test("supplier listing always scopes data to the authenticated tenant", async () => {
+  const db = mockDb();
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/suppliers", { accessToken }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 200);
+  const query = db.calls.find(call => call.sql?.includes("FROM suppliers WHERE organization_id"));
+  assert.ok(query);
+  assert.equal(query.values[0], "org-1");
 });
