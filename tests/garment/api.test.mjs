@@ -838,3 +838,12 @@ test("customer order rejects duplicate size codes after trimming before any writ
  assert.equal(response.status,422);
  assert.equal(db.calls.some(call=>call.operation==="batch"),false);
 });
+test("inventory movement history is tenant-scoped", async () => {
+ const db=mockDb();
+ const accessToken=await token();
+ const response=await handleGarmentApi(request("/api/v1/garment/inventory/movements",{accessToken}),{AUTH_SECRET:secret,DB:db});
+ assert.equal(response.status,200);
+ const query=db.calls.find(call=>call.sql?.includes("FROM stock_movements sm JOIN inventory_lots"));
+ assert.ok(query);
+ assert.equal(query.values[0],"org-1");
+});
