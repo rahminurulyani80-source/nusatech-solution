@@ -25,7 +25,7 @@ async function token(claims = {}) {
   return data + "." + signature;
 }
 
-function mockDb({ rows = [], permissions = ["garment:buyers:read", "garment:buyers:write", "garment:orders:write", "garment:orders:status", "garment:styles:write", "garment:suppliers:read", "garment:suppliers:write", "garment:materials:read", "garment:materials:write", "garment:warehouses:read", "garment:warehouses:write"], firstRows = {} } = {}) {
+function mockDb({ rows = [], permissions = ["garment:buyers:read", "garment:buyers:write", "garment:orders:write", "garment:orders:status", "garment:styles:write", "garment:suppliers:read", "garment:suppliers:write", "garment:materials:read", "garment:materials:write", "garment:warehouses:read", "garment:warehouses:write", "garment:inventory:read", "garment:inventory:write"], firstRows = {} } = {}) {
   const calls = [];
   return {
     calls,
@@ -47,6 +47,9 @@ function mockDb({ rows = [], permissions = ["garment:buyers:read", "garment:buye
               if (sql.includes("SELECT id, code, name, email, phone FROM buyers")) return firstRows.buyer || null;
               if (sql.includes("SELECT id, code, name, is_active FROM buyers")) return firstRows.archiveBuyer || null;
               if (sql.includes("SELECT id, code, name, email, phone, is_active FROM suppliers")) return firstRows.supplier || null;
+              if (sql.includes("SELECT id FROM warehouses")) return firstRows.warehouse || null;
+              if (sql.includes("SELECT id FROM materials")) return firstRows.material || null;
+              if (sql.includes("SELECT id FROM inventory_lots")) return firstRows.lot || null;
               if (sql.includes("SELECT id, code, name, is_active FROM suppliers")) return firstRows.archiveSupplier || null;
               if (sql.includes("SELECT id, style_code, name, is_active FROM styles")) return firstRows.archiveStyle || null;
               if (sql.includes("SELECT id, style_code, name, product_type, season, description FROM styles")) return firstRows.style || null;
@@ -668,4 +671,28 @@ test("warehouse listing scopes results to the authenticated organization", async
   const query = db.calls.find(call => call.sql?.includes("FROM warehouses WHERE organization_id"));
   assert.ok(query);
   assert.equal(query.values[0], "org-1");
+});
+test("inventory receipt writes lot, positive stock movement, and audit atomically", async () => {
+  const db=mockDb({firstRows:{warehouse:{id:"wh-1"},material:{id:"mat-1"}}});
+  const accessToken=await token();
+  const response=await handleGarmentApi(request("/api/v1/garment/inventory/receipts",{
+    method:"POST",accessToken,body:{warehouse_id:"wh-1",material_id:"mat-1",lot_number:"LOT-1",received_at:"2026-11-30",quantity:100,idempotency_key:"receipt-1"}
+  }),{AUTH_SECRET:secret,DB:db});
+  assert.equal(response.status,201);
+  const batch=db.calls.find(call=>call.operation==="batch");
+  assert.equal(batch.statements.length,3);
+  assert.ok(batch.statements[1].sql.includes("'RECEIPT'"));
+  assert.equal(batch.statements[1].values[3],100);
+  assert.ok(batch.statements[2].sql.includes("'RECEIPT','inventory_lot'"));
+});
+test("inventory issue cannot exceed stock and uses a conditional ledger insert", async () => {
+  const db=mockDb({firstRows:{lot:{id:"lot-1"}}});
+  const accessToken=await token();
+  const response=await handleGarmentApi(request("/api/v1/garment/inventory/issues",{
+    method:"POST",accessToken,body:{lot_id:"lot-1",quantity:12,idempotency_key:"issue-1",reference_type:"PRODUCTION",reference_id:"job-1"}
+  }),{AUTH_SECRET:secret,DB:db});
+  assert.equal(response.status,409);
+  const batch=db.calls.find(call=>call.operation==="batch");
+  assert.ok(batch.statements[0].sql.includes("SUM(quantity_delta)"));
+  assert.ok(batch.statements[0].sql.includes(">= ?"));
 });
