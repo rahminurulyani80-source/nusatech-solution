@@ -42,6 +42,8 @@ function mockDb({ rows = [], permissions = ["garment:buyers:read", "garment:buye
             },
             async first() {
               calls.push({ sql, values, operation: "first" });
+              if (sql.includes("SELECT id, status FROM customer_orders")) return firstRows.orderStatus || null;
+              if (sql.includes("SELECT o.id, o.po_number")) return firstRows.orderDetail || null;
               if (sql.includes("FROM users u JOIN organizations")) return {
                 id: "user-1", organization_id: "org-1", branch_id: null,
                 email: "admin@example.test", full_name: "Test Admin", is_active: 1,
