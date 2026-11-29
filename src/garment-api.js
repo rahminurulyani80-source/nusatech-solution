@@ -979,6 +979,10 @@ export async function handleGarmentApi(request, env) {
   if(shipmentStatus&&method==="PATCH"){const auth=await authenticate(request,env,"garment:shipments:write");if(auth.error)return auth.error;try{return await changeShipmentStatus(request,env,auth.claims,shipmentStatus[1]);}catch{return json({error:"internal_error",request_id:requestId()},500);}}
   const productionStatus = /^\/api\/v1\/garment\/production\/orders\/([A-Za-z0-9-]+)\/status$/.exec(url.pathname);
   if(productionStatus&&method==="PATCH"){const auth=await authenticate(request,env,"garment:production:write");if(auth.error)return auth.error;try{return await changeProductionStatus(request,env,auth.claims,productionStatus[1]);}catch{return json({error:"internal_error",request_id:requestId()},500);}}
+  const supplierPoStatus = /^\/api\/v1\/garment\/procurement\/purchase-orders\/([A-Za-z0-9-]+)\/status$/.exec(url.pathname);
+  const bomActivate = /^\/api\/v1\/garment\/boms\/([A-Za-z0-9-]+)\/activate$/.exec(url.pathname);
+  if(supplierPoStatus&&method==="PATCH"){const auth=await authenticate(request,env,"garment:procurement:write");if(auth.error)return auth.error;try{return await changeSupplierPurchaseOrderStatus(request,env,auth.claims,supplierPoStatus[1]);}catch{return json({error:"internal_error",request_id:requestId()},500);}}
+  if(bomActivate&&method==="POST"){const auth=await authenticate(request,env,"garment:bom:write");if(auth.error)return auth.error;try{return await activateStyleBom(env,auth.claims,bomActivate[1]);}catch{return json({error:"internal_error",request_id:requestId()},500);}}
   const supplierUpdate = /^\/api\/v1\/garment\/suppliers\/([A-Za-z0-9-]+)$/.exec(url.pathname);
   const supplierArchive = /^\/api\/v1\/garment\/suppliers\/([A-Za-z0-9-]+)\/archive$/.exec(url.pathname);
   if (supplierArchive && method === "POST") {
@@ -1046,6 +1050,8 @@ export async function handleGarmentApi(request, env) {
     "/api/v1/garment/suppliers": { GET: ["garment:suppliers:read", listSuppliers], POST: ["garment:suppliers:write", createSupplier] },
     "/api/v1/garment/styles": { GET: ["garment:styles:read", listStyles], POST: ["garment:styles:write", createStyle] },
     "/api/v1/garment/orders": { GET: ["garment:orders:read", listOrders], POST: ["garment:orders:write", createOrder] },
+    "/api/v1/garment/procurement/purchase-orders": { GET: ["garment:procurement:read", listSupplierPurchaseOrders], POST: ["garment:procurement:write", createSupplierPurchaseOrder] },
+    "/api/v1/garment/boms": { GET: ["garment:bom:read", listStyleBoms], POST: ["garment:bom:write", createStyleBom] },
     "/api/v1/garment/production/orders": { GET: ["garment:production:read", listProductionOrders], POST: ["garment:production:write", createProductionOrder] },
     "/api/v1/garment/packing/batches": { GET: ["garment:packing:read", listPackingBatches], POST: ["garment:packing:write", createPackingBatch] },
     "/api/v1/garment/shipments": { GET: ["garment:shipments:read", listShipments], POST: ["garment:shipments:write", createShipment] },
