@@ -428,6 +428,26 @@ async function changeProductionStatus(request,env,claims,id){
  if(result[0]?.meta?.changes!==1)return json({error:"production_status_conflict"},409);
  return json({data:{id,status:body.status,produced_quantity:produced}});
 }
+
+async function resolveQcRework(request,env,claims,id){
+ const body=await request.json().catch(()=>null);
+ if(!body||body.result!=="PASS")return json({error:"only_pass_resolution_is_supported"},422);
+ const before=await env.DB.prepare("SELECT id,production_order_id,inspection_number,inspected_quantity,accepted_quantity,rejected_quantity,result FROM qc_inspections WHERE organization_id=? AND id=?").bind(claims.organization_id,id).first();
+ if(!before)return json({error:"qc_inspection_not_found"},404);
+ if(!["HOLD","FAIL"].includes(before.result))return json({error:"qc_inspection_not_on_hold"},409);
+ const job=await env.DB.prepare("SELECT customer_order_id FROM production_orders WHERE organization_id=? AND id=?").bind(claims.organization_id,before.production_order_id).first();
+ if(!job)return json({error:"production_order_not_found"},404);
+ const result=await env.DB.batch([
+  env.DB.prepare("UPDATE qc_inspections SET accepted_quantity=inspected_quantity,rejected_quantity=0,result='PASS' WHERE organization_id=? AND id=? AND result IN ('HOLD','FAIL')").bind(claims.organization_id,id),
+  env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,before_json,after_json,request_id) SELECT ?,?,?,?,'REWORK_PASS','qc_inspection',?,?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify({result:before.result,accepted_quantity:before.accepted_quantity,rejected_quantity:before.rejected_quantity}),JSON.stringify({result:"PASS",accepted_quantity:before.inspected_quantity,rejected_quantity:0}),requestId())
+ ]);
+ if(result[0]?.meta?.changes!==1)return json({error:"qc_rework_conflict"},409);
+ const orderTotals=await env.DB.prepare("SELECT COALESCE(SUM(quantity),0) AS ordered FROM customer_order_lines WHERE organization_id=? AND order_id=?").bind(claims.organization_id,job.customer_order_id).first();
+ const passed=await env.DB.prepare("SELECT COALESCE(SUM(q.accepted_quantity),0) AS accepted FROM production_orders p JOIN qc_inspections q ON q.organization_id=p.organization_id AND q.production_order_id=p.id WHERE p.organization_id=? AND p.customer_order_id=? AND q.result='PASS'").bind(claims.organization_id,job.customer_order_id).first();
+ if(Number(passed?.accepted||0)>=Number(orderTotals?.ordered||0))await env.DB.prepare("UPDATE customer_orders SET status='IN_PRODUCTION',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE organization_id=? AND id=? AND status='QC_HOLD'").bind(claims.organization_id,job.customer_order_id).run();
+ return json({data:{id,result:"PASS",accepted_quantity:before.inspected_quantity,rejected_quantity:0}});
+}
+
 async function listQcInspections(request,env,claims){
  const result=await env.DB.prepare("SELECT q.id,q.inspection_number,q.production_order_id,p.job_number,q.inspected_quantity,q.accepted_quantity,q.rejected_quantity,q.result,q.notes,q.inspected_at FROM qc_inspections q JOIN production_orders p ON p.organization_id=q.organization_id AND p.id=q.production_order_id WHERE q.organization_id=? ORDER BY q.inspected_at DESC LIMIT 200").bind(claims.organization_id).all();
  return json({data:result.results||[]});
@@ -1008,6 +1028,8 @@ export async function handleGarmentApi(request, env) {
   if(cartonRoute&&method==="POST"){const auth=await authenticate(request,env,"garment:packing:write");if(auth.error)return auth.error;try{return await addPackingCarton(request,env,auth.claims,cartonRoute[1]);}catch{return json({error:"internal_error",request_id:requestId()},500);}}
   if(packingStatus&&method==="PATCH"){const auth=await authenticate(request,env,"garment:packing:write");if(auth.error)return auth.error;try{return await packBatch(request,env,auth.claims,packingStatus[1]);}catch{return json({error:"internal_error",request_id:requestId()},500);}}
   if(shipmentStatus&&method==="PATCH"){const auth=await authenticate(request,env,"garment:shipments:write");if(auth.error)return auth.error;try{return await changeShipmentStatus(request,env,auth.claims,shipmentStatus[1]);}catch{return json({error:"internal_error",request_id:requestId()},500);}}
+  const qcResolve = /^\/api\/v1\/garment\/qc\/inspections\/([A-Za-z0-9-]+)\/resolve$/.exec(url.pathname);
+  if(qcResolve&&method==="PATCH"){const auth=await authenticate(request,env,"garment:qc:write");if(auth.error)return auth.error;try{return await resolveQcRework(request,env,auth.claims,qcResolve[1]);}catch{return json({error:"internal_error",request_id:requestId()},500);}}
   const productionStatus = /^\/api\/v1\/garment\/production\/orders\/([A-Za-z0-9-]+)\/status$/.exec(url.pathname);
   if(productionStatus&&method==="PATCH"){const auth=await authenticate(request,env,"garment:production:write");if(auth.error)return auth.error;try{return await changeProductionStatus(request,env,auth.claims,productionStatus[1]);}catch{return json({error:"internal_error",request_id:requestId()},500);}}
   const supplierPoStatus = /^\/api\/v1\/garment\/procurement\/purchase-orders\/([A-Za-z0-9-]+)\/status$/.exec(url.pathname);
