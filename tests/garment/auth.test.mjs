@@ -145,3 +145,17 @@ test("logout revokes refresh token", async () => {
   const replay = await refresh(req("/api/v1/auth/refresh", { refresh_token: loggedIn.refresh_token }), { DB, AUTH_SECRET: secret });
   assert.equal(replay.status, 401);
 });
+
+test("five failed logins lock the email/IP key for fifteen minutes", async () => {
+  const user = { id: "u-1", organization_id: "org-1", branch_id: null, email: "admin@example.test",
+    full_name: "Admin", password_hash: await passwordHash("A-very-strong-password-123!"),
+    is_active: 1, organization_active: 1, locked_until: null };
+  const DB = makeDb(user);
+  for (let i = 0; i < 5; i++) {
+    const response = await login(req("/api/v1/auth/login", { email: user.email, password: "wrong-password" }), { DB, AUTH_SECRET: secret });
+    assert.equal(response.status, 401);
+  }
+  const blocked = await login(req("/api/v1/auth/login", { email: user.email, password: "A-very-strong-password-123!" }), { DB, AUTH_SECRET: secret });
+  assert.equal(blocked.status, 429);
+  assert.equal(DB.sessions.size, 0);
+});
