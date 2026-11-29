@@ -60,6 +60,10 @@ function mockDb({ rows = [], batchChanges = 1, permissions = ["garment:buyers:re
               if (sql.includes("SELECT COALESCE(SUM(CASE WHEN status='COMPLETED' THEN produced_quantity ELSE planned_quantity END)")) return firstRows.productionReserved || { total: 0 };
               if (sql.includes("SELECT id,customer_order_id,status,produced_quantity FROM production_orders")) return firstRows.productionJob || null;
               if (sql.includes("SELECT id,status,bom_id,planned_quantity FROM production_orders")) return firstRows.productionJob || null;
+              if (sql.includes("SELECT id,production_order_id,inspection_number,inspected_quantity,accepted_quantity,rejected_quantity,result FROM qc_inspections")) return firstRows.qcInspection || null;
+              if (sql.includes("SELECT customer_order_id FROM production_orders")) return firstRows.productionOrderCustomer || null;
+              if (sql.includes("SELECT COALESCE(SUM(quantity),0) AS ordered FROM customer_order_lines")) return firstRows.orderTotals || { ordered: 100 };
+              if (sql.includes("SELECT COALESCE(SUM(q.accepted_quantity),0) AS accepted FROM production_orders")) return firstRows.passedTotals || { accepted: 100 };
               if (sql.includes("SELECT quantity_per_unit,wastage_percent FROM style_bom_materials")) return firstRows.bomLine || null;
               if (sql.includes("SELECT COALESCE(SUM(-sm.quantity_delta)")) return firstRows.materialIssued || { quantity: 0 };
               if (sql.includes("SELECT COALESCE(SUM(inspected_quantity)")) return firstRows.qcTotals || { inspected: 0 };
@@ -846,4 +850,14 @@ test("inventory movement history is tenant-scoped", async () => {
  const query=db.calls.find(call=>call.sql?.includes("FROM stock_movements sm JOIN inventory_lots"));
  assert.ok(query);
  assert.equal(query.values[0],"org-1");
+});
+test("QC HOLD inspection can be resolved to PASS after audited rework", async () => {
+ const db=mockDb({firstRows:{qcInspection:{id:"qc-1",production_order_id:"job-1",inspection_number:"QC-1",inspected_quantity:20,accepted_quantity:18,rejected_quantity:2,result:"HOLD"},productionOrderCustomer:{customer_order_id:"order-1"},orderTotals:{ordered:100},passedTotals:{accepted:100}}});
+ const accessToken=await token();
+ const response=await handleGarmentApi(request("/api/v1/garment/qc/inspections/qc-1/resolve",{method:"PATCH",accessToken,body:{result:"PASS"}}),{AUTH_SECRET:secret,DB:db});
+ assert.equal(response.status,200);
+ const batch=db.calls.find(call=>call.operation==="batch");
+ assert.ok(batch.statements[0].sql.includes("accepted_quantity=inspected_quantity"));
+ assert.ok(batch.statements[1].sql.includes("'REWORK_PASS','qc_inspection'"));
+ assert.ok(db.calls.some(call=>call.sql?.includes("UPDATE customer_orders SET status='IN_PRODUCTION'")));
 });
