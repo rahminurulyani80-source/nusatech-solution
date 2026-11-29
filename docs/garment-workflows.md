@@ -57,7 +57,7 @@ All routes are under `/api/v1/garment` and require authenticated, permission-che
 | Orders | `GET/POST /orders`, `GET /orders/:id`, `PATCH /orders/:id`, `PATCH /orders/:id/status` |
 | Procurement | `GET/POST /procurement/purchase-orders`, `PATCH /procurement/purchase-orders/:id/status` |
 | BOM | `GET/POST /boms`, `POST /boms/:id/activate` |
-| Inventory | `GET /inventory/balances`, `POST /inventory/receipts`, `POST /inventory/issues` |
+| Inventory | `GET /inventory/balances`, `GET /inventory/movements`, `POST /inventory/receipts`, `POST /inventory/issues` |
 | Production | `GET/POST /production/orders`, `PATCH /production/orders/:id/status` |
 | QC | `GET/POST /qc/inspections` |
 | Packing | `GET /packing/batches`, `POST /packing/batches`, `GET/POST /packing/batches/:id/cartons`, `PATCH /packing/batches/:id/status` |
