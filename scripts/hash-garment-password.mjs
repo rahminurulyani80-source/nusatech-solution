@@ -3,7 +3,7 @@ import { stdin, stdout } from "node:process";
 
 const chunks = [];
 for await (const chunk of stdin) chunks.push(chunk);
-const password = Buffer.concat(chunks).toString("utf8").replace(/[\\r\\n]+$/, "");
+const password = Buffer.concat(chunks).toString("utf8").replace(/[\r\n]+$/, "");
 if (password.length < 12 || password.length > 256) {
   stdout.write("Password harus 12–256 karakter. Tidak ada hash yang dibuat.\\n");
   process.exitCode = 1;
@@ -14,5 +14,5 @@ if (password.length < 12 || password.length > 256) {
     { name: "PBKDF2", salt, iterations: 310000, hash: "SHA-256" }, material, 256
   ));
   const encode = (bytes) => Buffer.from(bytes).toString("base64url");
-  stdout.write("pbkdf2-sha256$310000$" + encode(salt) + "$" + encode(derived) + "\\n");
+  stdout.write("pbkdf2-sha256$310000$" + encode(salt) + "$" + encode(derived) + "\n");
 }
