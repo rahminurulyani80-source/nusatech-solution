@@ -205,11 +205,14 @@ async function changeOrderStatus(request, env, claims, orderId) {
       "UPDATE customer_orders SET status = ?, notes = COALESCE(?, notes), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE organization_id = ? AND id = ? AND status = ?"
     ).bind(body.status, body.notes ?? null, claims.organization_id, orderId, current.status),
     env.DB.prepare(
-      "INSERT INTO audit_logs (id, organization_id, branch_id, actor_user_id, action, entity_type, entity_id, before_json, after_json, request_id) VALUES (?, ?, ?, ?, 'STATUS_CHANGE', 'customer_order', ?, ?, ?, ?)"
+      "INSERT INTO audit_logs (id, organization_id, branch_id, actor_user_id, action, entity_type, entity_id, before_json, after_json, request_id) SELECT ?, ?, ?, ?, 'STATUS_CHANGE', 'customer_order', ?, ?, ?, ? WHERE changes() = 1"
     ).bind(auditId, claims.organization_id, claims.branch_id || null, claims.sub, orderId,
       JSON.stringify({ status: current.status }), JSON.stringify({ status: body.status }), requestId())
   ];
-  await env.DB.batch(statements);
+  const results = await env.DB.batch(statements);
+  if (results[0]?.meta?.changes !== 1) {
+    return json({ error: "concurrent_status_change", current_status: current.status }, 409);
+  }
   return json({ data: { id: orderId, previous_status: current.status, status: body.status } });
 }
 
