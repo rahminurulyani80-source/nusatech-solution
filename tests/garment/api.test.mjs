@@ -90,8 +90,10 @@ test("buyer listing always scopes the query to the authenticated tenant", async 
   const accessToken = await token();
   const response = await handleGarmentApi(request("/api/v1/garment/buyers", { accessToken }), { AUTH_SECRET: secret, DB: db });
   assert.equal(response.status, 200);
-  assert.match(db.calls[0].sql, /WHERE organization_id = \?/);
-  assert.equal(db.calls[0].values[0], "org-1");
+  const buyerQuery = db.calls.find(call => call.sql?.includes("SELECT id, code, name, email, phone"));
+  assert.ok(buyerQuery, "buyer listing query was not executed");
+  assert.match(buyerQuery.sql, /WHERE organization_id = \?/);
+  assert.equal(buyerQuery.values[0], "org-1");
 });
 
 test("buyer creation validates input and persists tenant identity", async () => {
