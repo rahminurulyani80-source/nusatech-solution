@@ -19,7 +19,13 @@ npx wrangler d1 execute <DB_NAME> --remote --file=apps/garment-management/seeder
 Verify with `PRAGMA foreign_key_check;` and inspect required tables. These commands have not yet been run against a live database.
 
 ## One-time first administrator bootstrap
-1. Run `node scripts/hash-garment-password.mjs` on a trusted workstation. Enter a unique password of at least 12 characters. Never paste the password or hash into chat or commit it.
+1. Run the following in a trusted Linux/macOS terminal. The shell hides the password prompt and pipes the password to the script through stdin. Use a unique password of at least 12 characters. Never paste the password or hash into chat or commit it:
+
+   ```sh
+   read -s -p "Admin password: " GARMENT_ADMIN_PASSWORD; echo
+   printf '%s' "$GARMENT_ADMIN_PASSWORD" | node scripts/hash-garment-password.mjs
+   unset GARMENT_ADMIN_PASSWORD
+   ```
 2. Generate unique UUIDs for organization, user, and role.
 3. Insert organization, user, role, role_permissions, and user_roles records through an authorized D1 administrative session. Store the generated PBKDF2 hash in `users.password_hash`; never store plaintext.
 4. Grant only needed permissions from `seeders/0001_permissions.sql`.
