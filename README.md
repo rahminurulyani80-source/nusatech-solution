@@ -11,6 +11,14 @@ Website and application workspace for Nusatech Solution.
 - `index.html` — responsive company landing page.
 - `docs/PROJECT-STATUS.md` — project status, scope, and next actions.
 
+## Deploy free on Render
+
+This repository includes a Render Blueprint in `render.yaml`.
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/rahminurulyani80-source/nusatech-solution)
+
+After authorizing Render to access this GitHub repository, review the Blueprint and approve deployment. Render will publish the static website and provide an `onrender.com` address. The first deployment is not complete until Render reports it as live.
+
 ## Preview locally
 Open `index.html` in a browser.
 
