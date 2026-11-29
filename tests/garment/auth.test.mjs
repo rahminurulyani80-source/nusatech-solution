@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
+import { spawnSync } from "node:child_process";
 import { login, refresh, logout } from "../../src/garment-auth.js";
 
 globalThis.crypto ??= webcrypto;
@@ -158,4 +159,22 @@ test("five failed logins lock the email/IP key for fifteen minutes", async () =>
   const blocked = await login(req("/api/v1/auth/login", { email: user.email, password: "A-very-strong-password-123!" }), { DB, AUTH_SECRET: secret });
   assert.equal(blocked.status, 429);
   assert.equal(DB.sessions.size, 0);
+});
+
+test("password provisioning utility emits a valid PBKDF2 hash from stdin", async () => {
+  const password = "Utility-test-password-2026!";
+  const result = spawnSync(process.execPath, ["scripts/hash-garment-password.mjs"], {
+    input: password, encoding: "utf8"
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const parts = result.stdout.trim().split("$");
+  assert.equal(parts[0], "pbkdf2-sha256");
+  assert.equal(Number(parts[1]), 310000);
+  const salt = Buffer.from(parts[2], "base64url");
+  const expected = Buffer.from(parts[3], "base64url");
+  const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const actual = Buffer.from(await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt, iterations: 310000, hash: "SHA-256" }, material, 256
+  ));
+  assert.deepEqual(actual, expected);
 });
