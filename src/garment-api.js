@@ -575,7 +575,7 @@ async function changeShipmentStatus(request,env,claims,id){
 
 
 async function listSupplierPurchaseOrders(request,env,claims){
- const result=await env.DB.prepare("SELECT p.id,p.po_number,p.supplier_id,s.name AS supplier_name,p.warehouse_id,w.name AS warehouse_name,p.order_date,p.expected_date,p.status FROM supplier_purchase_orders p JOIN suppliers s ON s.organization_id=p.organization_id AND s.id=p.supplier_id JOIN warehouses w ON w.organization_id=p.organization_id AND w.id=p.warehouse_id WHERE p.organization_id=? ORDER BY p.order_date DESC LIMIT 200").bind(claims.organization_id).all();
+ const result=await env.DB.prepare("SELECT p.id,p.po_number,p.supplier_id,s.name AS supplier_name,p.warehouse_id,w.name AS warehouse_name,p.order_date,p.expected_date,p.status,l.id AS line_id,l.material_id,m.code AS material_code,m.name AS material_name,l.ordered_quantity,l.received_quantity,l.unit_cost_minor FROM supplier_purchase_orders p JOIN suppliers s ON s.organization_id=p.organization_id AND s.id=p.supplier_id JOIN warehouses w ON w.organization_id=p.organization_id AND w.id=p.warehouse_id LEFT JOIN supplier_purchase_order_lines l ON l.organization_id=p.organization_id AND l.purchase_order_id=p.id LEFT JOIN materials m ON m.organization_id=l.organization_id AND m.id=l.material_id WHERE p.organization_id=? ORDER BY p.order_date DESC,p.po_number,l.line_number LIMIT 500").bind(claims.organization_id).all();
  return json({data:result.results||[]});
 }
 async function createSupplierPurchaseOrder(request,env,claims){
