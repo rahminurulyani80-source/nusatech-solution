@@ -444,3 +444,19 @@ test("draft order update requires order-write permission before reading order da
   assert.equal(db.calls.some(call => call.sql?.includes("SELECT id, status, buyer_id, po_number")), false);
 });
 
+test("draft order update rejects duplicate size codes after trimming before any write", async () => {
+  const db = mockDb({ firstRows: { orderEdit: {
+    id: "order-1", status: "DRAFT", buyer_id: "buyer-1", po_number: "PO-OLD",
+    order_date: "2026-11-01", ex_factory_date: null, currency_code: "IDR", notes: null
+  } } });
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/orders/order-1", {
+    method: "PATCH", accessToken,
+    body: { po_number: "PO-NEW", buyer_id: "buyer-1", order_date: "2026-11-02",
+      lines: [{ style_id: "style-1", color_code: "NVY", color_name: "Navy", quantity: 5,
+        sizes: [{ size_code: "M", quantity: 2 }, { size_code: " M ", quantity: 3 }] }] }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 422);
+  assert.equal((await response.json()).error, "invalid_size_quantity");
+  assert.equal(db.calls.some(call => call.operation === "batch"), false);
+});
