@@ -515,7 +515,7 @@ async function changeShipmentStatus(request,env,claims,id){
   env.DB.prepare("UPDATE shipments SET status=?,carrier=COALESCE(?,carrier),tracking_number=COALESCE(?,tracking_number),shipped_at=CASE WHEN ?='SHIPPED' THEN ? ELSE shipped_at END,delivered_at=CASE WHEN ?='DELIVERED' THEN ? ELSE delivered_at END WHERE organization_id=? AND id=? AND status=?").bind(body.status,body.carrier||null,body.tracking_number||null,body.status,now,body.status,now,claims.organization_id,id,before.status),
   env.DB.prepare("UPDATE customer_orders SET status=?,updated_at=? WHERE organization_id=? AND id=? AND status='PACKING' AND ?='SHIPPED'").bind("SHIPPED",now,claims.organization_id,before.customer_order_id,body.status),
   env.DB.prepare("UPDATE packing_batches SET status='SHIPPED' WHERE organization_id=? AND id=? AND status='PACKED' AND ?='SHIPPED'").bind(claims.organization_id,before.packing_batch_id,body.status),
-  env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,before_json,after_json,request_id) SELECT ?,?,?,?,'STATUS_CHANGE','shipment',?,?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify({status:before.status}),JSON.stringify({status:body.status,carrier:body.carrier||null,tracking_number:body.tracking_number||null}),requestId())
+  env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,before_json,after_json,request_id) SELECT ?,?,?,?,'STATUS_CHANGE','shipment',?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify({status:before.status}),JSON.stringify({status:body.status,carrier:body.carrier||null,tracking_number:body.tracking_number||null}),requestId())
  ]);
  if(result[0]?.meta?.changes!==1)return json({error:"shipment_status_conflict"},409);
  return json({data:{id,status:body.status}});
@@ -857,6 +857,12 @@ export async function handleGarmentApi(request, env) {
   if (warehouseArchive && method === "POST") { const auth=await authenticate(request,env,"garment:warehouses:write"); if(auth.error)return auth.error; try{return await archiveWarehouse(env,auth.claims,warehouseArchive[1]);}catch{return json({error:"internal_error",request_id:requestId()},500);} }
   if (materialUpdate && method === "PATCH") { const auth=await authenticate(request,env,"garment:materials:write"); if(auth.error)return auth.error; try{return await saveMaterial(request,env,auth.claims,materialUpdate[1]);}catch{return json({error:"internal_error",request_id:requestId()},500);} }
   if (warehouseUpdate && method === "PATCH") { const auth=await authenticate(request,env,"garment:warehouses:write"); if(auth.error)return auth.error; try{return await saveWarehouse(request,env,auth.claims,warehouseUpdate[1]);}catch{return json({error:"internal_error",request_id:requestId()},500);} }
+  const cartonRoute = /^\/api\/v1\/garment\/packing\/batches\/([A-Za-z0-9-]+)\/cartons$/.exec(url.pathname);
+  const packingStatus = /^\/api\/v1\/garment\/packing\/batches\/([A-Za-z0-9-]+)\/status$/.exec(url.pathname);
+  const shipmentStatus = /^\/api\/v1\/garment\/shipments\/([A-Za-z0-9-]+)\/status$/.exec(url.pathname);
+  if(cartonRoute&&method==="POST"){const auth=await authenticate(request,env,"garment:packing:write");if(auth.error)return auth.error;try{return await addPackingCarton(request,env,auth.claims,cartonRoute[1]);}catch{return json({error:"internal_error",request_id:requestId()},500);}}
+  if(packingStatus&&method==="PATCH"){const auth=await authenticate(request,env,"garment:packing:write");if(auth.error)return auth.error;try{return await packBatch(request,env,auth.claims,packingStatus[1]);}catch{return json({error:"internal_error",request_id:requestId()},500);}}
+  if(shipmentStatus&&method==="PATCH"){const auth=await authenticate(request,env,"garment:shipments:write");if(auth.error)return auth.error;try{return await changeShipmentStatus(request,env,auth.claims,shipmentStatus[1]);}catch{return json({error:"internal_error",request_id:requestId()},500);}}
   const productionStatus = /^\/api\/v1\/garment\/production\/orders\/([A-Za-z0-9-]+)\/status$/.exec(url.pathname);
   if(productionStatus&&method==="PATCH"){const auth=await authenticate(request,env,"garment:production:write");if(auth.error)return auth.error;try{return await changeProductionStatus(request,env,auth.claims,productionStatus[1]);}catch{return json({error:"internal_error",request_id:requestId()},500);}}
   const supplierUpdate = /^\/api\/v1\/garment\/suppliers\/([A-Za-z0-9-]+)$/.exec(url.pathname);
@@ -927,6 +933,8 @@ export async function handleGarmentApi(request, env) {
     "/api/v1/garment/styles": { GET: ["garment:styles:read", listStyles], POST: ["garment:styles:write", createStyle] },
     "/api/v1/garment/orders": { GET: ["garment:orders:read", listOrders], POST: ["garment:orders:write", createOrder] },
     "/api/v1/garment/production/orders": { GET: ["garment:production:read", listProductionOrders], POST: ["garment:production:write", createProductionOrder] },
+    "/api/v1/garment/packing/batches": { GET: ["garment:packing:read", listPackingBatches], POST: ["garment:packing:write", createPackingBatch] },
+    "/api/v1/garment/shipments": { GET: ["garment:shipments:read", listShipments], POST: ["garment:shipments:write", createShipment] },
     "/api/v1/garment/qc/inspections": { GET: ["garment:qc:read", listQcInspections], POST: ["garment:qc:write", createQcInspection] },
     "/api/v1/garment/inventory/balances": { GET: ["garment:inventory:read", inventoryBalances] },
     "/api/v1/garment/inventory/receipts": { POST: ["garment:inventory:write", receiveInventory] },
