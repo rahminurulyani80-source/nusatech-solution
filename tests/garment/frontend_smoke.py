@@ -59,6 +59,7 @@ assert "data-tab=\"shipments\"" in html and "/api/v1/garment/shipments" in scrip
 assert "data-tab=\"procurement\"" in html and "/api/v1/garment/procurement/purchase-orders" in script, "Supplier procurement UI wiring missing"
 assert "data-tab=\"boms\"" in html and "/api/v1/garment/boms" in script and "data-bom-activate" in script, "Style BOM UI wiring missing"
 assert "purchase_order_line_id" in script and "quantity_per_unit" in script, "Procurement receipt and BOM component forms missing"
+assert "size_distribution" in script and "ex_factory_date" in script, "Customer order size breakdown and ex-factory fields missing"
 assert "recordId" in script and "method=\"PATCH\"" in script, "Buyer/style update API wiring is missing"
 assert len(styles) > 1000, "Stylesheet is unexpectedly empty"
 for route in ("/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout",
