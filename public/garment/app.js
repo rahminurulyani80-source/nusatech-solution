@@ -59,8 +59,8 @@ async function loadTab(){
 function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 const allowedOrderTransitions = {
  DRAFT:["SUBMITTED","CANCELLED"],SUBMITTED:["APPROVED","CANCELLED"],
- APPROVED:["IN_PRODUCTION","CANCELLED"],IN_PRODUCTION:["QC_HOLD","PACKING","CANCELLED"],
- QC_HOLD:["IN_PRODUCTION","PACKING"],PACKING:["SHIPPED"],SHIPPED:["CLOSED"],CLOSED:[],CANCELLED:[]
+ APPROVED:["IN_PRODUCTION","CANCELLED"],IN_PRODUCTION:["QC_HOLD","CANCELLED"],
+ QC_HOLD:["IN_PRODUCTION"],PACKING:[],SHIPPED:[],CLOSED:[],CANCELLED:[]
 };
 async function openOrderDetail(id){
  try{
