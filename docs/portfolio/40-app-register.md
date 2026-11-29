@@ -1,0 +1,85 @@
+# Nusatech Solution — Fixed Portfolio Register (40 Apps)
+
+**Owner decision:** 29 November 2026  
+**Scope:** Exactly 40 applications. Do not add, remove, substitute, or expand without explicit owner approval.  
+**Repository:** `rahminurulyani80-source/nusatech-solution`
+
+## Meaning of status
+
+- **BELUM MULAI** — no verified implementation work started for this product.
+- **PROSES** — implementation work has started; product is not yet complete.
+- **TESTING** — implementation is undergoing documented functional, database, security, and installation testing.
+- **DONE** — all completion gates below have passed with evidence. Never use DONE for a prototype, plan, partial code, or tests that have not actually run.
+
+## Mandatory DONE gates
+
+1. Complete frontend, backend, and API source code committed to GitHub.
+2. App-specific database schema, migrations, seeders, indexes, constraints, and reproducible setup.
+3. Secure authentication, authorization, and tenant/institution isolation where applicable.
+4. Persistent database-backed core workflows, validation, error handling, and audit trail.
+5. Automated and documented manual functional tests pass.
+6. Fresh clone + fresh database installation and end-to-end smoke test pass.
+7. Backup and restore instructions are provided; restore is verified where environment access permits.
+8. Installation, configuration, operations, and user documentation are complete.
+9. Evidence is recorded: commit/file links, test command and actual result, date, and known limitations.
+
+A committed source file or a passing syntax check alone does not satisfy DONE. If database provisioning or a real test environment is unavailable, report the blocker and keep the app out of DONE.
+
+## Fixed application register
+
+| # | Application | Status | Evidence / commit | Completion evidence |
+|---:|---|---|---|---|
+| 1 | Garment Management | PROSES | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 2 | Textile Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 3 | Manufacturing ERP | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 4 | Warehouse Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 5 | Procurement Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 6 | Quality Control System | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 7 | Inventory Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 8 | Maintenance Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 9 | Retail Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 10 | POS System | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 11 | Wholesale Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 12 | Marketplace | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 13 | Super App | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 14 | E-Commerce Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 15 | Accounting Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 16 | CRM Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 17 | Cooperative Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 18 | University Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 19 | School Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 20 | Pesantren Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 21 | Madrasah Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 22 | TPQ Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 23 | Learning Management System | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 24 | Course Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 25 | Student Admission System | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 26 | Laundry Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 27 | Car Wash Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 28 | Motorcycle Wash Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 29 | Automotive Workshop | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 30 | Salon & Barber Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 31 | Cleaning Service Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 32 | Hotel Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 33 | Restaurant Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 34 | Catering Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 35 | HR Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 36 | Payroll Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 37 | Clinic Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 38 | Property Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 39 | Fleet Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 40 | Project Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+
+## Priority order
+
+1. Garment Management
+2. Retail Management
+3. Super App
+4. University Management
+5. Remaining products in the fixed list, sequenced by dependency and capacity without weakening DONE gates.
+
+## Reporting
+
+Every progress report must identify actual work performed, files changed, commit SHA, tests actually executed and results, defects/blockers, and next steps. The 20 specialist titles are coordinated virtual work roles, not 20 independent agents or human employees. Daily automation is not continuous 24/7 execution.
+
+**Current verified state:** Garment Management is the first active development priority. All other applications remain BELUM MULAI until actual implementation work is evidenced. No application is declared DONE by this register.
