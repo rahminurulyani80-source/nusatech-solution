@@ -52,7 +52,7 @@ function mockDb({ rows = [], batchChanges = 1, permissions = ["garment:buyers:re
               if (sql.includes("SELECT id FROM inventory_lots")) return firstRows.lot || null;
               if (sql.includes("SELECT l.id,l.order_id,l.quantity,o.status")) return firstRows.productionLine || null;
               if (sql.includes("SELECT COALESCE(SUM(planned_quantity)")) return firstRows.productionReserved || { total: 0 };
-              if (sql.includes("SELECT id,status,produced_quantity FROM production_orders")) return firstRows.productionJob || null;
+              if (sql.includes("SELECT id,customer_order_id,status,produced_quantity FROM production_orders")) return firstRows.productionJob || null;
               if (sql.includes("SELECT COALESCE(SUM(inspected_quantity)")) return firstRows.qcTotals || { inspected: 0 };
               if (sql.includes("SELECT id,status FROM customer_orders")) return firstRows.customerOrder || null;
               if (sql.includes("SELECT COALESCE(SUM(l.quantity)")) return firstRows.orderPackingTotals || { ordered_quantity: 100, qc_accepted: 100 };
