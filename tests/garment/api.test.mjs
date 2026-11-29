@@ -34,6 +34,8 @@ function mockDb({ rows = [], permissions = ["garment:buyers:read", "garment:buye
         bind(...values) {
           calls.push({ sql, values, operation: "prepared" });
           return {
+            sql,
+            values,
             async all() {
               calls.push({ sql, values, operation: "all" });
               if (sql.includes("SELECT DISTINCT rp.permission_code")) return { results: permissions.map(permission_code => ({ permission_code })) };
