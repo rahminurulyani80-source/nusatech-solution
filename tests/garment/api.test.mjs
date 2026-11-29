@@ -723,7 +723,7 @@ test("inventory issue cannot exceed stock and uses a conditional ledger insert",
   assert.ok(batch.statements[0].sql.includes(">= ?"));
 });
 test("production job creation reserves no more than the approved order line quantity", async () => {
- const db=mockDb({firstRows:{productionLine:{id:"line-1",order_id:"order-1",style_id:"style-1",quantity:120,status:"APPROVED"},activeBom:{id:"bom-1"},productionReserved:{total:20}}});
+ const db=mockDb({firstRows:{productionLine:{id:"line-1",order_id:"order-1",style_id:"style-1",quantity:120,status:"APPROVED"},activeBom:{id:"bom-1"},warehouse:{id:"wh-1"},productionReserved:{total:20}}});
  const accessToken=await token();
  const response=await handleGarmentApi(request("/api/v1/garment/production/orders",{method:"POST",accessToken,body:{order_line_id:"line-1",job_number:"JOB-001",planned_quantity:100,planned_start_date:"2026-12-01",planned_end_date:"2026-12-15"}}),{AUTH_SECRET:secret,DB:db});
  assert.equal(response.status,201);
