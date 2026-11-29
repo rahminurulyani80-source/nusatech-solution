@@ -107,3 +107,70 @@ Not selected. Use a free-first, self-hostable backend and relational database af
 - Student identity, lecturer workload, library and LMS integration requirements.
 
 These decisions must be confirmed with a pilot university before production release. This document is an initial scope, not proof of implementation or regulatory compliance.
+
+
+## 11. Complete student finance and payment requirements
+The finance module is a core requirement, not an optional add-on. The initial release must support the full receivable-to-reconciliation lifecycle even if external payment-gateway integrations are delivered later.
+
+### 11.1 Fee setup and billing
+- Configurable admission/registration fees, development/building fees, tuition (UKT/SPP), per-credit (SKS) fees, laboratory/practicum fees, examination fees, graduation fees, dormitory, library fines, and other institution-defined charges.
+- Fee rules by intake year, academic year/semester, faculty, program, student cohort, student category, and payment plan.
+- One-time, recurring, installment, and per-credit billing; configurable due dates, grace periods, late-fee rules, and waivers.
+- Student account ledger with opening balance, charges, credits, scholarships, discounts, penalties, payments, refunds, and closing balance.
+- Draft, approved, issued, adjusted, voided, overdue, partially paid, paid, and written-off invoice states with authorized transitions.
+- Bulk invoice generation with preview, validation, duplicate prevention, and downloadable statements.
+
+### 11.2 Scholarship, discount, sponsorship and aid
+- Scholarship/aid master data, eligibility, application, supporting documents, review, approval, award period, amount/percentage, quota, and renewal.
+- Discounts and waivers with reason, evidence, effective dates, approval chain, and audit trail.
+- Sponsor/company/government payer accounts and third-party billing where applicable.
+- Prevent overlapping awards from exceeding the charge unless an authorized exception is recorded.
+
+### 11.3 Payment collection and recording
+- Support cash, bank transfer, virtual account, payment reference, card/e-wallet/QRIS through an approved provider when configured, and manual bank-statement reconciliation.
+- Record payment date/time, amount, currency, channel, payer, reference number, receiving account, cashier/operator, receipt number, evidence attachment, and status.
+- Full/partial payments, split tender, payment allocation across invoices, overpayment credit, deposit/prepayment, and unapplied receipts.
+- Printable/downloadable receipts with unique sequential numbering per institution and configurable format.
+- Reversal, cancellation, refund, and chargeback workflows must be permission-controlled and create compensating ledger entries; never silently delete posted financial records.
+- Idempotent gateway callbacks/webhooks, signature verification, duplicate transaction detection, replay protection, and reconciliation reports.
+- Do not store raw card numbers, CVV, banking passwords, or payment-provider secrets in application records or GitHub.
+
+### 11.4 Reconciliation and finance controls
+- Daily cashier closing, cash/bank settlement, unmatched transaction queue, duplicate detection, and discrepancy reporting.
+- Bank statement import with mapping and matching rules; manual review for uncertain matches.
+- Reconciliation by date, bank account, payment channel, cashier, faculty/program, cohort, and invoice.
+- Segregation of duties: billing, payment posting, refund approval, write-off, and reconciliation permissions separated and configurable.
+- Audit trail for every change to charges, discounts, payment allocation, receipt, refund, and reconciliation.
+- Exportable finance reports: billing register, student aging/arrears, collection by period/channel/program, scholarship utilization, cashier closing, refunds, outstanding deposits, and reconciliation exceptions.
+- Finance dashboard with billed, collected, outstanding, overdue, scholarship, and refund totals; figures must reconcile to ledger records.
+
+### 11.5 Student and guardian payment experience
+- Student portal displays current bills, itemized charges, due dates, payment history, receipts, outstanding balance, scholarship/discount status, and payment instructions.
+- Optional guardian/payer access must be explicitly linked and authorized; it must not expose academic records by default.
+- Payment reminders through in-app notifications and configurable email/SMS/WhatsApp integrations only after providers are connected and approved.
+- Self-service payment proof upload for bank transfers, with finance verification and clear pending/accepted/rejected status.
+- Financial clearance status can be used by configurable workflows (e.g., KRS, exam, transcript, graduation), but every restriction and exception must be institution-configurable and legally reviewed.
+
+### 11.6 Payment integrations and rollout
+- MVP must work without a paid gateway: authorized finance staff can record cash/bank transfer and reconcile imported bank statements.
+- Gateway integration is a separately configurable adapter. Provider, fees, supported payment methods, settlement process, legal requirements, and credentials must be approved by the university before activation.
+- Never claim a payment was received solely because a browser redirect occurred; only verified provider notification or reconciled finance confirmation can mark it paid.
+- Sandbox/test mode must be separate from production and visibly labelled.
+- Payment gateway is not a blocker to the manual payment MVP; however, complete finance ledger, receipts, partial payments, refunds, reconciliation and audit are required.
+
+### 11.7 Finance data model additions
+Add finance_accounts, fee_catalog, fee_rule_sets, student_fee_assignments, invoices, invoice_lines, student_ledger_entries, payment_methods, payment_transactions, payment_allocations, payment_receipts, bank_accounts, bank_statement_imports, bank_statement_lines, reconciliation_batches, reconciliation_matches, scholarships, scholarship_applications, scholarship_awards, discounts, waivers, sponsor_accounts, refunds, refund_approvals, cashier_sessions, cashier_closings, finance_adjustments, and payment_webhook_events.
+
+Use fixed-precision decimal values and explicit currency codes; enforce institution-scoped unique invoice/receipt/reference identifiers; use immutable posted ledger entries with reversals rather than destructive edits; protect payment evidence; and keep provider secrets only in server-side environment/secret storage.
+
+### 11.8 Finance acceptance tests
+- Generate invoices from each configured fee rule without duplicate billing on retry.
+- Correctly calculate full, partial, installment, overpayment, deposit, scholarship, discount, penalty, refund, and reversal balances.
+- A posted payment updates allocations and student balance exactly once.
+- Invalid, unsigned, duplicate, or replayed gateway notifications cannot mark an invoice paid.
+- Receipt identifiers are unique and receipts can be reprinted without duplicating the payment.
+- Cashier closing and bank reconciliation identify matched, unmatched, duplicate, and discrepant items.
+- Unauthorized users cannot alter posted charges, payments, receipts, refunds, or reconciliation results.
+- Refund and write-off require configured approval and preserve original financial history.
+- Finance dashboard and exports reconcile exactly to ledger totals for the same filters.
+- Students and linked guardians can only see the payment information they are authorized to access.
