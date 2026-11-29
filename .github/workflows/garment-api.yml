@@ -9,6 +9,7 @@ on:
       - "scripts/hash-garment-password.mjs"
       - "package.json"
       - "tests/garment/api.test.mjs"
+      - "tests/garment/auth.test.mjs"
       - ".github/workflows/garment-api.yml"
   pull_request:
     paths:
@@ -29,4 +30,4 @@ jobs:
         with:
           node-version: "22"
       - name: Run API unit tests
-        run: node --test tests/garment/api.test.mjs
+        run: npm run test:garment
