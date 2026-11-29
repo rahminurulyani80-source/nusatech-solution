@@ -71,9 +71,10 @@ async function updateBuyer(request, env, claims, buyerId) {
       (email != null && !validEmail(email)) || (phone != null && phone.length > 40)) {
     return json({ error: "validation_failed", fields: ["code", "name", "email", "phone"] }, 422);
   }
-  const before = await env.DB.prepare("SELECT id, code, name, email, phone FROM buyers WHERE organization_id = ? AND id = ? LIMIT 1")
+  const before = await env.DB.prepare("SELECT id, code, name, email, phone, is_active FROM buyers WHERE organization_id = ? AND id = ? LIMIT 1")
     .bind(claims.organization_id, buyerId).first();
   if (!before) return json({ error: "buyer_not_found" }, 404);
+  if (before.is_active !== 1) return json({ error: "buyer_archived" }, 409);
   try {
     const results = await env.DB.batch([
       env.DB.prepare("UPDATE buyers SET code = ?, name = ?, email = ?, phone = ? WHERE organization_id = ? AND id = ?")
@@ -532,7 +533,7 @@ async function changeShipmentStatus(request,env,claims,id){
 
 async function listStyles(request, env, claims) {
   const result = await env.DB.prepare(
-    "SELECT id, style_code, name, product_type, season, description FROM styles WHERE organization_id = ? ORDER BY style_code LIMIT 100"
+    "SELECT id, style_code, name, product_type, season, description, is_active FROM styles WHERE organization_id = ? ORDER BY style_code LIMIT 100"
   ).bind(claims.organization_id).all();
   return json({ data: result.results || [] });
 }
@@ -582,9 +583,10 @@ async function updateStyle(request, env, claims, styleId) {
       (description != null && description.length > 2000)) {
     return json({ error: "validation_failed", fields: ["style_code", "name", "product_type", "season", "description"] }, 422);
   }
-  const before = await env.DB.prepare("SELECT id, style_code, name, product_type, season, description FROM styles WHERE organization_id = ? AND id = ? LIMIT 1")
+  const before = await env.DB.prepare("SELECT id, style_code, name, product_type, season, description, is_active FROM styles WHERE organization_id = ? AND id = ? LIMIT 1")
     .bind(claims.organization_id, styleId).first();
   if (!before) return json({ error: "style_not_found" }, 404);
+  if (before.is_active !== 1) return json({ error: "style_archived" }, 409);
   try {
     const results = await env.DB.batch([
       env.DB.prepare("UPDATE styles SET style_code = ?, name = ?, product_type = ?, season = ?, description = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE organization_id = ? AND id = ?")
