@@ -517,7 +517,8 @@ async function changeShipmentStatus(request,env,claims,id){
   env.DB.prepare("UPDATE shipments SET status=?,carrier=COALESCE(?,carrier),tracking_number=COALESCE(?,tracking_number),shipped_at=CASE WHEN ?='SHIPPED' THEN ? ELSE shipped_at END,delivered_at=CASE WHEN ?='DELIVERED' THEN ? ELSE delivered_at END WHERE organization_id=? AND id=? AND status=?").bind(body.status,body.carrier||null,body.tracking_number||null,body.status,now,body.status,now,claims.organization_id,id,before.status),
   env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,before_json,after_json,request_id) SELECT ?,?,?,?,'STATUS_CHANGE','shipment',?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify({status:before.status}),JSON.stringify({status:body.status,carrier:body.carrier||null,tracking_number:body.tracking_number||null}),requestId()),
   env.DB.prepare("UPDATE customer_orders SET status='SHIPPED',updated_at=? WHERE organization_id=? AND id=? AND status='PACKING' AND ?='SHIPPED'").bind(now,claims.organization_id,before.customer_order_id,body.status),
-  env.DB.prepare("UPDATE packing_batches SET status='SHIPPED' WHERE organization_id=? AND id=? AND status='PACKED' AND ?='SHIPPED'").bind(claims.organization_id,before.packing_batch_id,body.status)
+  env.DB.prepare("UPDATE packing_batches SET status='SHIPPED' WHERE organization_id=? AND id=? AND status='PACKED' AND ?='SHIPPED'").bind(claims.organization_id,before.packing_batch_id,body.status),
+  env.DB.prepare("UPDATE customer_orders SET status='CLOSED',updated_at=? WHERE organization_id=? AND id=? AND status='SHIPPED' AND ?='DELIVERED'").bind(now,claims.organization_id,before.customer_order_id,body.status)
  ]);
  if(result[0]?.meta?.changes!==1)return json({error:"shipment_status_conflict"},409);
  return json({data:{id,status:body.status}});
