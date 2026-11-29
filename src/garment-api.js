@@ -312,32 +312,45 @@ async function inventoryBalances(request,env,claims) {
   return json({data:result.results||[]});
 }
 async function receiveInventory(request,env,claims) {
-  const body=await request.json().catch(()=>null);
-  const quantity=Number(body?.quantity);
-  if(!body||!validText(body.warehouse_id,80)||!validText(body.material_id,80)||!validText(body.lot_number,80)||
-     !isValidDate(body.received_at)||!Number.isFinite(quantity)||quantity<=0||quantity>100000000||
-     !validText(body.idempotency_key,120)||(body.supplier_id!=null&&!validText(body.supplier_id,80)))
-    return json({error:"validation_failed",fields:["warehouse_id","material_id","lot_number","received_at","quantity","idempotency_key"]},422);
-  const [warehouse,material]=await Promise.all([
-    env.DB.prepare("SELECT id FROM warehouses WHERE organization_id=? AND id=? AND is_active=1").bind(claims.organization_id,body.warehouse_id).first(),
-    env.DB.prepare("SELECT id FROM materials WHERE organization_id=? AND id=? AND is_active=1").bind(claims.organization_id,body.material_id).first()
-  ]);
-  if(!warehouse||!material)return json({error:"warehouse_or_material_not_found"},404);
-  if(body.supplier_id){
-    const supplier=await env.DB.prepare("SELECT id FROM suppliers WHERE organization_id=? AND id=? AND is_active=1").bind(claims.organization_id,body.supplier_id).first();
-    if(!supplier)return json({error:"supplier_not_found"},404);
-  }
-  const existing=await env.DB.prepare("SELECT id FROM inventory_lots WHERE organization_id=? AND warehouse_id=? AND material_id=? AND lot_number=?").bind(claims.organization_id,body.warehouse_id,body.material_id,body.lot_number.trim()).first();
-  const lotId=existing?.id||crypto.randomUUID();
-  const movementId=crypto.randomUUID();
-  try{
-    await env.DB.batch([
-      env.DB.prepare("INSERT OR IGNORE INTO inventory_lots(id,organization_id,warehouse_id,material_id,lot_number,received_at,supplier_id) VALUES(?,?,?,?,?,?,?)").bind(lotId,claims.organization_id,body.warehouse_id,body.material_id,body.lot_number.trim(),body.received_at,body.supplier_id||null),
-      env.DB.prepare("INSERT INTO stock_movements(id,organization_id,lot_id,movement_type,quantity_delta,reference_type,reference_id,idempotency_key,posted_by) VALUES(?,?,?,'RECEIPT',?,'RECEIPT',?,?,?)").bind(movementId,claims.organization_id,lotId,quantity,body.reference_id||movementId,body.idempotency_key.trim(),claims.sub),
-      env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,after_json,request_id) VALUES(?,?,?,?, 'RECEIPT','inventory_lot',?,?,?)").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,lotId,JSON.stringify({movement_id:movementId,quantity,lot_number:body.lot_number.trim(),material_id:body.material_id,warehouse_id:body.warehouse_id}),requestId())
-    ]);
-  }catch(error){if(String(error).includes("UNIQUE"))return json({error:"duplicate_idempotency_key_or_lot"},409);throw error;}
-  return json({data:{lot_id:lotId,movement_id:movementId,quantity_delta:quantity}},201);
+ const body=await request.json().catch(()=>null),quantity=Number(body?.quantity);
+ if(!body||!validText(body.warehouse_id,80)||!validText(body.material_id,80)||!validText(body.lot_number,80)||!isValidDate(body.received_at)||
+    !Number.isFinite(quantity)||quantity<=0||quantity>100000000||!validText(body.idempotency_key,120)||
+    (body.supplier_id!=null&&!validText(body.supplier_id,80))||(body.purchase_order_line_id!=null&&!validText(body.purchase_order_line_id,80))||
+    (body.reference_id!=null&&!validText(body.reference_id,100)))
+  return json({error:"validation_failed"},422);
+ const [warehouse,material]=await Promise.all([
+  env.DB.prepare("SELECT id FROM warehouses WHERE organization_id=? AND id=? AND is_active=1").bind(claims.organization_id,body.warehouse_id).first(),
+  env.DB.prepare("SELECT id FROM materials WHERE organization_id=? AND id=? AND is_active=1").bind(claims.organization_id,body.material_id).first()
+ ]);
+ if(!warehouse||!material)return json({error:"warehouse_or_material_not_found"},404);
+ let supplierId=body.supplier_id||null,purchaseLine=null;
+ if(body.purchase_order_line_id){
+  purchaseLine=await env.DB.prepare("SELECT l.id,l.material_id,l.ordered_quantity,l.received_quantity,p.supplier_id,p.warehouse_id,p.status FROM supplier_purchase_order_lines l JOIN supplier_purchase_orders p ON p.organization_id=l.organization_id AND p.id=l.purchase_order_id WHERE l.organization_id=? AND l.id=?").bind(claims.organization_id,body.purchase_order_line_id).first();
+  if(!purchaseLine)return json({error:"purchase_order_line_not_found"},404);
+  if(!["APPROVED","PARTIALLY_RECEIVED"].includes(purchaseLine.status))return json({error:"purchase_order_not_open_for_receipt"},409);
+  if(purchaseLine.material_id!==body.material_id||purchaseLine.warehouse_id!==body.warehouse_id||(supplierId&&supplierId!==purchaseLine.supplier_id))return json({error:"receipt_does_not_match_purchase_order_line"},409);
+  if(Number(purchaseLine.received_quantity)+quantity>Number(purchaseLine.ordered_quantity))return json({error:"received_quantity_exceeds_order"},409);
+  supplierId=purchaseLine.supplier_id;
+ }
+ if(supplierId){
+  const supplier=await env.DB.prepare("SELECT id FROM suppliers WHERE organization_id=? AND id=? AND is_active=1").bind(claims.organization_id,supplierId).first();
+  if(!supplier)return json({error:"supplier_not_found"},404);
+ }
+ const existing=await env.DB.prepare("SELECT id FROM inventory_lots WHERE organization_id=? AND warehouse_id=? AND material_id=? AND lot_number=?").bind(claims.organization_id,body.warehouse_id,body.material_id,body.lot_number.trim()).first();
+ const lotId=existing?.id||crypto.randomUUID(),movementId=crypto.randomUUID();
+ const statements=[
+  env.DB.prepare("INSERT OR IGNORE INTO inventory_lots(id,organization_id,warehouse_id,material_id,lot_number,received_at,supplier_id) VALUES(?,?,?,?,?,?,?)").bind(lotId,claims.organization_id,body.warehouse_id,body.material_id,body.lot_number.trim(),body.received_at,supplierId),
+  env.DB.prepare("INSERT INTO stock_movements(id,organization_id,lot_id,movement_type,quantity_delta,reference_type,reference_id,idempotency_key,posted_by) VALUES(?,?,?,'RECEIPT',?,'RECEIPT',?,?,?)").bind(movementId,claims.organization_id,lotId,quantity,body.reference_id||body.purchase_order_line_id||movementId,body.idempotency_key.trim(),claims.sub)
+ ];
+ if(purchaseLine)statements.push(env.DB.prepare("UPDATE supplier_purchase_order_lines SET received_quantity=received_quantity+? WHERE organization_id=? AND id=? AND received_quantity+?<=ordered_quantity").bind(quantity,claims.organization_id,purchaseLine.id,quantity));
+ statements.push(env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,after_json,request_id) VALUES(?,?,?,?, 'RECEIPT','inventory_lot',?,?,?)").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,lotId,JSON.stringify({movement_id:movementId,quantity,lot_number:body.lot_number.trim(),material_id:body.material_id,warehouse_id:body.warehouse_id,purchase_order_line_id:body.purchase_order_line_id||null}),requestId()));
+ try{await env.DB.batch(statements);}catch(error){if(String(error).includes("UNIQUE"))return json({error:"duplicate_idempotency_key_or_lot"},409);throw error;}
+ if(purchaseLine){
+  const totals=await env.DB.prepare("SELECT SUM(ordered_quantity) AS ordered,SUM(received_quantity) AS received FROM supplier_purchase_order_lines WHERE organization_id=? AND purchase_order_id=(SELECT purchase_order_id FROM supplier_purchase_order_lines WHERE organization_id=? AND id=?)").bind(claims.organization_id,claims.organization_id,purchaseLine.id).first();
+  const status=Number(totals?.received||0)>=Number(totals?.ordered||0)?"RECEIVED":"PARTIALLY_RECEIVED";
+  await env.DB.prepare("UPDATE supplier_purchase_orders SET status=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE organization_id=? AND id=(SELECT purchase_order_id FROM supplier_purchase_order_lines WHERE organization_id=? AND id=?) AND status IN ('APPROVED','PARTIALLY_RECEIVED')").bind(status,claims.organization_id,claims.organization_id,purchaseLine.id).run();
+ }
+ return json({data:{lot_id:lotId,movement_id:movementId,quantity_delta:quantity,purchase_order_line_id:body.purchase_order_line_id||null}},201);
 }
 async function issueInventory(request,env,claims) {
   const body=await request.json().catch(()=>null);
