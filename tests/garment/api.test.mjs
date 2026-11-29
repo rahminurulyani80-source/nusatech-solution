@@ -58,6 +58,7 @@ function mockDb({ rows = [], batchChanges = 1, permissions = ["garment:buyers:re
               if (sql.includes("SELECT id,material_id FROM inventory_lots")) return firstRows.lot || null;
               if (sql.includes("SELECT l.id,l.order_id,l.style_id,l.quantity,o.status")) return firstRows.productionLine || null;
               if (sql.includes("SELECT COALESCE(SUM(CASE WHEN status='COMPLETED' THEN produced_quantity ELSE planned_quantity END)")) return firstRows.productionReserved || { total: 0 };
+              if (sql.includes("SELECT p.id,p.job_number,p.status,p.planned_quantity,p.produced_quantity,p.order_line_id,p.customer_order_id,p.output_warehouse_id,l.style_id")) return firstRows.productionStatus || null;
               if (sql.includes("SELECT id,customer_order_id,status,produced_quantity FROM production_orders")) return firstRows.productionJob || null;
               if (sql.includes("SELECT id,status,bom_id,planned_quantity FROM production_orders")) return firstRows.productionJob || null;
               if (sql.includes("SELECT id,production_order_id,inspection_number,inspected_quantity,accepted_quantity,rejected_quantity,result FROM qc_inspections")) return firstRows.qcInspection || null;
@@ -860,4 +861,30 @@ test("QC HOLD inspection can be resolved to PASS after audited rework", async ()
  assert.ok(batch.statements[0].sql.includes("accepted_quantity=inspected_quantity"));
  assert.ok(batch.statements[1].sql.includes("'REWORK_PASS','qc_inspection'"));
  assert.ok(db.calls.some(call=>call.sql?.includes("UPDATE customer_orders SET status='IN_PRODUCTION'")));
+});
+test("production completion posts finished goods receipt to its output warehouse", async () => {
+ const db=mockDb({firstRows:{productionStatus:{id:"job-1",job_number:"JOB-1",status:"IN_PROGRESS",planned_quantity:100,produced_quantity:0,order_line_id:"line-1",customer_order_id:"order-1",output_warehouse_id:"wh-1",style_id:"style-1"}}});
+ const accessToken=await token();
+ const response=await handleGarmentApi(request("/api/v1/garment/production/orders/job-1/status",{method:"PATCH",accessToken,body:{status:"COMPLETED",produced_quantity:90}}),{AUTH_SECRET:secret,DB:db});
+ assert.equal(response.status,200);
+ const batch=db.calls.find(call=>call.operation==="batch");
+ assert.ok(batch.statements.some(statement=>statement.sql.includes("INSERT INTO finished_goods_lots")));
+ assert.ok(batch.statements.some(statement=>statement.sql.includes("'PRODUCTION_RECEIPT'")));
+});
+test("packing carton consumes QC-released finished goods lots", async () => {
+ const db=mockDb({firstRows:{packingBatch:{id:"batch-1",customer_order_id:"order-1",status:"OPEN"},packingLine:{id:"line-1",quantity:100},qcAccepted:{quantity:100},packed:{quantity:0},finishedLots:[{id:"fg-lot-1",available:100}]}});
+ const accessToken=await token();
+ const response=await handleGarmentApi(request("/api/v1/garment/packing/batches/batch-1/cartons",{method:"POST",accessToken,body:{carton_number:"CTN-1",items:[{order_line_id:"line-1",quantity:50}]}}),{AUTH_SECRET:secret,DB:db});
+ assert.equal(response.status,201);
+ const batch=db.calls.find(call=>call.operation==="batch");
+ assert.ok(batch.statements.some(statement=>statement.sql.includes("'PACKING_ISSUE'")));
+});
+test("finished goods balance query is tenant-scoped", async () => {
+ const db=mockDb();
+ const accessToken=await token();
+ const response=await handleGarmentApi(request("/api/v1/garment/inventory/finished-goods",{accessToken}),{AUTH_SECRET:secret,DB:db});
+ assert.equal(response.status,200);
+ const query=db.calls.find(call=>call.sql?.includes("FROM finished_goods_lots l JOIN styles"));
+ assert.ok(query);
+ assert.equal(query.values[0],"org-1");
 });
