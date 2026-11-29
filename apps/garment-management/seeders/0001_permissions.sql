@@ -8,6 +8,8 @@ INSERT OR IGNORE INTO permissions (code, description) VALUES
 ('garment:materials:write', 'Create, update and archive materials'),
 ('garment:warehouses:read', 'View warehouses'),
 ('garment:warehouses:write', 'Create, update and archive warehouses'),
+('garment:inventory:read', 'View inventory balances and movements'),
+('garment:inventory:write', 'Receive and issue inventory'),
 ('garment:styles:read', 'View styles'),
 ('garment:styles:write', 'Create and update styles'),
 ('garment:orders:read', 'View customer orders'),
