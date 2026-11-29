@@ -32,6 +32,7 @@ function mockDb({ rows = [], permissions = ["garment:buyers:read", "garment:buye
     prepare(sql) {
       return {
         bind(...values) {
+          calls.push({ sql, values, operation: "prepared" });
           return {
             async all() {
               calls.push({ sql, values, operation: "all" });
@@ -106,6 +107,7 @@ test("buyer creation validates input and persists tenant identity", async () => 
   const insert = db.calls.find(call => call.sql?.includes("INSERT INTO buyers"));
   assert.equal(insert.values[1], "org-1");
   assert.equal(insert.values[2], "BUY-01");
+  assert.ok(db.calls.some(call => call.operation === "batch"), "buyer and audit record must commit in one batch");
 });
 
 test("buyer creation rejects malformed payloads without writing", async () => {
