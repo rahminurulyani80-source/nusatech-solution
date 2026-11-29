@@ -1,0 +1,13 @@
+-- Permission catalog for Garment Management.
+INSERT OR IGNORE INTO permissions (code, description) VALUES
+('garment:buyers:read', 'View buyers'),
+('garment:buyers:write', 'Create and update buyers'),
+('garment:styles:read', 'View styles'),
+('garment:styles:write', 'Create and update styles'),
+('garment:orders:read', 'View customer orders'),
+('garment:orders:write', 'Create and update customer orders'),
+('garment:users:manage', 'Manage organization users and roles'),
+('garment:reports:read', 'View operational reports');
+
+-- No default user or password is created. Provision the first administrator
+-- through the documented one-time secure bootstrap process.
