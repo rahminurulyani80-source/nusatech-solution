@@ -757,6 +757,8 @@ export async function handleGarmentApi(request, env) {
   if (warehouseArchive && method === "POST") { const auth=await authenticate(request,env,"garment:warehouses:write"); if(auth.error)return auth.error; try{return await archiveWarehouse(env,auth.claims,warehouseArchive[1]);}catch{return json({error:"internal_error",request_id:requestId()},500);} }
   if (materialUpdate && method === "PATCH") { const auth=await authenticate(request,env,"garment:materials:write"); if(auth.error)return auth.error; try{return await saveMaterial(request,env,auth.claims,materialUpdate[1]);}catch{return json({error:"internal_error",request_id:requestId()},500);} }
   if (warehouseUpdate && method === "PATCH") { const auth=await authenticate(request,env,"garment:warehouses:write"); if(auth.error)return auth.error; try{return await saveWarehouse(request,env,auth.claims,warehouseUpdate[1]);}catch{return json({error:"internal_error",request_id:requestId()},500);} }
+  const productionStatus = /^\/api\/v1\/garment\/production\/orders\/([A-Za-z0-9-]+)\/status$/.exec(url.pathname);
+  if(productionStatus&&method==="PATCH"){const auth=await authenticate(request,env,"garment:production:write");if(auth.error)return auth.error;try{return await changeProductionStatus(request,env,auth.claims,productionStatus[1]);}catch{return json({error:"internal_error",request_id:requestId()},500);}}
   const supplierUpdate = /^\/api\/v1\/garment\/suppliers\/([A-Za-z0-9-]+)$/.exec(url.pathname);
   const supplierArchive = /^\/api\/v1\/garment\/suppliers\/([A-Za-z0-9-]+)\/archive$/.exec(url.pathname);
   if (supplierArchive && method === "POST") {
@@ -824,6 +826,8 @@ export async function handleGarmentApi(request, env) {
     "/api/v1/garment/suppliers": { GET: ["garment:suppliers:read", listSuppliers], POST: ["garment:suppliers:write", createSupplier] },
     "/api/v1/garment/styles": { GET: ["garment:styles:read", listStyles], POST: ["garment:styles:write", createStyle] },
     "/api/v1/garment/orders": { GET: ["garment:orders:read", listOrders], POST: ["garment:orders:write", createOrder] },
+    "/api/v1/garment/production/orders": { GET: ["garment:production:read", listProductionOrders], POST: ["garment:production:write", createProductionOrder] },
+    "/api/v1/garment/qc/inspections": { GET: ["garment:qc:read", listQcInspections], POST: ["garment:qc:write", createQcInspection] },
     "/api/v1/garment/inventory/balances": { GET: ["garment:inventory:read", inventoryBalances] },
     "/api/v1/garment/inventory/receipts": { POST: ["garment:inventory:write", receiveInventory] },
     "/api/v1/garment/inventory/issues": { POST: ["garment:inventory:write", issueInventory] }
