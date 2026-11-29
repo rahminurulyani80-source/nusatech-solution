@@ -416,19 +416,27 @@ async function createProductionOrder(request,env,claims){
 async function changeProductionStatus(request,env,claims,id){
  const body=await request.json().catch(()=>null);
  if(!body||!["IN_PROGRESS","COMPLETED","CANCELLED"].includes(body.status))return json({error:"invalid_status"},422);
- const before=await env.DB.prepare("SELECT id,job_number,status,planned_quantity,produced_quantity FROM production_orders WHERE organization_id=? AND id=?").bind(claims.organization_id,id).first();
+ const before=await env.DB.prepare("SELECT p.id,p.job_number,p.status,p.planned_quantity,p.produced_quantity,p.order_line_id,p.customer_order_id,p.output_warehouse_id,l.style_id FROM production_orders p JOIN customer_order_lines l ON l.organization_id=p.organization_id AND l.id=p.order_line_id WHERE p.organization_id=? AND p.id=?").bind(claims.organization_id,id).first();
  if(!before)return json({error:"production_order_not_found"},404);
  const allowed={PLANNED:["IN_PROGRESS","CANCELLED"],IN_PROGRESS:["COMPLETED","CANCELLED"],COMPLETED:[],CANCELLED:[]};
  if(!(allowed[before.status]||[]).includes(body.status))return json({error:"invalid_production_transition"},409);
  const produced=body.status==="COMPLETED"?Number(body.produced_quantity):before.produced_quantity;
  if(body.status==="COMPLETED"&&(!Number.isSafeInteger(produced)||produced<=0||produced>before.planned_quantity))return json({error:"invalid_produced_quantity"},422);
+ if(body.status==="COMPLETED"&&!before.output_warehouse_id)return json({error:"production_output_warehouse_required"},409);
  const now=new Date().toISOString();
- const result=await env.DB.batch([
-  env.DB.prepare("UPDATE production_orders SET status=?,produced_quantity=?,started_at=CASE WHEN ?='IN_PROGRESS' AND started_at IS NULL THEN ? ELSE started_at END,completed_at=CASE WHEN ?='COMPLETED' THEN ? ELSE completed_at END,updated_at=? WHERE organization_id=? AND id=? AND status=?").bind(body.status,produced,body.status,now,body.status,now,now,claims.organization_id,id,before.status),
-  env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,before_json,after_json,request_id) SELECT ?,?,?,?,'STATUS_CHANGE','production_order',?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify({status:before.status,produced_quantity:before.produced_quantity}),JSON.stringify({status:body.status,produced_quantity:produced}),requestId())
- ]);
+ const statements=[
+  env.DB.prepare("UPDATE production_orders SET status=?,produced_quantity=?,started_at=CASE WHEN ?='IN_PROGRESS' AND started_at IS NULL THEN ? ELSE started_at END,completed_at=CASE WHEN ?='COMPLETED' THEN ? ELSE completed_at END,updated_at=? WHERE organization_id=? AND id=? AND status=?").bind(body.status,produced,body.status,now,body.status,now,now,claims.organization_id,id,before.status)
+ ];
+ let lotId=null;
+ if(body.status==="COMPLETED"){
+  lotId=crypto.randomUUID();
+  statements.push(env.DB.prepare("INSERT INTO finished_goods_lots(id,organization_id,warehouse_id,style_id,order_line_id,production_order_id,lot_number,received_at,created_by) VALUES(?,?,?,?,?,?,?,?,?)").bind(lotId,claims.organization_id,before.output_warehouse_id,before.style_id,before.order_line_id,id,before.job_number,now,claims.sub));
+  statements.push(env.DB.prepare("INSERT INTO finished_goods_movements(id,organization_id,lot_id,movement_type,quantity_delta,reference_type,reference_id,idempotency_key,posted_by) VALUES(?,?,?,'PRODUCTION_RECEIPT',?,'PRODUCTION',?,?,?)").bind(crypto.randomUUID(),claims.organization_id,lotId,produced,id,"production-receipt:"+id,claims.sub));
+ }
+ statements.push(env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,before_json,after_json,request_id) SELECT ?,?,?,?,'STATUS_CHANGE','production_order',?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify({status:before.status,produced_quantity:before.produced_quantity}),JSON.stringify({status:body.status,produced_quantity:produced,finished_goods_lot_id:lotId}),requestId()));
+ const result=await env.DB.batch(statements);
  if(result[0]?.meta?.changes!==1)return json({error:"production_status_conflict"},409);
- return json({data:{id,status:body.status,produced_quantity:produced}});
+ return json({data:{id,status:body.status,produced_quantity:produced,finished_goods_lot_id:lotId}});
 }
 
 async function resolveQcRework(request,env,claims,id){
