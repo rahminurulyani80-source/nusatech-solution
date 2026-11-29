@@ -28,6 +28,7 @@ npx wrangler d1 execute nusatech-garment-dev --remote --file=apps/garment-manage
 npx wrangler d1 execute nusatech-garment-dev --remote --file=apps/garment-management/migrations/0004_warehouse_lifecycle.sql
 npx wrangler d1 execute nusatech-garment-dev --remote --file=apps/garment-management/migrations/0005_production_qc_packing_shipment.sql
 npx wrangler d1 execute nusatech-garment-dev --remote --file=apps/garment-management/migrations/0006_procurement_bom.sql
+npx wrangler d1 execute nusatech-garment-dev --remote --file=apps/garment-management/migrations/0007_finished_goods_inventory.sql
 npx wrangler d1 execute nusatech-garment-dev --remote --file=apps/garment-management/seeders/0001_permissions.sql
 ```
 Verify with `PRAGMA foreign_key_check;`, inspect all expected tables, and test a fresh organization. These commands have not yet been run against a live database. See [operational workflow](garment-workflows.md) for the supplier-to-shipment process.
