@@ -45,8 +45,8 @@ async function loadTab(){
  $("tableBody").innerHTML='<tr><td colspan="'+(cfg.columns.length+1)+'">Memuat…</td></tr>';
  try{
   const result=await api(cfg.path);const rows=result.data||[];
-  if(state.tab==="buyers")state.buyers=rows;if(state.tab==="styles")state.styles=rows;if(state.tab==="suppliers")state.suppliers=rows;if(state.tab==="suppliers")state.suppliers=rows;
-  $("tableBody").innerHTML=rows.length?rows.map(row=>"<tr>"+cfg.columns.map(c=>"<td>"+escapeHtml(row[c[0]]??"—")+"</td>").join("")+(state.tab==="orders"?"<td><button type='button' class='secondary' data-order-detail='"+escapeHtml(row.id)+"'>Detail</button></td>":"<td><button type='button' class='secondary' data-edit-record='"+escapeHtml(row.id)+"'>Ubah</button></td>")+"</tr>").join(""):'<tr><td colspan="'+(cfg.columns.length+1)+'" class="muted">Belum ada data.</td></tr>';
+  if(state.tab==="buyers")state.buyers=rows;if(state.tab==="styles")state.styles=rows;if(state.tab==="suppliers")state.suppliers=rows;
+  $("tableBody").innerHTML=rows.length?rows.map(row=>"<tr>"+cfg.columns.map(c=>"<td>"+escapeHtml(row[c[0]]??"—")+"</td>").join("")+(state.tab==="orders"?"<td><button type='button' class='secondary' data-order-detail='"+escapeHtml(row.id)+"'>Detail</button></td>":"<td><button type='button' class='secondary' data-edit-record='"+escapeHtml(row.id)+"'>Ubah</button> "+(row.is_active===0?"":"<button type='button' class='secondary' data-archive-record='"+escapeHtml(row.id)+"'>Arsipkan</button>")+"</td>")+"</tr>").join(""):'<tr><td colspan="'+(cfg.columns.length+1)+'" class="muted">Belum ada data.</td></tr>';
  }catch(err){$("tableBody").innerHTML="";showError("dataError",err.message);}
 }
 function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -79,7 +79,13 @@ $("tableBody").addEventListener("click",event=>{
  const detail=event.target.closest("[data-order-detail]");
  if(detail){openOrderDetail(detail.dataset.orderDetail);return;}
  const edit=event.target.closest("[data-edit-record]");
- if(edit)openEditRecord(state.tab,edit.dataset.editRecord);
+ if(edit){openEditRecord(state.tab,edit.dataset.editRecord);return;}
+ const archive=event.target.closest("[data-archive-record]");
+ if(archive){
+  const label=state.tab==="buyers"?"Buyer":state.tab==="styles"?"Style":"Supplier";
+  if(!confirm("Arsipkan "+label+" ini? Riwayat transaksi tetap disimpan."))return;
+  api(config[state.tab].path+"/"+encodeURIComponent(archive.dataset.archiveRecord)+"/archive",{method:"POST"}).then(loadTab).catch(err=>showError("dataError",err.message));
+ }
 });
 $("closeDetail").addEventListener("click",()=>$("orderDetailDialog").close());
 $("statusForm").addEventListener("submit",async event=>{
@@ -109,7 +115,7 @@ async function openEditRecord(tab,id){
   $("dialogTitle").textContent="Ubah Buyer";
   $("entryFields").append(field("Kode Buyer","code"),field("Nama Buyer","name"),field("Email","email","email",false),field("Telepon","phone","tel",false));
   for(const key of ["code","name","email","phone"])$("field_"+key).value=record[key]||"";
- }else{
+ }else if(tab==="styles"){
   $("dialogTitle").textContent="Ubah Style";
   $("entryFields").append(field("Kode Style","style_code"),field("Nama Style","name"),field("Jenis Produk","product_type","text",false),field("Musim","season","text",false),field("Deskripsi","description","text",false));
   for(const key of ["style_code","name","product_type","season","description"])$("field_"+key).value=record[key]||"";
