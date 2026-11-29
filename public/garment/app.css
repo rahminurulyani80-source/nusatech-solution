@@ -1,0 +1,19 @@
+:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#18231f;background:#f4f7f5;font-synthesis:none}
+*{box-sizing:border-box}body{margin:0}button,input,select,textarea{font:inherit}
+.top{background:#155d47;color:white;padding:18px max(20px,calc((100vw - 1180px)/2));display:flex;align-items:center;justify-content:space-between}
+.brand{font-weight:750;letter-spacing:.2px}.muted{color:#718078}.top .muted{color:#d3e4dc}
+.wrap{max-width:1180px;margin:28px auto;padding:0 18px}.card{background:white;border:1px solid #e1e9e4;border-radius:14px;padding:22px;box-shadow:0 5px 20px #173b2a0a}
+.login{max-width:420px;margin:8vh auto}.hidden{display:none!important}
+h1{font-size:25px;margin:0 0 8px}h2{font-size:18px;margin:0 0 16px}
+p{line-height:1.5}.field{display:grid;gap:6px;margin:14px 0}label{font-size:13px;font-weight:650;color:#43534b}
+input,select,textarea{width:100%;padding:11px 12px;border:1px solid #cdd9d1;border-radius:8px;background:#fff;color:#18231f}
+button{border:0;border-radius:8px;padding:10px 15px;background:#176b50;color:white;font-weight:650;cursor:pointer}
+button.secondary{background:#edf4ef;color:#245b45}button:disabled{opacity:.6;cursor:wait}
+.error{color:#b42318;background:#fff1f0;padding:10px;border-radius:8px}.success{color:#176b50}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}.tabs button{background:#e8f0eb;color:#355448}.tabs button.active{background:#176b50;color:white}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid #edf1ee}th{color:#64746b;font-size:12px;text-transform:uppercase}
+.table-wrap{overflow:auto}.notice{padding:12px 14px;background:#eff6f1;border-radius:9px;color:#42614f;font-size:13px}
+dialog{border:0;border-radius:14px;width:min(560px,calc(100% - 24px));padding:24px;box-shadow:0 20px 60px #0003}dialog::backdrop{background:#10271dcc}
+@media(max-width:600px){.wrap{margin:16px auto}.card{padding:17px}.top{padding:15px 18px}}
