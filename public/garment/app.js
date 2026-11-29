@@ -1,12 +1,13 @@
 const $ = (id) => document.getElementById(id);
-const state = { tab:"orders", access:"", refresh:"", user:null, buyers:[], styles:[], suppliers:[], materials:[], warehouses:[], selectedOrder:null };
+const state = { tab:"orders", access:"", refresh:"", user:null, buyers:[], styles:[], suppliers:[], materials:[], warehouses:[], inventory:[], selectedOrder:null };
 const config = {
   orders:{title:"Daftar Pesanan",hint:"Purchase order pelanggan",path:"/api/v1/garment/orders",columns:[["po_number","Nomor PO"],["buyer_id","ID Buyer"],["order_date","Tanggal"],["status","Status"]]},
   buyers:{title:"Data Buyer",hint:"Pelanggan dan pemesan",path:"/api/v1/garment/buyers",columns:[["code","Kode"],["name","Nama"],["email","Email"],["phone","Telepon"]]},
   styles:{title:"Data Style",hint:"Master produk garment",path:"/api/v1/garment/styles",columns:[["style_code","Kode Style"],["name","Nama"],["product_type","Jenis"],["season","Musim"]]},
   suppliers:{title:"Data Supplier",hint:"Pemasok bahan baku dan jasa",path:"/api/v1/garment/suppliers",columns:[["code","Kode"],["name","Nama"],["email","Email"],["phone","Telepon"],["is_active","Status"]]},
   materials:{title:"Master Material",hint:"Bahan baku produksi dan satuan",path:"/api/v1/garment/materials",columns:[["code","Kode"],["name","Nama"],["category","Kategori"],["unit_code","Satuan"],["is_active","Status"]]},
-  warehouses:{title:"Gudang",hint:"Lokasi penyimpanan material dan barang",path:"/api/v1/garment/warehouses",columns:[["code","Kode"],["name","Nama"],["branch_id","Cabang"],["is_active","Status"]]}
+  warehouses:{title:"Gudang",hint:"Lokasi penyimpanan material dan barang",path:"/api/v1/garment/warehouses",columns:[["code","Kode"],["name","Nama"],["branch_id","Cabang"],["is_active","Status"]]},
+  inventory:{title:"Persediaan Material",hint:"Saldo stok per lot dan gudang",path:"/api/v1/garment/inventory/balances",columns:[["material_code","Kode Material"],["material_name","Material"],["lot_number","Lot"],["warehouse_name","Gudang"],["quantity_on_hand","Stok"]]}
 };
 function showError(id,message){$(id).textContent=message;$(id).classList.remove("hidden")}
 function clearError(id){$(id).textContent="";$(id).classList.add("hidden")}
@@ -47,8 +48,8 @@ async function loadTab(){
  $("tableBody").innerHTML='<tr><td colspan="'+(cfg.columns.length+1)+'">Memuat…</td></tr>';
  try{
   const result=await api(cfg.path);const rows=result.data||[];
-  if(state.tab==="buyers")state.buyers=rows;if(state.tab==="styles")state.styles=rows;if(state.tab==="suppliers")state.suppliers=rows;if(state.tab==="materials")state.materials=rows;if(state.tab==="warehouses")state.warehouses=rows;
-  $("tableBody").innerHTML=rows.length?rows.map(row=>"<tr>"+cfg.columns.map(c=>"<td>"+escapeHtml(row[c[0]]??"—")+"</td>").join("")+(state.tab==="orders"?"<td><button type='button' class='secondary' data-order-detail='"+escapeHtml(row.id)+"'>Detail</button></td>":"<td><button type='button' class='secondary' data-edit-record='"+escapeHtml(row.id)+"'>Ubah</button> "+(row.is_active===0?"":"<button type='button' class='secondary' data-archive-record='"+escapeHtml(row.id)+"'>Arsipkan</button>")+"</td>")+"</tr>").join(""):'<tr><td colspan="'+(cfg.columns.length+1)+'" class="muted">Belum ada data.</td></tr>';
+  if(state.tab==="buyers")state.buyers=rows;if(state.tab==="styles")state.styles=rows;if(state.tab==="suppliers")state.suppliers=rows;if(state.tab==="materials")state.materials=rows;if(state.tab==="warehouses")state.warehouses=rows;if(state.tab==="inventory")state.inventory=rows;
+  $("tableBody").innerHTML=rows.length?rows.map(row=>"<tr>"+cfg.columns.map(c=>"<td>"+escapeHtml(row[c[0]]??"—")+"</td>").join("")+(state.tab==="orders"?"<td><button type='button' class='secondary' data-order-detail='"+escapeHtml(row.id)+"'>Detail</button></td>":state.tab==="inventory"?"<td><button type='button' class='secondary' data-inventory-issue='"+escapeHtml(row.lot_id)+"' data-stock='"+escapeHtml(row.quantity_on_hand)+"'>Keluarkan</button></td>":"<td><button type='button' class='secondary' data-edit-record='"+escapeHtml(row.id)+"'>Ubah</button> "+(row.is_active===0?"":"<button type='button' class='secondary' data-archive-record='"+escapeHtml(row.id)+"'>Arsipkan</button>")+"</td>")+"</tr>").join(""):'<tr><td colspan="'+(cfg.columns.length+1)+'" class="muted">Belum ada data.</td></tr>';
  }catch(err){$("tableBody").innerHTML="";showError("dataError",err.message);}
 }
 function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -82,6 +83,15 @@ $("tableBody").addEventListener("click",event=>{
  if(detail){openOrderDetail(detail.dataset.orderDetail);return;}
  const edit=event.target.closest("[data-edit-record]");
  if(edit){openEditRecord(state.tab,edit.dataset.editRecord);return;}
+ const issue=event.target.closest("[data-inventory-issue]");
+ if(issue){
+  const quantity=Number(prompt("Jumlah yang dikeluarkan (stok tersedia: "+issue.dataset.stock+")"));
+  if(!Number.isFinite(quantity)||quantity<=0)return;
+  const referenceId=prompt("Nomor referensi produksi/pemakaian");
+  if(!referenceId)return;
+  api("/api/v1/garment/inventory/issues",{method:"POST",body:{lot_id:issue.dataset.inventoryIssue,quantity,idempotency_key:crypto.randomUUID(),reference_type:"PRODUCTION",reference_id:referenceId.trim()}}).then(loadTab).catch(err=>showError("dataError",err.message));
+  return;
+ }
  const archive=event.target.closest("[data-archive-record]");
  if(archive){
   const label=state.tab==="buyers"?"Buyer":state.tab==="styles"?"Style":"Supplier";
