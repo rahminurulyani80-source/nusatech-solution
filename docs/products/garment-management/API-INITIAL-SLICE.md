@@ -18,7 +18,9 @@ Password hashes use PBKDF2-HMAC-SHA-256 with 310,000 iterations. Access tokens e
 
 - `GET /api/v1/health` — public process health only; it does not prove database connectivity.
 - `GET|POST /api/v1/garment/buyers`
+- `PATCH /api/v1/garment/buyers/{id}` — tenant-scoped buyer update with before/after audit.
 - `GET|POST /api/v1/garment/styles`
+- `PATCH /api/v1/garment/styles/{id}` — tenant-scoped style update with before/after audit.
 - `GET|POST /api/v1/garment/orders`
 - `GET /api/v1/garment/orders/{id}` — tenant-scoped order detail with lines and size breakdown.
 - `PATCH /api/v1/garment/orders/{id}/status` — guarded order state transition with atomic audit insertion.
@@ -59,4 +61,4 @@ npm run test:garment
 
 GitHub Actions run: https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46313267922
 
-The seven passing tests cover health routing, missing/insufficient authorization, tenant-scoped buyer listing, buyer input validation/persistence invocation, and unknown routes. They use a mocked D1 interface; they do not constitute a real D1 integration or end-to-end test.
+The API/auth suite now includes 24 passing tests, including buyer/style update validation, tenant isolation, and atomic before/after audit behavior. These API/auth tests use a mocked D1 interface; schema smoke tests use ephemeral SQLite. They do not constitute a real D1 integration or browser end-to-end test.
