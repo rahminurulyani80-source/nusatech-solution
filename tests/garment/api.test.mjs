@@ -315,7 +315,7 @@ test("optional blank style fields normalize to null", async () => {
 
 
 test("buyer update is tenant-scoped and writes before/after audit atomically", async () => {
-  const db = mockDb({ firstRows: { buyer: { id: "buyer-1", code: "B-OLD", name: "Old Buyer", email: null, phone: null } } });
+  const db = mockDb({ firstRows: { buyer: { id: "buyer-1", code: "B-OLD", name: "Old Buyer", email: null, phone: null, is_active: 1 } } });
   const accessToken = await token();
   const response = await handleGarmentApi(request("/api/v1/garment/buyers/buyer-1", {
     method: "PATCH", accessToken, body: { code: "B-NEW", name: "New Buyer", email: "buyer@example.test", phone: "" }
