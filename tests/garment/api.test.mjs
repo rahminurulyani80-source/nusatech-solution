@@ -25,7 +25,7 @@ async function token(claims = {}) {
   return data + "." + signature;
 }
 
-function mockDb({ rows = [], batchChanges = 1, permissions = ["garment:buyers:read", "garment:buyers:write", "garment:orders:write", "garment:orders:status", "garment:styles:write", "garment:suppliers:read", "garment:suppliers:write", "garment:materials:read", "garment:materials:write", "garment:warehouses:read", "garment:warehouses:write", "garment:inventory:read", "garment:inventory:write"], firstRows = {} } = {}) {
+function mockDb({ rows = [], batchChanges = 1, permissions = ["garment:buyers:read", "garment:buyers:write", "garment:orders:write", "garment:orders:status", "garment:styles:write", "garment:suppliers:read", "garment:suppliers:write", "garment:materials:read", "garment:materials:write", "garment:warehouses:read", "garment:warehouses:write", "garment:inventory:read", "garment:inventory:write", "garment:production:read", "garment:production:write", "garment:qc:read", "garment:qc:write"], firstRows = {} } = {}) {
   const calls = [];
   return {
     calls,
@@ -50,6 +50,10 @@ function mockDb({ rows = [], batchChanges = 1, permissions = ["garment:buyers:re
               if (sql.includes("SELECT id FROM warehouses")) return firstRows.warehouse || null;
               if (sql.includes("SELECT id FROM materials")) return firstRows.material || null;
               if (sql.includes("SELECT id FROM inventory_lots")) return firstRows.lot || null;
+              if (sql.includes("SELECT l.id,l.order_id,l.quantity,o.status")) return firstRows.productionLine || null;
+              if (sql.includes("SELECT COALESCE(SUM(planned_quantity)")) return firstRows.productionReserved || { total: 0 };
+              if (sql.includes("SELECT id,status,produced_quantity FROM production_orders")) return firstRows.productionJob || null;
+              if (sql.includes("SELECT COALESCE(SUM(inspected_quantity)")) return firstRows.qcTotals || { inspected: 0 };
               if (sql.includes("SELECT id, code, name, is_active FROM suppliers")) return firstRows.archiveSupplier || null;
               if (sql.includes("SELECT id, style_code, name, is_active FROM styles")) return firstRows.archiveStyle || null;
               if (sql.includes("SELECT id, style_code, name, product_type, season, description FROM styles")) return firstRows.style || null;
@@ -695,4 +699,29 @@ test("inventory issue cannot exceed stock and uses a conditional ledger insert",
   const batch=db.calls.find(call=>call.operation==="batch");
   assert.ok(batch.statements[0].sql.includes("SUM(quantity_delta)"));
   assert.ok(batch.statements[0].sql.includes(">= ?"));
+});
+test("production job creation reserves no more than the approved order line quantity", async () => {
+ const db=mockDb({firstRows:{productionLine:{id:"line-1",order_id:"order-1",quantity:120,status:"APPROVED"},productionReserved:{total:20}}});
+ const accessToken=await token();
+ const response=await handleGarmentApi(request("/api/v1/garment/production/orders",{method:"POST",accessToken,body:{order_line_id:"line-1",job_number:"JOB-001",planned_quantity:100,planned_start_date:"2026-12-01",planned_end_date:"2026-12-15"}}),{AUTH_SECRET:secret,DB:db});
+ assert.equal(response.status,201);
+ const batch=db.calls.find(call=>call.operation==="batch");
+ assert.ok(batch.statements[0].sql.includes("INSERT INTO production_orders"));
+ assert.equal(batch.statements[0].values[4],"line-1");
+});
+test("production job rejects planned quantity beyond remaining order quantity", async () => {
+ const db=mockDb({firstRows:{productionLine:{id:"line-1",order_id:"order-1",quantity:120,status:"APPROVED"},productionReserved:{total:30}}});
+ const accessToken=await token();
+ const response=await handleGarmentApi(request("/api/v1/garment/production/orders",{method:"POST",accessToken,body:{order_line_id:"line-1",job_number:"JOB-002",planned_quantity:100,planned_start_date:"2026-12-01",planned_end_date:"2026-12-15"}}),{AUTH_SECRET:secret,DB:db});
+ assert.equal(response.status,409);
+ assert.equal(db.calls.some(call=>call.operation==="batch"),false);
+});
+test("QC inspection must reconcile accepted and rejected quantities against completed production", async () => {
+ const db=mockDb({firstRows:{productionJob:{id:"job-1",status:"COMPLETED",produced_quantity:80},qcTotals:{inspected:20}}});
+ const accessToken=await token();
+ const response=await handleGarmentApi(request("/api/v1/garment/qc/inspections",{method:"POST",accessToken,body:{production_order_id:"job-1",inspection_number:"QC-001",inspected_quantity:60,accepted_quantity:58,rejected_quantity:2,result:"HOLD"}}),{AUTH_SECRET:secret,DB:db});
+ assert.equal(response.status,201);
+ const insert=db.calls.find(call=>call.sql?.includes("INSERT INTO qc_inspections"));
+ assert.equal(insert.values[4],60);
+ assert.equal(insert.values[5]+insert.values[6],60);
 });
