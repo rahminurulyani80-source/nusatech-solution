@@ -66,6 +66,7 @@ async function verifyPassword(password, stored) {
   if (!Number.isSafeInteger(iterations) || iterations < 100000 || iterations > 1000000) return false;
   let salt, expected;
   try { salt = decode(parts[2]); expected = decode(parts[3]); } catch { return false; }
+  if (salt.length < 16 || expected.length !== 32) return false;
   const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
   const bits = new Uint8Array(await crypto.subtle.deriveBits(
     { name: "PBKDF2", salt, iterations, hash: "SHA-256" }, material, expected.length * 8
