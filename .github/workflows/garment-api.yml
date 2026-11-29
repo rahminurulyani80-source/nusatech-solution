@@ -11,6 +11,7 @@ on:
       - "package.json"
       - "tests/garment/api.test.mjs"
       - "tests/garment/auth.test.mjs"
+      - "tests/garment/frontend_smoke.py"
       - ".github/workflows/garment-api.yml"
   pull_request:
     paths:
