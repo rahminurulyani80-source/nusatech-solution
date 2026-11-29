@@ -60,6 +60,8 @@ function mockDb({ rows = [], batchChanges = 1, permissions = ["garment:buyers:re
               if (sql.includes("SELECT COALESCE(SUM(CASE WHEN status='COMPLETED' THEN produced_quantity ELSE planned_quantity END)")) return firstRows.productionReserved || { total: 0 };
               if (sql.includes("SELECT id,customer_order_id,status,produced_quantity FROM production_orders")) return firstRows.productionJob || null;
               if (sql.includes("SELECT id,status,bom_id,planned_quantity FROM production_orders")) return firstRows.productionJob || null;
+              if (sql.includes("SELECT quantity_per_unit,wastage_percent FROM style_bom_materials")) return firstRows.bomLine || null;
+              if (sql.includes("SELECT COALESCE(SUM(-sm.quantity_delta)")) return firstRows.materialIssued || { quantity: 0 };
               if (sql.includes("SELECT COALESCE(SUM(inspected_quantity)")) return firstRows.qcTotals || { inspected: 0 };
               if (sql.includes("SELECT id,status FROM customer_orders")) return firstRows.customerOrder || null;
               if (sql.includes("SELECT status FROM customer_orders")) return firstRows.orderStatusForShipment || null;
@@ -801,6 +803,13 @@ test("inventory receipt cannot exceed supplier PO ordered quantity", async () =>
  const db=mockDb({firstRows:{warehouse:{id:"wh-1"},material:{id:"mat-1"},activeSupplier:{id:"sup-1"},purchaseLine:{id:"pol-1",material_id:"mat-1",ordered_quantity:100,received_quantity:90,supplier_id:"sup-1",warehouse_id:"wh-1",status:"APPROVED"}}});
  const accessToken=await token();
  const response=await handleGarmentApi(request("/api/v1/garment/inventory/receipts",{method:"POST",accessToken,body:{warehouse_id:"wh-1",material_id:"mat-1",supplier_id:"sup-1",purchase_order_line_id:"pol-1",lot_number:"LOT-PO-2",received_at:"2026-12-01",quantity:30,idempotency_key:"receipt-po-2"}}),{AUTH_SECRET:secret,DB:db});
+ assert.equal(response.status,409);
+ assert.equal(db.calls.some(call=>call.operation==="batch"),false);
+});
+test("production material issue cannot exceed the active BOM allowance", async () => {
+ const db=mockDb({firstRows:{lot:{id:"lot-1",material_id:"mat-1"},productionJob:{id:"job-1",status:"IN_PROGRESS",bom_id:"bom-1",planned_quantity:100},bomLine:{quantity_per_unit:1,wastage_percent:5},materialIssued:{quantity:90}}});
+ const accessToken=await token();
+ const response=await handleGarmentApi(request("/api/v1/garment/inventory/issues",{method:"POST",accessToken,body:{lot_id:"lot-1",quantity:20,idempotency_key:"issue-bom-1",reference_type:"PRODUCTION",reference_id:"job-1"}}),{AUTH_SECRET:secret,DB:db});
  assert.equal(response.status,409);
  assert.equal(db.calls.some(call=>call.operation==="batch"),false);
 });
