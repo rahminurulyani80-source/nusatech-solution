@@ -758,14 +758,18 @@ async function createOrder(request, env, claims) {
       return json({ error: "invalid_order_line" }, 422);
     }
     const style = await env.DB.prepare(
-      "SELECT id FROM styles WHERE organization_id = ? AND id = ?"
+      "SELECT id FROM styles WHERE organization_id = ? AND id = ? AND is_active = 1"
     ).bind(claims.organization_id, line.style_id).first();
     if (!style) return json({ error: "style_not_found" }, 422);
     let sizeTotal = 0;
+    const sizeCodes = new Set();
     for (const size of line.sizes || []) {
       if (!validText(size.size_code, 20) || !Number.isSafeInteger(size.quantity) || size.quantity < 0) {
         return json({ error: "invalid_size_quantity" }, 422);
       }
+      const sizeCode = size.size_code.trim().toUpperCase();
+      if (sizeCodes.has(sizeCode)) return json({ error: "duplicate_size_code" }, 422);
+      sizeCodes.add(sizeCode);
       sizeTotal += size.quantity;
     }
     if (line.sizes?.length && sizeTotal !== line.quantity) {
