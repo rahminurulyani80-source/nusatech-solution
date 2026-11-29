@@ -419,6 +419,13 @@ async function createQcInspection(request,env,claims){
    env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,after_json,request_id) VALUES(?,?,?,?, 'CREATE','qc_inspection',?,?,?)").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify({inspection_number:body.inspection_number,inspected,accepted,rejected,result:body.result}),requestId())
   ]);
  }catch(error){if(String(error).includes("UNIQUE"))return json({error:"inspection_number_exists"},409);throw error;}
+ if(body.result!=="PASS"){
+  await env.DB.prepare("UPDATE customer_orders SET status='QC_HOLD',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE organization_id=? AND id=?").bind(claims.organization_id,job.customer_order_id).run();
+ }else{
+  const orderTotals=await env.DB.prepare("SELECT COALESCE(SUM(quantity),0) AS ordered FROM customer_order_lines WHERE organization_id=? AND order_id=?").bind(claims.organization_id,job.customer_order_id).first();
+  const passed=await env.DB.prepare("SELECT COALESCE(SUM(q.accepted_quantity),0) AS accepted FROM production_orders p JOIN qc_inspections q ON q.organization_id=p.organization_id AND q.production_order_id=p.id WHERE p.organization_id=? AND p.customer_order_id=? AND q.result='PASS'").bind(claims.organization_id,job.customer_order_id).first();
+  if(Number(passed?.accepted||0)>=Number(orderTotals?.ordered||0))await env.DB.prepare("UPDATE customer_orders SET status='IN_PRODUCTION',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE organization_id=? AND id=? AND status='QC_HOLD'").bind(claims.organization_id,job.customer_order_id).run();
+ }
  return json({data:{id,inspection_number:body.inspection_number,inspected_quantity:inspected,accepted_quantity:accepted,rejected_quantity:rejected,result:body.result}},201);
 }
 
