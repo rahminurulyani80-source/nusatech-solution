@@ -3,7 +3,8 @@ const state = { tab:"orders", access:"", refresh:"", user:null, buyers:[], style
 const config = {
   orders:{title:"Daftar Pesanan",hint:"Purchase order pelanggan",path:"/api/v1/garment/orders",columns:[["po_number","Nomor PO"],["buyer_id","ID Buyer"],["order_date","Tanggal"],["status","Status"]]},
   buyers:{title:"Data Buyer",hint:"Pelanggan dan pemesan",path:"/api/v1/garment/buyers",columns:[["code","Kode"],["name","Nama"],["email","Email"],["phone","Telepon"]]},
-  styles:{title:"Data Style",hint:"Master produk garment",path:"/api/v1/garment/styles",columns:[["style_code","Kode Style"],["name","Nama"],["product_type","Jenis"],["season","Musim"]]}
+  styles:{title:"Data Style",hint:"Master produk garment",path:"/api/v1/garment/styles",columns:[["style_code","Kode Style"],["name","Nama"],["product_type","Jenis"],["season","Musim"]]},
+  suppliers:{title:"Data Supplier",hint:"Pemasok bahan baku dan jasa",path:"/api/v1/garment/suppliers",columns:[["code","Kode"],["name","Nama"],["email","Email"],["phone","Telepon"],["is_active","Status"]]}
 };
 function showError(id,message){$(id).textContent=message;$(id).classList.remove("hidden")}
 function clearError(id){$(id).textContent="";$(id).classList.add("hidden")}
@@ -44,7 +45,7 @@ async function loadTab(){
  $("tableBody").innerHTML='<tr><td colspan="'+(cfg.columns.length+1)+'">Memuat…</td></tr>';
  try{
   const result=await api(cfg.path);const rows=result.data||[];
-  if(state.tab==="buyers")state.buyers=rows;if(state.tab==="styles")state.styles=rows;
+  if(state.tab==="buyers")state.buyers=rows;if(state.tab==="styles")state.styles=rows;if(state.tab==="suppliers")state.suppliers=rows;
   $("tableBody").innerHTML=rows.length?rows.map(row=>"<tr>"+cfg.columns.map(c=>"<td>"+escapeHtml(row[c[0]]??"—")+"</td>").join("")+(state.tab==="orders"?"<td><button type='button' class='secondary' data-order-detail='"+escapeHtml(row.id)+"'>Detail</button></td>":"<td><button type='button' class='secondary' data-edit-record='"+escapeHtml(row.id)+"'>Ubah</button></td>")+"</tr>").join(""):'<tr><td colspan="'+(cfg.columns.length+1)+'" class="muted">Belum ada data.</td></tr>';
  }catch(err){$("tableBody").innerHTML="";showError("dataError",err.message);}
 }
