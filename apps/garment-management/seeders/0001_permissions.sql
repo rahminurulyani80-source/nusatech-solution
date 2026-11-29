@@ -2,6 +2,8 @@
 INSERT OR IGNORE INTO permissions (code, description) VALUES
 ('garment:buyers:read', 'View buyers'),
 ('garment:buyers:write', 'Create and update buyers'),
+('garment:suppliers:read', 'View suppliers'),
+('garment:suppliers:write', 'Create, update and archive suppliers'),
 ('garment:styles:read', 'View styles'),
 ('garment:styles:write', 'Create and update styles'),
 ('garment:orders:read', 'View customer orders'),
