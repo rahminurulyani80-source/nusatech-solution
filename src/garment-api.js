@@ -345,11 +345,18 @@ async function issueInventory(request,env,claims) {
   if(!body||!validText(body.lot_id,80)||!Number.isFinite(quantity)||quantity<=0||quantity>100000000||
      !validText(body.idempotency_key,120)||!validText(body.reference_type,40)||!validText(body.reference_id,100))
     return json({error:"validation_failed",fields:["lot_id","quantity","idempotency_key","reference_type","reference_id"]},422);
-  const lot=await env.DB.prepare("SELECT id FROM inventory_lots WHERE organization_id=? AND id=?").bind(claims.organization_id,body.lot_id).first();
+  const lot=await env.DB.prepare("SELECT id,material_id FROM inventory_lots WHERE organization_id=? AND id=?").bind(claims.organization_id,body.lot_id).first();
  if(body.reference_type==="PRODUCTION"){
-  const job=await env.DB.prepare("SELECT id,status FROM production_orders WHERE organization_id=? AND id=?").bind(claims.organization_id,body.reference_id).first();
+  const job=await env.DB.prepare("SELECT id,status,bom_id,planned_quantity FROM production_orders WHERE organization_id=? AND id=?").bind(claims.organization_id,body.reference_id).first();
   if(!job)return json({error:"production_order_not_found"},404);
   if(job.status!=="IN_PROGRESS")return json({error:"production_order_not_in_progress"},409);
+  if(job.bom_id){
+   const bomLine=await env.DB.prepare("SELECT quantity_per_unit,wastage_percent FROM style_bom_materials WHERE organization_id=? AND bom_id=? AND material_id=?").bind(claims.organization_id,job.bom_id,lot.material_id).first();
+   if(!bomLine)return json({error:"material_not_in_active_bom"},409);
+   const issued=await env.DB.prepare("SELECT COALESCE(SUM(-sm.quantity_delta),0) AS quantity FROM stock_movements sm JOIN inventory_lots l ON l.organization_id=sm.organization_id AND l.id=sm.lot_id WHERE sm.organization_id=? AND sm.reference_type='PRODUCTION' AND sm.reference_id=? AND sm.movement_type='ISSUE' AND l.material_id=?").bind(claims.organization_id,job.id,lot.material_id).first();
+   const allowed=Number(job.planned_quantity)*Number(bomLine.quantity_per_unit)*(1+Number(bomLine.wastage_percent)/100);
+   if(Number(issued?.quantity||0)+quantity>allowed+1e-9)return json({error:"bom_material_consumption_exceeded"},409);
+  }
  }
   if(!lot)return json({error:"lot_not_found"},404);
   const movementId=crypto.randomUUID();
