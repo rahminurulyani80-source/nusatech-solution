@@ -20,12 +20,17 @@ migrations_dir = "apps/garment-management/migrations"
 Never commit credentials or secret values. The database ID is an identifier, not a password, but it must point to the correct approved account/database.
 
 ## Database initialization
-Run migrations in order against a disposable D1 database first:
+Run each migration in numeric order against a disposable D1 database first. This repository currently keeps plain SQL migration files (0001–0006); apply them explicitly in sequence:
 ```sh
-npx wrangler d1 migrations apply nusatech-garment-dev --remote
+npx wrangler d1 execute nusatech-garment-dev --remote --file=apps/garment-management/migrations/0001_initial.sql
+npx wrangler d1 execute nusatech-garment-dev --remote --file=apps/garment-management/migrations/0002_auth_sessions.sql
+npx wrangler d1 execute nusatech-garment-dev --remote --file=apps/garment-management/migrations/0003_style_archive.sql
+npx wrangler d1 execute nusatech-garment-dev --remote --file=apps/garment-management/migrations/0004_warehouse_lifecycle.sql
+npx wrangler d1 execute nusatech-garment-dev --remote --file=apps/garment-management/migrations/0005_production_qc_packing_shipment.sql
+npx wrangler d1 execute nusatech-garment-dev --remote --file=apps/garment-management/migrations/0006_procurement_bom.sql
 npx wrangler d1 execute nusatech-garment-dev --remote --file=apps/garment-management/seeders/0001_permissions.sql
 ```
-Verify with `PRAGMA foreign_key_check;` and inspect required tables. These commands have not yet been run against a live database.
+Verify with `PRAGMA foreign_key_check;`, inspect all expected tables, and test a fresh organization. These commands have not yet been run against a live database. See [operational workflow](garment-workflows.md) for the supplier-to-shipment process.
 
 ## One-time first administrator bootstrap
 1. Run the following in a trusted Linux/macOS terminal. The shell hides the password prompt and pipes the password to the script through stdin. Use a unique password of at least 12 characters. Never paste the password or hash into chat or commit it:
@@ -51,14 +56,10 @@ VALUES ('<ROLE_UUID>', '<ORG_UUID>', 'ORG_ADMIN', 'Organization Administrator', 
 INSERT INTO user_roles (organization_id, user_id, role_id)
 VALUES ('<ORG_UUID>', '<USER_UUID>', '<ROLE_UUID>');
 INSERT INTO role_permissions (organization_id, role_id, permission_code)
-SELECT '<ORG_UUID>', '<ROLE_UUID>', code FROM permissions WHERE code IN (
-  'garment:buyers:read', 'garment:buyers:write',
-  'garment:styles:read', 'garment:styles:write',
-  'garment:orders:read', 'garment:orders:write', 'garment:orders:status'
-);
+SELECT '<ORG_UUID>', '<ROLE_UUID>', code FROM permissions WHERE code LIKE 'garment:%';
 ```
 
-The bootstrap administrator needs `garment:orders:status` to perform the order status workflow in the current UI. The permission is included explicitly above; without it, order detail/status actions return 403.
+The organization administrator role in this template receives the current Garment permission catalog, including procurement, BOM, inventory, production, QC, packing, and shipment access. For least privilege, replace the LIKE filter with the exact permission codes required for each role.
 
 No hardcoded default account or password is created.
 
@@ -73,7 +74,7 @@ No hardcoded default account or password is created.
 - Frontend holds refresh token in sessionStorage. This does not protect against same-origin XSS; production needs reviewed CSP and preferably HttpOnly/Secure/SameSite cookie sessions.
 
 ## Frontend
-Open `/garment/` after assets are deployed. Current slice supports login, buyer/style lists and creation, and basic customer order creation. Editing/archive, order detail/status workflows, richer production planning, and full accessibility review remain outstanding.
+Open `/garment/` after assets are deployed. The current frontend includes login and navigation for Buyer, Style, Supplier, Material, Warehouse, Inventory, Procurement, BOM, Orders, Production, QC, Packing, and Shipment. The workflow supports PO approval and receipt, BOM activation, production start/completion, QC entry, carton packing, shipment dispatch, and delivery confirmation. Some entry interactions remain basic (for example, one PO/BOM line per form and prompt-based carton/dispatch actions); browser E2E and full accessibility review remain outstanding.
 
 ## Validation and outstanding work
 API unit tests use a mocked D1 interface; schema smoke tests use ephemeral SQLite. Still required: real D1 integration tests, live disposable migration verification, concurrent refresh rotation tests, rate-limit behavior tests, XSS/CSRF/CSP review, accessibility tests, fresh-install E2E, backup/restore drill, and independent QA sign-off.
