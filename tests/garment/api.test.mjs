@@ -45,6 +45,9 @@ function mockDb({ rows = [], permissions = ["garment:buyers:read", "garment:buye
               if (sql.includes("SELECT id, code, name, email, phone FROM buyers")) return firstRows.buyer || null;
               if (sql.includes("SELECT id, style_code, name, product_type, season, description FROM styles")) return firstRows.style || null;
               if (sql.includes("SELECT id, status FROM customer_orders")) return firstRows.orderStatus || null;
+              if (sql.includes("SELECT id, po_number, buyer_id, order_date, ex_factory_date, currency_code, status, notes FROM customer_orders")) return firstRows.orderEdit || null;
+              if (sql.includes("SELECT id FROM buyers WHERE organization_id = ? AND id = ? AND is_active = 1")) return firstRows.activeBuyer ?? { id: "buyer-1" };
+              if (sql.includes("SELECT id FROM styles WHERE organization_id = ? AND id = ?")) return firstRows.activeStyle ?? { id: "style-1" };
               if (sql.includes("SELECT o.id, o.po_number")) return firstRows.orderDetail || null;
               if (sql.includes("FROM users u JOIN organizations")) return {
                 id: "user-1", organization_id: "org-1", branch_id: null,
@@ -159,6 +162,85 @@ test("style creation persists master data and audit event atomically", async () 
   assert.ok(db.calls.some(call => call.sql?.includes("INSERT INTO styles")));
   assert.ok(db.calls.some(call => call.sql?.includes("'CREATE', 'style'")));
   assert.ok(db.calls.some(call => call.operation === "batch"));
+});
+
+
+test("draft order update replaces validated lines and sizes with tenant-scoped atomic audit", async () => {
+  const db = mockDb({ firstRows: {
+    orderEdit: { id: "order-1", po_number: "PO-OLD", buyer_id: "buyer-1", order_date: "2026-11-01",
+      ex_factory_date: null, currency_code: "IDR", status: "DRAFT", notes: null }
+  }});
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/orders/order-1", {
+    method: "PATCH", accessToken,
+    body: { po_number: "PO-NEW", buyer_id: "buyer-1", order_date: "2026-11-02",
+      ex_factory_date: "2026-12-01", currency_code: "USD", notes: "Updated",
+      lines: [{ style_id: "style-1", color_code: "NVY", color_name: "Navy", quantity: 12,
+        unit_price_minor: 1250, sizes: [{ size_code: "M", quantity: 5 }, { size_code: "L", quantity: 7 }] }] }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.data.po_number, "PO-NEW");
+  assert.equal(body.data.status, "DRAFT");
+  const update = db.calls.find(call => call.sql?.startsWith("UPDATE customer_orders SET buyer_id"));
+  assert.equal(update.values[6], "org-1");
+  assert.equal(update.values[7], "order-1");
+  assert.ok(db.calls.some(call => call.sql?.includes("'UPDATE', 'customer_order'") && call.sql.includes("before_json")));
+  assert.ok(db.calls.some(call => call.sql?.includes("DELETE FROM order_size_quantities")));
+  assert.ok(db.calls.some(call => call.sql?.includes("INSERT INTO order_size_quantities")));
+  assert.ok(db.calls.some(call => call.operation === "batch"));
+});
+
+test("order update rejects records outside the authenticated tenant", async () => {
+  const db = mockDb({ firstRows: { orderEdit: null } });
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/orders/foreign-order", {
+    method: "PATCH", accessToken,
+    body: { po_number: "PO-X", buyer_id: "buyer-1", order_date: "2026-11-02",
+      lines: [{ style_id: "style-1", color_code: "BLK", color_name: "Black", quantity: 1 }] }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 404);
+  assert.equal(db.calls.some(call => call.operation === "batch"), false);
+});
+
+test("order update is locked after draft status", async () => {
+  const db = mockDb({ firstRows: { orderEdit: { id: "order-1", status: "SUBMITTED" } } });
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/orders/order-1", {
+    method: "PATCH", accessToken,
+    body: { po_number: "PO-X", buyer_id: "buyer-1", order_date: "2026-11-02",
+      lines: [{ style_id: "style-1", color_code: "BLK", color_name: "Black", quantity: 1 }] }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 409);
+  assert.equal(db.calls.some(call => call.operation === "batch"), false);
+});
+
+test("order update rejects inconsistent size totals before any database write", async () => {
+  const db = mockDb({ firstRows: { orderEdit: { id: "order-1", status: "DRAFT" } } });
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/orders/order-1", {
+    method: "PATCH", accessToken,
+    body: { po_number: "PO-X", buyer_id: "buyer-1", order_date: "2026-11-02",
+      lines: [{ style_id: "style-1", color_code: "BLK", color_name: "Black", quantity: 10,
+        sizes: [{ size_code: "M", quantity: 3 }, { size_code: "L", quantity: 4 }] }] }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 422);
+  assert.equal(db.calls.some(call => call.operation === "batch"), false);
+});
+
+test("order update requires garment:orders:write permission", async () => {
+  const db = mockDb({ permissions: ["garment:orders:read"], firstRows: {
+    orderEdit: { id: "order-1", status: "DRAFT" }
+  }});
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/orders/order-1", {
+    method: "PATCH", accessToken,
+    body: { po_number: "PO-X", buyer_id: "buyer-1", order_date: "2026-11-02",
+      lines: [{ style_id: "style-1", color_code: "BLK", color_name: "Black", quantity: 1 }] }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 403);
+  assert.equal(db.calls.some(call => call.sql?.includes("SELECT id, po_number, buyer_id")), false);
+  assert.equal(db.calls.some(call => call.operation === "batch"), false);
 });
 
 test("order status transition updates order and writes audit in one batch", async () => {
