@@ -178,6 +178,24 @@ $("addButton").addEventListener("click",async()=>{
  if(state.tab==="suppliers"){$("dialogTitle").textContent="Tambah Supplier";$("entryFields").append(field("Kode Supplier","code"),field("Nama Supplier","name"),field("Email","email","email",false),field("Telepon","phone","tel",false));}
  if(state.tab==="materials"){$("dialogTitle").textContent="Tambah Material";$("entryFields").append(field("Kode Material","code"),field("Nama Material","name"),field("Kategori","category"),field("Satuan","unit_code"));}
  if(state.tab==="warehouses"){$("dialogTitle").textContent="Tambah Gudang";$("entryFields").append(field("Kode Gudang","code"),field("Nama Gudang","name"),field("ID Cabang (opsional)","branch_id","text",false));}
+ if(state.tab==="production"){
+  $("dialogTitle").textContent="Buat Perintah Produksi";
+  $("entryFields").append(field("ID Baris Pesanan","order_line_id"),field("Nomor Job","job_number"),field("Jumlah Target","planned_quantity","number"),field("Tanggal Mulai Rencana","planned_start_date","date"),field("Tanggal Selesai Rencana","planned_end_date","date"));
+  $("field_planned_quantity").min="1";$("field_planned_quantity").step="1";
+ }
+ if(state.tab==="qc"){
+  $("dialogTitle").textContent="Catat Pemeriksaan QC";
+  $("entryFields").append(field("ID Perintah Produksi","production_order_id"),field("Nomor Inspeksi","inspection_number"),field("Jumlah Diperiksa","inspected_quantity","number"),field("Jumlah Lolos","accepted_quantity","number"),field("Jumlah Cacat","rejected_quantity","number"),field("Hasil","result","text",true,[{value:"PASS",label:"Lulus"},{value:"FAIL",label:"Gagal"},{value:"HOLD",label:"Ditahan"}]),field("Catatan","notes","text",false));
+ }
+ if(state.tab==="packing"){
+  $("dialogTitle").textContent="Buat Batch Packing";
+  $("entryFields").append(field("ID Pesanan","customer_order_id"),field("Nomor Batch","batch_number"));
+ }
+ if(state.tab==="shipments"){
+  $("dialogTitle").textContent="Buat Shipment";
+  $("entryFields").append(field("ID Batch Packing","packing_batch_id"),field("Nomor Shipment","shipment_number"));
+ }
+
  if(state.tab==="inventory"){
   try{
    const [m,w]=await Promise.all([api(config.materials.path),api(config.warehouses.path)]);
