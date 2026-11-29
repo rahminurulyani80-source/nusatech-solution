@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-const state = { tab:"orders", access:"", refresh:"", user:null, buyers:[], styles:[], selectedOrder:null };
+const state = { tab:"orders", access:"", refresh:"", user:null, buyers:[], styles:[], suppliers:[], selectedOrder:null };
 const config = {
   orders:{title:"Daftar Pesanan",hint:"Purchase order pelanggan",path:"/api/v1/garment/orders",columns:[["po_number","Nomor PO"],["buyer_id","ID Buyer"],["order_date","Tanggal"],["status","Status"]]},
   buyers:{title:"Data Buyer",hint:"Pelanggan dan pemesan",path:"/api/v1/garment/buyers",columns:[["code","Kode"],["name","Nama"],["email","Email"],["phone","Telepon"]]},
@@ -45,7 +45,7 @@ async function loadTab(){
  $("tableBody").innerHTML='<tr><td colspan="'+(cfg.columns.length+1)+'">Memuat…</td></tr>';
  try{
   const result=await api(cfg.path);const rows=result.data||[];
-  if(state.tab==="buyers")state.buyers=rows;if(state.tab==="styles")state.styles=rows;if(state.tab==="suppliers")state.suppliers=rows;
+  if(state.tab==="buyers")state.buyers=rows;if(state.tab==="styles")state.styles=rows;if(state.tab==="suppliers")state.suppliers=rows;if(state.tab==="suppliers")state.suppliers=rows;
   $("tableBody").innerHTML=rows.length?rows.map(row=>"<tr>"+cfg.columns.map(c=>"<td>"+escapeHtml(row[c[0]]??"—")+"</td>").join("")+(state.tab==="orders"?"<td><button type='button' class='secondary' data-order-detail='"+escapeHtml(row.id)+"'>Detail</button></td>":"<td><button type='button' class='secondary' data-edit-record='"+escapeHtml(row.id)+"'>Ubah</button></td>")+"</tr>").join(""):'<tr><td colspan="'+(cfg.columns.length+1)+'" class="muted">Belum ada data.</td></tr>';
  }catch(err){$("tableBody").innerHTML="";showError("dataError",err.message);}
 }
@@ -102,7 +102,7 @@ function field(label,name,type="text",required=true,options=null){
  el.id="field_"+name;el.name=name;el.required=required;wrapper.append(el);return wrapper;
 }
 async function openEditRecord(tab,id){
- const record=(tab==="buyers"?state.buyers:state.styles).find(item=>item.id===id);
+ const record=(tab==="buyers"?state.buyers:tab==="styles"?state.styles:state.suppliers).find(item=>item.id===id);
  if(!record)return;
  $("entryFields").replaceChildren();$("entryForm").dataset.tab=tab;$("entryForm").dataset.mode="edit";$("entryForm").dataset.recordId=id;
  if(tab==="buyers"){
@@ -113,6 +113,10 @@ async function openEditRecord(tab,id){
   $("dialogTitle").textContent="Ubah Style";
   $("entryFields").append(field("Kode Style","style_code"),field("Nama Style","name"),field("Jenis Produk","product_type","text",false),field("Musim","season","text",false),field("Deskripsi","description","text",false));
   for(const key of ["style_code","name","product_type","season","description"])$("field_"+key).value=record[key]||"";
+ }else{
+  $("dialogTitle").textContent="Ubah Supplier";
+  $("entryFields").append(field("Kode Supplier","code"),field("Nama Supplier","name"),field("Email","email","email",false),field("Telepon","phone","tel",false));
+  for(const key of ["code","name","email","phone"])$("field_"+key).value=record[key]||"";
  }
  $("entryDialog").showModal();
 }
@@ -120,6 +124,7 @@ $("addButton").addEventListener("click",async()=>{
  $("entryFields").replaceChildren();$("entryForm").dataset.tab=state.tab;$("entryForm").dataset.mode="create";delete $("entryForm").dataset.recordId;
  if(state.tab==="buyers"){$("dialogTitle").textContent="Tambah Buyer";$("entryFields").append(field("Kode Buyer","code"),field("Nama Buyer","name"),field("Email","email","email",false),field("Telepon","phone","tel",false));}
  if(state.tab==="styles"){$("dialogTitle").textContent="Tambah Style";$("entryFields").append(field("Kode Style","style_code"),field("Nama Style","name"),field("Jenis Produk","product_type","text",false),field("Musim","season","text",false),field("Deskripsi","description","text",false));}
+ if(state.tab==="suppliers"){$("dialogTitle").textContent="Tambah Supplier";$("entryFields").append(field("Kode Supplier","code"),field("Nama Supplier","name"),field("Email","email","email",false),field("Telepon","phone","tel",false));}
  if(state.tab==="orders"){
   if(!state.buyers.length||!state.styles.length){try{const [b,s]=await Promise.all([api(config.buyers.path),api(config.styles.path)]);state.buyers=b.data||[];state.styles=s.data||[];}catch(err){showError("dataError",err.message);return;}}
   $("dialogTitle").textContent="Buat Pesanan";$("entryFields").append(field("Nomor PO","po_number"),field("Buyer","buyer_id","text",true,state.buyers.map(x=>({value:x.id,label:x.code+" — "+x.name}))),field("Tanggal Pesanan","order_date","date"),field("Style","style_id","text",true,state.styles.map(x=>({value:x.id,label:x.style_code+" — "+x.name}))),field("Kode Warna","color_code"),field("Nama Warna","color_name"),field("Jumlah","quantity","number"));
