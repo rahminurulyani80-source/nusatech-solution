@@ -44,7 +44,7 @@ function mockDb({ rows = [], batchChanges = 1, permissions = ["garment:buyers:re
             },
             async first() {
               calls.push({ sql, values, operation: "first" });
-              if (sql.includes("SELECT id, code, name, email, phone FROM buyers")) return firstRows.buyer || null;
+              if (sql.includes("SELECT id, code, name, email, phone, is_active FROM buyers")) return firstRows.buyer || null;
               if (sql.includes("SELECT id, code, name, is_active FROM buyers")) return firstRows.archiveBuyer || null;
               if (sql.includes("SELECT id, code, name, email, phone, is_active FROM suppliers")) return firstRows.supplier || null;
               if (sql.includes("SELECT id FROM warehouses")) return firstRows.warehouse || null;
@@ -63,7 +63,7 @@ function mockDb({ rows = [], batchChanges = 1, permissions = ["garment:buyers:re
               if (sql.includes("SELECT COALESCE(SUM(i.quantity)")) return firstRows.packed || { quantity: 0 };
               if (sql.includes("SELECT id, code, name, is_active FROM suppliers")) return firstRows.archiveSupplier || null;
               if (sql.includes("SELECT id, style_code, name, is_active FROM styles")) return firstRows.archiveStyle || null;
-              if (sql.includes("SELECT id, style_code, name, product_type, season, description FROM styles")) return firstRows.style || null;
+              if (sql.includes("SELECT id, style_code, name, product_type, season, description, is_active FROM styles")) return firstRows.style || null;
               if (sql.includes("SELECT id, status FROM customer_orders")) return firstRows.orderStatus || null;
               if (sql.includes("SELECT id, po_number, buyer_id, order_date, ex_factory_date, currency_code, status, notes FROM customer_orders")) return firstRows.orderEdit || null;
               if (sql.includes("SELECT id FROM buyers WHERE organization_id = ? AND id = ? AND is_active = 1")) return firstRows.activeBuyer ?? { id: "buyer-1" };
