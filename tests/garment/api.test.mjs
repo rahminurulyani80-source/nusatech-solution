@@ -146,3 +146,40 @@ test("order creation rejects impossible calendar dates before database writes", 
   assert.equal(response.status, 422);
   assert.equal(db.calls.filter(call => call.operation === "run" || call.operation === "batch").length, 0);
 });
+
+test("style creation persists master data and audit event atomically", async () => {
+  const db = mockDb();
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/styles", {
+    method: "POST", accessToken, body: { style_code: "ST-100", name: "Basic Tee", product_type: "T-Shirt" }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 201);
+  assert.ok(db.calls.some(call => call.sql?.includes("INSERT INTO styles")));
+  assert.ok(db.calls.some(call => call.sql?.includes("'CREATE', 'style'")));
+  assert.ok(db.calls.some(call => call.operation === "batch"));
+});
+
+test("order status transition updates order and writes audit in one batch", async () => {
+  const db = mockDb({ firstRows: { orderStatus: { id: "order-1", status: "DRAFT" } } });
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/orders/order-1/status", {
+    method: "PATCH", accessToken, body: { status: "SUBMITTED", notes: "Ready for review" }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.data.previous_status, "DRAFT");
+  assert.equal(body.data.status, "SUBMITTED");
+  assert.ok(db.calls.some(call => call.sql?.includes("UPDATE customer_orders SET status")));
+  assert.ok(db.calls.some(call => call.sql?.includes("WHERE changes() = 1")));
+  assert.ok(db.calls.some(call => call.operation === "batch"));
+});
+
+test("order status transition rejects illegal state changes", async () => {
+  const db = mockDb({ firstRows: { orderStatus: { id: "order-1", status: "DRAFT" } } });
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/orders/order-1/status", {
+    method: "PATCH", accessToken, body: { status: "SHIPPED" }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 409);
+  assert.equal(db.calls.some(call => call.operation === "batch"), false);
+});
