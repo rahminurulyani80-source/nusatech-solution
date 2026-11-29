@@ -6,6 +6,7 @@ INSERT OR IGNORE INTO permissions (code, description) VALUES
 ('garment:styles:write', 'Create and update styles'),
 ('garment:orders:read', 'View customer orders'),
 ('garment:orders:write', 'Create and update customer orders'),
+('garment:orders:status', 'Change customer order status through approved workflow'),
 ('garment:users:manage', 'Manage organization users and roles'),
 ('garment:reports:read', 'View operational reports');
 
