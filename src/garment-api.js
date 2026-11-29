@@ -421,6 +421,106 @@ async function createQcInspection(request,env,claims){
  return json({data:{id,inspection_number:body.inspection_number,inspected_quantity:inspected,accepted_quantity:accepted,rejected_quantity:rejected,result:body.result}},201);
 }
 
+
+async function listPackingBatches(request,env,claims){
+ const result=await env.DB.prepare("SELECT b.id,b.batch_number,b.customer_order_id,o.po_number,b.status,b.carton_count,b.packed_quantity FROM packing_batches b JOIN customer_orders o ON o.organization_id=b.organization_id AND o.id=b.customer_order_id WHERE b.organization_id=? ORDER BY b.created_at DESC LIMIT 200").bind(claims.organization_id).all();
+ return json({data:result.results||[]});
+}
+async function createPackingBatch(request,env,claims){
+ const body=await request.json().catch(()=>null);
+ if(!body||!validText(body.customer_order_id,80)||!validText(body.batch_number,60))return json({error:"validation_failed"},422);
+ const order=await env.DB.prepare("SELECT id,status FROM customer_orders WHERE organization_id=? AND id=?").bind(claims.organization_id,body.customer_order_id).first();
+ if(!order)return json({error:"order_not_found"},404);
+ if(!["IN_PRODUCTION","QC_HOLD","PACKING"].includes(order.status))return json({error:"order_not_ready_for_packing"},409);
+ const totals=await env.DB.prepare("SELECT COALESCE(SUM(l.quantity),0) AS ordered_quantity,COALESCE(SUM((SELECT COALESCE(SUM(q.accepted_quantity),0) FROM production_orders p JOIN qc_inspections q ON q.organization_id=p.organization_id AND q.production_order_id=p.id WHERE p.organization_id=l.organization_id AND p.order_line_id=l.id)),0) AS qc_accepted FROM customer_order_lines l WHERE l.organization_id=? AND l.order_id=?").bind(claims.organization_id,body.customer_order_id).first();
+ if(!totals||Number(totals.ordered_quantity)<=0||Number(totals.qc_accepted)<Number(totals.ordered_quantity))return json({error:"qc_accepted_quantity_incomplete"},409);
+ const id=crypto.randomUUID();
+ try{
+  await env.DB.batch([
+   env.DB.prepare("INSERT INTO packing_batches(id,organization_id,customer_order_id,batch_number,created_by) VALUES(?,?,?,?,?)").bind(id,claims.organization_id,body.customer_order_id,body.batch_number.trim(),claims.sub),
+   env.DB.prepare("UPDATE customer_orders SET status='PACKING',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE organization_id=? AND id=? AND status IN ('IN_PRODUCTION','QC_HOLD')").bind(claims.organization_id,body.customer_order_id),
+   env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,after_json,request_id) VALUES(?,?,?,?, 'CREATE','packing_batch',?,?,?)").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify({batch_number:body.batch_number,customer_order_id:body.customer_order_id}),requestId())
+  ]);
+ }catch(error){if(String(error).includes("UNIQUE"))return json({error:"packing_batch_number_exists"},409);throw error;}
+ return json({data:{id,batch_number:body.batch_number,status:"OPEN"}},201);
+}
+async function addPackingCarton(request,env,claims,batchId){
+ const body=await request.json().catch(()=>null);
+ if(!body||!validText(body.carton_number,60)||!Array.isArray(body.items)||body.items.length<1||body.items.length>100)return json({error:"validation_failed"},422);
+ const batch=await env.DB.prepare("SELECT id,customer_order_id,status FROM packing_batches WHERE organization_id=? AND id=?").bind(claims.organization_id,batchId).first();
+ if(!batch)return json({error:"packing_batch_not_found"},404);
+ if(batch.status!=="OPEN")return json({error:"packing_batch_not_open"},409);
+ const items=[];let total=0;
+ for(const item of body.items){
+  const qty=Number(item?.quantity);
+  if(!validText(item?.order_line_id,80)||!Number.isSafeInteger(qty)||qty<=0)return json({error:"invalid_carton_item"},422);
+  const line=await env.DB.prepare("SELECT id,quantity FROM customer_order_lines WHERE organization_id=? AND order_id=? AND id=?").bind(claims.organization_id,batch.customer_order_id,item.order_line_id).first();
+  if(!line)return json({error:"order_line_not_found"},404);
+  const accepted=await env.DB.prepare("SELECT COALESCE(SUM(q.accepted_quantity),0) AS quantity FROM production_orders p JOIN qc_inspections q ON q.organization_id=p.organization_id AND q.production_order_id=p.id WHERE p.organization_id=? AND p.order_line_id=?").bind(claims.organization_id,item.order_line_id).first();
+  const packed=await env.DB.prepare("SELECT COALESCE(SUM(i.quantity),0) AS quantity FROM packing_carton_items i JOIN packing_cartons c ON c.organization_id=i.organization_id AND c.id=i.carton_id JOIN packing_batches b ON b.organization_id=c.organization_id AND b.id=c.packing_batch_id WHERE i.organization_id=? AND i.order_line_id=?").bind(claims.organization_id,item.order_line_id).first();
+  if(Number(packed?.quantity||0)+qty>Number(accepted?.quantity||0))return json({error:"packed_quantity_exceeds_qc_accepted"},409);
+  items.push({order_line_id:item.order_line_id,quantity:qty});total+=qty;
+ }
+ const cartonId=crypto.randomUUID();
+ const statements=[
+  env.DB.prepare("INSERT INTO packing_cartons(id,organization_id,packing_batch_id,carton_number,gross_weight_grams,net_weight_grams) VALUES(?,?,?,?,?,?)").bind(cartonId,claims.organization_id,batchId,body.carton_number.trim(),body.gross_weight_grams||null,body.net_weight_grams||null)
+ ];
+ for(const item of items)statements.push(env.DB.prepare("INSERT INTO packing_carton_items(id,organization_id,carton_id,order_line_id,quantity) VALUES(?,?,?,?,?)").bind(crypto.randomUUID(),claims.organization_id,cartonId,item.order_line_id,item.quantity));
+ statements.push(env.DB.prepare("UPDATE packing_batches SET carton_count=carton_count+1,packed_quantity=packed_quantity+? WHERE organization_id=? AND id=? AND status='OPEN'").bind(total,claims.organization_id,batchId));
+ statements.push(env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,after_json,request_id) VALUES(?,?,?,?, 'CREATE','packing_carton',?,?,?)").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,cartonId,JSON.stringify({batch_id:batchId,carton_number:body.carton_number,items}),requestId()));
+ try{await env.DB.batch(statements);}catch(error){if(String(error).includes("UNIQUE"))return json({error:"carton_number_exists"},409);throw error;}
+ return json({data:{id:cartonId,carton_number:body.carton_number,packed_quantity:total}},201);
+}
+async function packBatch(request,env,claims,batchId){
+ const batch=await env.DB.prepare("SELECT id,customer_order_id,status,packed_quantity FROM packing_batches WHERE organization_id=? AND id=?").bind(claims.organization_id,batchId).first();
+ if(!batch)return json({error:"packing_batch_not_found"},404);
+ if(batch.status!=="OPEN")return json({error:"packing_batch_not_open"},409);
+ const totals=await env.DB.prepare("SELECT COALESCE(SUM(quantity),0) AS quantity FROM customer_order_lines WHERE organization_id=? AND order_id=?").bind(claims.organization_id,batch.customer_order_id).first();
+ if(Number(batch.packed_quantity)<Number(totals?.quantity||0))return json({error:"packing_quantity_incomplete"},409);
+ const result=await env.DB.batch([
+  env.DB.prepare("UPDATE packing_batches SET status='PACKED' WHERE organization_id=? AND id=? AND status='OPEN'").bind(claims.organization_id,batchId),
+  env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,before_json,after_json,request_id) SELECT ?,?,?,?,'STATUS_CHANGE','packing_batch',?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,batchId,JSON.stringify({status:"OPEN"}),JSON.stringify({status:"PACKED"}),requestId())
+ ]);
+ if(result[0]?.meta?.changes!==1)return json({error:"packing_batch_conflict"},409);
+ return json({data:{id:batchId,status:"PACKED"}});
+}
+async function listShipments(request,env,claims){
+ const result=await env.DB.prepare("SELECT s.id,s.shipment_number,s.customer_order_id,o.po_number,s.packing_batch_id,s.status,s.carrier,s.tracking_number,s.shipped_at,s.delivered_at FROM shipments s JOIN customer_orders o ON o.organization_id=s.organization_id AND o.id=s.customer_order_id WHERE s.organization_id=? ORDER BY s.created_at DESC LIMIT 200").bind(claims.organization_id).all();
+ return json({data:result.results||[]});
+}
+async function createShipment(request,env,claims){
+ const body=await request.json().catch(()=>null);
+ if(!body||!validText(body.packing_batch_id,80)||!validText(body.shipment_number,60))return json({error:"validation_failed"},422);
+ const batch=await env.DB.prepare("SELECT id,customer_order_id,status FROM packing_batches WHERE organization_id=? AND id=?").bind(claims.organization_id,body.packing_batch_id).first();
+ if(!batch)return json({error:"packing_batch_not_found"},404);
+ if(batch.status!=="PACKED")return json({error:"packing_batch_not_complete"},409);
+ const id=crypto.randomUUID();
+ try{
+  await env.DB.batch([
+   env.DB.prepare("INSERT INTO shipments(id,organization_id,customer_order_id,packing_batch_id,shipment_number,created_by) VALUES(?,?,?,?,?,?)").bind(id,claims.organization_id,batch.customer_order_id,batch.id,body.shipment_number.trim(),claims.sub),
+   env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,after_json,request_id) VALUES(?,?,?,?, 'CREATE','shipment',?,?,?)").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify({shipment_number:body.shipment_number,packing_batch_id:batch.id}),requestId())
+  ]);
+ }catch(error){if(String(error).includes("UNIQUE"))return json({error:"shipment_number_exists"},409);throw error;}
+ return json({data:{id,shipment_number:body.shipment_number,status:"READY"}},201);
+}
+async function changeShipmentStatus(request,env,claims,id){
+ const body=await request.json().catch(()=>null);
+ if(!body||!["SHIPPED","DELIVERED"].includes(body.status))return json({error:"invalid_status"},422);
+ const before=await env.DB.prepare("SELECT id,customer_order_id,packing_batch_id,shipment_number,status FROM shipments WHERE organization_id=? AND id=?").bind(claims.organization_id,id).first();
+ if(!before)return json({error:"shipment_not_found"},404);
+ if(body.status==="SHIPPED"&&(before.status!=="READY"||!validText(body.carrier,120)||!validText(body.tracking_number,120)))return json({error:"carrier_and_tracking_required_or_invalid_transition"},409);
+ if(body.status==="DELIVERED"&&before.status!=="SHIPPED")return json({error:"invalid_shipment_transition"},409);
+ const now=new Date().toISOString();
+ const result=await env.DB.batch([
+  env.DB.prepare("UPDATE shipments SET status=?,carrier=COALESCE(?,carrier),tracking_number=COALESCE(?,tracking_number),shipped_at=CASE WHEN ?='SHIPPED' THEN ? ELSE shipped_at END,delivered_at=CASE WHEN ?='DELIVERED' THEN ? ELSE delivered_at END WHERE organization_id=? AND id=? AND status=?").bind(body.status,body.carrier||null,body.tracking_number||null,body.status,now,body.status,now,claims.organization_id,id,before.status),
+  env.DB.prepare("UPDATE customer_orders SET status=?,updated_at=? WHERE organization_id=? AND id=? AND status='PACKING' AND ?='SHIPPED'").bind("SHIPPED",now,claims.organization_id,before.customer_order_id,body.status),
+  env.DB.prepare("UPDATE packing_batches SET status='SHIPPED' WHERE organization_id=? AND id=? AND status='PACKED' AND ?='SHIPPED'").bind(claims.organization_id,before.packing_batch_id,body.status),
+  env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,before_json,after_json,request_id) SELECT ?,?,?,?,'STATUS_CHANGE','shipment',?,?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify({status:before.status}),JSON.stringify({status:body.status,carrier:body.carrier||null,tracking_number:body.tracking_number||null}),requestId())
+ ]);
+ if(result[0]?.meta?.changes!==1)return json({error:"shipment_status_conflict"},409);
+ return json({data:{id,status:body.status}});
+}
+
 async function listStyles(request, env, claims) {
   const result = await env.DB.prepare(
     "SELECT id, style_code, name, product_type, season, description FROM styles WHERE organization_id = ? ORDER BY style_code LIMIT 100"
