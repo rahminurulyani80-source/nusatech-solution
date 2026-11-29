@@ -2,6 +2,14 @@
 
 This document describes the first API slice committed on 30 November 2026. It is implementation in progress, not a production-ready release.
 
+## Authentication routes
+
+- `POST /api/v1/auth/login` — verifies PBKDF2 password and creates a short-lived access token plus opaque refresh session.
+- `POST /api/v1/auth/refresh` — atomically rotates a single-use refresh token.
+- `POST /api/v1/auth/logout` — revokes the supplied refresh token.
+
+Password hashes use PBKDF2-HMAC-SHA-256 with 310,000 iterations. Access tokens expire after 15 minutes. Refresh-token digests are stored in D1 with a 30-day expiry. Protected requests reload active user/organization state and current permissions from D1. Five failed attempts per email/IP key trigger a 15-minute lockout. The first administrator must be securely bootstrapped using `docs/garment-setup-auth-deployment.md`; no default password exists.
+
 ## Routes
 
 - `GET /api/v1/health` — public process health only; it does not prove database connectivity.
@@ -21,7 +29,7 @@ Permission examples:
 - `garment:styles:read`, `garment:styles:write`
 - `garment:orders:read`, `garment:orders:write`
 
-The HMAC key is supplied at runtime as Worker secret `AUTH_SECRET`; never commit it. This repository slice does not yet include a login/token-issuance or password-reset flow. Do not expose the API to real users until identity provisioning, token issuance/rotation/revocation, rate limiting, and security review are implemented.
+The HMAC key is supplied at runtime as Worker secret `AUTH_SECRET`; never commit it. Password reset, invitations, user/role administration UI, and independent security review remain outstanding. Do not expose the API to real users until real D1 integration and release gates pass.
 
 ## Database binding
 
@@ -38,7 +46,7 @@ No production database was created or modified by this work.
 
 Run locally with Node.js 22:
 ```sh
-node --test tests/garment/api.test.mjs
+npm run test:garment
 ```
 
 GitHub Actions run: https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46313267922
