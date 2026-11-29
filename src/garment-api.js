@@ -484,6 +484,12 @@ async function packBatch(request,env,claims,batchId){
  if(result[0]?.meta?.changes!==1)return json({error:"packing_batch_conflict"},409);
  return json({data:{id:batchId,status:"PACKED"}});
 }
+async function listPackingCartons(request,env,claims,batchId){
+ const batch=await env.DB.prepare("SELECT id FROM packing_batches WHERE organization_id=? AND id=?").bind(claims.organization_id,batchId).first();
+ if(!batch)return json({error:"packing_batch_not_found"},404);
+ const result=await env.DB.prepare("SELECT c.id AS carton_id,c.carton_number,c.gross_weight_grams,c.net_weight_grams,i.order_line_id,i.quantity FROM packing_cartons c LEFT JOIN packing_carton_items i ON i.organization_id=c.organization_id AND i.carton_id=c.id WHERE c.organization_id=? AND c.packing_batch_id=? ORDER BY c.carton_number,i.order_line_id").bind(claims.organization_id,batchId).all();
+ return json({data:result.results||[]});
+}
 async function listShipments(request,env,claims){
  const result=await env.DB.prepare("SELECT s.id,s.shipment_number,s.customer_order_id,o.po_number,s.packing_batch_id,s.status,s.carrier,s.tracking_number,s.shipped_at,s.delivered_at FROM shipments s JOIN customer_orders o ON o.organization_id=s.organization_id AND o.id=s.customer_order_id WHERE s.organization_id=? ORDER BY s.created_at DESC LIMIT 200").bind(claims.organization_id).all();
  return json({data:result.results||[]});
@@ -860,6 +866,8 @@ export async function handleGarmentApi(request, env) {
   if (warehouseArchive && method === "POST") { const auth=await authenticate(request,env,"garment:warehouses:write"); if(auth.error)return auth.error; try{return await archiveWarehouse(env,auth.claims,warehouseArchive[1]);}catch{return json({error:"internal_error",request_id:requestId()},500);} }
   if (materialUpdate && method === "PATCH") { const auth=await authenticate(request,env,"garment:materials:write"); if(auth.error)return auth.error; try{return await saveMaterial(request,env,auth.claims,materialUpdate[1]);}catch{return json({error:"internal_error",request_id:requestId()},500);} }
   if (warehouseUpdate && method === "PATCH") { const auth=await authenticate(request,env,"garment:warehouses:write"); if(auth.error)return auth.error; try{return await saveWarehouse(request,env,auth.claims,warehouseUpdate[1]);}catch{return json({error:"internal_error",request_id:requestId()},500);} }
+  const cartonListRoute = /^\/api\/v1\/garment\/packing\/batches\/([A-Za-z0-9-]+)\/cartons$/.exec(url.pathname);
+  if(cartonListRoute&&method==="GET"){const auth=await authenticate(request,env,"garment:packing:read");if(auth.error)return auth.error;try{return await listPackingCartons(request,env,auth.claims,cartonListRoute[1]);}catch{return json({error:"internal_error",request_id:requestId()},500);}}
   const cartonRoute = /^\/api\/v1\/garment\/packing\/batches\/([A-Za-z0-9-]+)\/cartons$/.exec(url.pathname);
   const packingStatus = /^\/api\/v1\/garment\/packing\/batches\/([A-Za-z0-9-]+)\/status$/.exec(url.pathname);
   const shipmentStatus = /^\/api\/v1\/garment\/shipments\/([A-Za-z0-9-]+)\/status$/.exec(url.pathname);
