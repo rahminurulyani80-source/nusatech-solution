@@ -225,14 +225,14 @@ $("addButton").addEventListener("click",async()=>{
    const [m,w]=await Promise.all([api(config.materials.path),api(config.warehouses.path)]);
    state.materials=m.data||[];state.warehouses=w.data||[];
    $("dialogTitle").textContent="Terima Material";
-   $("entryFields").append(field("Gudang","warehouse_id","text",true,state.warehouses.filter(x=>x.is_active!==0).map(x=>({value:x.id,label:x.code+" — "+x.name}))),field("Material","material_id","text",true,state.materials.filter(x=>x.is_active!==0).map(x=>({value:x.id,label:x.code+" — "+x.name}))),field("Nomor Lot","lot_number"),field("ID Baris PO (opsional)","purchase_order_line_id","text",false),field("Tanggal Terima","received_at","date"),field("Jumlah","quantity","number"));
+   $("entryFields").append(field("Gudang","warehouse_id","text",true,state.warehouses.filter(x=>x.is_active!==0).map(x=>({value:x.id,label:x.code+" — "+x.name}))),field("Material","material_id","text",true,state.materials.filter(x=>x.is_active!==0).map(x=>({value:x.id,label:x.code+" — "+x.name}))),field("Nomor Lot","lot_number"),field("ID Baris PO (opsional)","purchase_order_line_id","text",false),field("Tanggal Terima","received_at","date"),field("Jumlah","quantity","number"),field("Rincian Ukuran (contoh S:10,M:20)","size_distribution","text",false));
    $("field_quantity").min="0.0001";$("field_quantity").step="any";$("field_received_at").value=new Date().toISOString().slice(0,10);
   }catch(err){showError("dataError",err.message);return;}
  }
 
  if(state.tab==="orders"){
   if(!state.buyers.length||!state.styles.length){try{const [b,s]=await Promise.all([api(config.buyers.path),api(config.styles.path)]);state.buyers=b.data||[];state.styles=s.data||[];}catch(err){showError("dataError",err.message);return;}}
-  $("dialogTitle").textContent="Buat Pesanan";$("entryFields").append(field("Nomor PO","po_number"),field("Buyer","buyer_id","text",true,state.buyers.map(x=>({value:x.id,label:x.code+" — "+x.name}))),field("Tanggal Pesanan","order_date","date"),field("Style","style_id","text",true,state.styles.map(x=>({value:x.id,label:x.style_code+" — "+x.name}))),field("Kode Warna","color_code"),field("Nama Warna","color_name"),field("Jumlah","quantity","number"));
+  $("dialogTitle").textContent="Buat Pesanan";$("entryFields").append(field("Nomor PO","po_number"),field("Buyer","buyer_id","text",true,state.buyers.map(x=>({value:x.id,label:x.code+" — "+x.name}))),field("Tanggal Pesanan","order_date","date"),field("Tanggal Ex-factory","ex_factory_date","date",false),field("Style","style_id","text",true,state.styles.map(x=>({value:x.id,label:x.style_code+" — "+x.name}))),field("Kode Warna","color_code"),field("Nama Warna","color_name"),field("Jumlah","quantity","number"));
   $("field_quantity").min="1";$("field_quantity").step="1";
  }
  $("entryDialog").showModal();
@@ -245,7 +245,7 @@ $("entryForm").addEventListener("submit",async(e)=>{
   if(state.tab==="procurement"){body={supplier_id:data.supplier_id,warehouse_id:data.warehouse_id,po_number:data.po_number,order_date:data.order_date,expected_date:data.expected_date||null,lines:[{material_id:data.material_id,ordered_quantity:Number(data.ordered_quantity),unit_cost_minor:Number(data.unit_cost_minor)}]};}
   if(state.tab==="boms"){body={style_id:data.style_id,version:data.version,effective_from:data.effective_from||null,lines:[{material_id:data.material_id,quantity_per_unit:Number(data.quantity_per_unit),wastage_percent:Number(data.wastage_percent||0)}]};}
   if(state.tab==="inventory"){path="/api/v1/garment/inventory/receipts";body={warehouse_id:data.warehouse_id,material_id:data.material_id,lot_number:data.lot_number,received_at:data.received_at,quantity:Number(data.quantity),purchase_order_line_id:data.purchase_order_line_id||null,idempotency_key:crypto.randomUUID()};}
-  if(state.tab==="orders"){body={po_number:data.po_number,buyer_id:data.buyer_id,order_date:data.order_date,lines:[{style_id:data.style_id,color_code:data.color_code,color_name:data.color_name,quantity:Number(data.quantity),unit_price_minor:0}]};}
+  if(state.tab==="orders"){body={po_number:data.po_number,buyer_id:data.buyer_id,order_date:data.order_date,ex_factory_date:data.ex_factory_date||null,lines:[{style_id:data.style_id,color_code:data.color_code,color_name:data.color_name,quantity:Number(data.quantity),unit_price_minor:0,sizes:(data.size_distribution||"").split(",").filter(Boolean).map(part=>{const [size_code,qty]=part.split(":");return {size_code:(size_code||"").trim(),quantity:Number(qty)};})}]};}
   if(state.tab!=="orders"&&$("entryForm").dataset.mode==="edit"){path+="/"+encodeURIComponent($("entryForm").dataset.recordId);method="PATCH";}
   await api(path,{method,body});$("entryDialog").close();await loadTab();
  }catch(err){showError("dataError",err.message);}
