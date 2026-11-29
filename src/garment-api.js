@@ -348,93 +348,6 @@ async function updateOrder(request, env, claims, orderId) {
 }
 
 
-async function updateOrder(request, env, claims, orderId) {
-  const body = await request.json().catch(() => null);
-  if (!body || !validText(body.po_number, 60) || !validText(body.buyer_id, 80) ||
-      !isValidDate(body.order_date) ||
-      (body.ex_factory_date != null && (!isValidDate(body.ex_factory_date) || body.ex_factory_date < body.order_date)) ||
-      (body.currency_code != null && !/^[A-Z]{3}$/.test(body.currency_code)) ||
-      (body.notes != null && (typeof body.notes !== "string" || body.notes.length > 1000)) ||
-      !Array.isArray(body.lines) || body.lines.length < 1 || body.lines.length > 100) {
-    return json({ error: "validation_failed", fields: ["po_number", "buyer_id", "order_date", "lines"] }, 422);
-  }
-  const current = await env.DB.prepare(
-    "SELECT id, status, buyer_id, po_number, order_date, ex_factory_date, currency_code, notes FROM customer_orders WHERE organization_id = ? AND id = ? LIMIT 1"
-  ).bind(claims.organization_id, orderId).first();
-  if (!current) return json({ error: "order_not_found" }, 404);
-  if (current.status !== "DRAFT") return json({ error: "order_not_editable", status: current.status }, 409);
-  const buyer = await env.DB.prepare(
-    "SELECT id FROM buyers WHERE organization_id = ? AND id = ? AND is_active = 1"
-  ).bind(claims.organization_id, body.buyer_id).first();
-  if (!buyer) return json({ error: "buyer_not_found" }, 422);
-  for (const line of body.lines) {
-    if (!line || !validText(line.style_id, 80) || !validText(line.color_code, 30) ||
-        !validText(line.color_name, 80) || !Number.isSafeInteger(line.quantity) || line.quantity <= 0 ||
-        !Number.isSafeInteger(line.unit_price_minor ?? 0) || (line.unit_price_minor ?? 0) < 0 ||
-        (line.sizes != null && (!Array.isArray(line.sizes) || line.sizes.length > 30))) {
-      return json({ error: "invalid_order_line" }, 422);
-    }
-    const style = await env.DB.prepare(
-      "SELECT id FROM styles WHERE organization_id = ? AND id = ?"
-    ).bind(claims.organization_id, line.style_id).first();
-    if (!style) return json({ error: "style_not_found" }, 422);
-    let sizeTotal = 0;
-    const sizeCodes = new Set();
-    for (const size of line.sizes || []) {
-      if (!validText(size.size_code, 20) || !Number.isSafeInteger(size.quantity) || size.quantity < 0 ||
-          sizeCodes.has(size.size_code.trim())) return json({ error: "invalid_size_quantity" }, 422);
-      sizeCodes.add(size.size_code.trim());
-      sizeTotal += size.quantity;
-    }
-    if (line.sizes?.length && sizeTotal !== line.quantity) {
-      return json({ error: "size_quantities_must_equal_line_quantity" }, 422);
-    }
-  }
-  const statements = [
-    env.DB.prepare(
-      "UPDATE customer_orders SET buyer_id = ?, po_number = ?, order_date = ?, ex_factory_date = ?, currency_code = ?, notes = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE organization_id = ? AND id = ? AND status = 'DRAFT'"
-    ).bind(body.buyer_id, body.po_number.trim(), body.order_date, body.ex_factory_date || null,
-      body.currency_code || "IDR", body.notes || null, claims.organization_id, orderId),
-    env.DB.prepare(
-      "DELETE FROM order_size_quantities WHERE organization_id = ? AND order_line_id IN (SELECT id FROM customer_order_lines WHERE organization_id = ? AND order_id = ?) AND EXISTS (SELECT 1 FROM customer_orders WHERE organization_id = ? AND id = ? AND status = 'DRAFT')"
-    ).bind(claims.organization_id, claims.organization_id, orderId, claims.organization_id, orderId),
-    env.DB.prepare(
-      "DELETE FROM customer_order_lines WHERE organization_id = ? AND order_id = ? AND EXISTS (SELECT 1 FROM customer_orders WHERE organization_id = ? AND id = ? AND status = 'DRAFT')"
-    ).bind(claims.organization_id, orderId, claims.organization_id, orderId)
-  ];
-  for (let index = 0; index < body.lines.length; index++) {
-    const line = body.lines[index];
-    const lineId = crypto.randomUUID();
-    statements.push(env.DB.prepare(
-      "INSERT INTO customer_order_lines (id, organization_id, order_id, style_id, line_number, color_code, color_name, quantity, unit_price_minor) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM customer_orders WHERE organization_id = ? AND id = ? AND status = 'DRAFT')"
-    ).bind(lineId, claims.organization_id, orderId, line.style_id, index + 1,
-      line.color_code.trim(), line.color_name.trim(), line.quantity, line.unit_price_minor ?? 0,
-      claims.organization_id, orderId));
-    for (const size of line.sizes || []) {
-      statements.push(env.DB.prepare(
-        "INSERT INTO order_size_quantities (id, organization_id, order_line_id, size_code, quantity) SELECT ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM customer_orders WHERE organization_id = ? AND id = ? AND status = 'DRAFT')"
-      ).bind(crypto.randomUUID(), claims.organization_id, lineId, size.size_code.trim(), size.quantity,
-        claims.organization_id, orderId));
-    }
-  }
-  statements.push(env.DB.prepare(
-    "INSERT INTO audit_logs (id, organization_id, branch_id, actor_user_id, action, entity_type, entity_id, before_json, after_json, request_id) SELECT ?, ?, ?, ?, 'UPDATE', 'customer_order', ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM customer_orders WHERE organization_id = ? AND id = ? AND status = 'DRAFT')"
-  ).bind(crypto.randomUUID(), claims.organization_id, claims.branch_id || null, claims.sub, orderId,
-    JSON.stringify({ buyer_id: current.buyer_id, po_number: current.po_number, order_date: current.order_date,
-      ex_factory_date: current.ex_factory_date, currency_code: current.currency_code, notes: current.notes }),
-    JSON.stringify({ buyer_id: body.buyer_id, po_number: body.po_number.trim(), order_date: body.order_date,
-      ex_factory_date: body.ex_factory_date || null, currency_code: body.currency_code || "IDR",
-      notes: body.notes || null, line_count: body.lines.length }), requestId(), claims.organization_id, orderId));
-  try {
-    const results = await env.DB.batch(statements);
-    if (results[0]?.meta?.changes !== 1) return json({ error: "order_update_conflict" }, 409);
-  } catch (error) {
-    if (String(error).includes("UNIQUE")) return json({ error: "po_number_exists" }, 409);
-    throw error;
-  }
-  return json({ data: { id: orderId, po_number: body.po_number.trim(), status: "DRAFT", line_count: body.lines.length } });
-}
-
 const ORDER_TRANSITIONS = {
   DRAFT: ["SUBMITTED", "CANCELLED"],
   SUBMITTED: ["APPROVED", "CANCELLED"],
@@ -516,13 +429,6 @@ export async function handleGarmentApi(request, env) {
     const auth = await authenticate(request, env, "garment:styles:write");
     if (auth.error) return auth.error;
     try { return await updateStyle(request, env, auth.claims, styleUpdate[1]); }
-    catch { return json({ error: "internal_error", request_id: requestId() }, 500); }
-  }
-  const orderUpdate = /^\\/api\\/v1\\/garment\\/orders\\/([A-Za-z0-9-]+)$/.exec(url.pathname);
-  if (orderUpdate && method === "PATCH") {
-    const auth = await authenticate(request, env, "garment:orders:write");
-    if (auth.error) return auth.error;
-    try { return await updateOrder(request, env, auth.claims, orderUpdate[1]); }
     catch { return json({ error: "internal_error", request_id: requestId() }, 500); }
   }
   const orderDetail = /^\/api\/v1\/garment\/orders\/([A-Za-z0-9-]+)$/.exec(url.pathname);
