@@ -49,6 +49,8 @@ assert "<script" not in html.replace('<script type="module" src="/garment/app.js
 assert "style=" not in html, "Inline styles are not permitted"
 assert "fetch(" in script and "escapeHtml" in script, "Frontend API client or output escaping missing"
 assert "openOrderDetail" in script and "method:\"PATCH\"" in script, "Order detail and status transition UI missing"
+assert "openEditRecord" in script and "data-edit-record" in script, "Buyer/style edit controls are missing"
+assert "recordId" in script and "method=\"PATCH\"" in script, "Buyer/style update API wiring is missing"
 assert len(styles) > 1000, "Stylesheet is unexpectedly empty"
 for route in ("/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout",
               "/api/v1/garment/buyers", "/api/v1/garment/styles", "/api/v1/garment/orders", "/api/v1/garment/orders/"):
