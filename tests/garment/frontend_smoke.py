@@ -52,6 +52,7 @@ assert "openOrderDetail" in script and "method:\"PATCH\"" in script, "Order deta
 assert "openEditRecord" in script and "data-edit-record" in script, "Buyer/style edit controls are missing"
 assert "data-tab=\"suppliers\"" in html and "data-tab=\"materials\"" in html and "data-tab=\"warehouses\"" in html, "Supplier/material/warehouse navigation missing"
 assert "data-tab=\"inventory\"" in html and "/api/v1/garment/inventory/receipts" in script and "/api/v1/garment/inventory/issues" in script, "Inventory receipt/issue UI wiring missing"
+assert "data-tab=\"movements\"" in html and "/api/v1/garment/inventory/movements" in script, "Inventory movement history UI wiring missing"
 assert "data-tab=\"production\"" in html and "/api/v1/garment/production/orders" in script, "Production workflow UI wiring missing"
 assert "data-tab=\"qc\"" in html and "/api/v1/garment/qc/inspections" in script, "QC workflow UI wiring missing"
 assert "data-tab=\"packing\"" in html and "/api/v1/garment/packing/batches" in script, "Packing workflow UI wiring missing"
