@@ -447,7 +447,7 @@ export async function handleGarmentApi(request, env) {
     try { return await updateBuyer(request, env, auth.claims, buyerUpdate[1]); }
     catch { return json({ error: "internal_error", request_id: requestId() }, 500); }
   }
-  const buyerArchive = /^\\/api\\/v1\\/garment\\/buyers\\/([A-Za-z0-9-]+)\\/archive$/.exec(url.pathname);
+  const buyerArchive = /^\/api\/v1\/garment\/buyers\/([A-Za-z0-9-]+)\/archive$/.exec(url.pathname);
   if (buyerArchive && method === "POST") {
     const auth = await authenticate(request, env, "garment:buyers:write");
     if (auth.error) return auth.error;
