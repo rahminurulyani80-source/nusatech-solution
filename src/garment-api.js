@@ -243,7 +243,7 @@ async function saveMaterial(request, env, claims, id = null) {
   try {
     const result=await env.DB.batch([
       env.DB.prepare("UPDATE materials SET code=?,name=?,category=?,unit_code=? WHERE organization_id=? AND id=? AND is_active=1").bind(...values,claims.organization_id,id),
-      env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,before_json,after_json,request_id) SELECT ?,?,?,?,'UPDATE','material',?,?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify(before),JSON.stringify({code:values[0],name:values[1],category:values[2],unit_code:values[3]}),requestId())
+      env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,before_json,after_json,request_id) SELECT ?,?,?,?,'UPDATE','material',?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify(before),JSON.stringify({code:values[0],name:values[1],category:values[2],unit_code:values[3]}),requestId())
     ]);
     if(result[0]?.meta?.changes!==1)return json({error:"material_update_conflict"},409);
   } catch(error) { if(String(error).includes("UNIQUE"))return json({error:"material_code_exists"},409); throw error; }
@@ -255,7 +255,7 @@ async function archiveMaterial(env,claims,id) {
   if(before.is_active!==1)return json({error:"material_already_archived"},409);
   const result=await env.DB.batch([
     env.DB.prepare("UPDATE materials SET is_active=0 WHERE organization_id=? AND id=? AND is_active=1").bind(claims.organization_id,id),
-    env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,before_json,after_json,request_id) SELECT ?,?,?,?,'ARCHIVE','material',?,?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify(before),JSON.stringify({code:before.code,name:before.name,is_active:0}),requestId())
+    env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,before_json,after_json,request_id) SELECT ?,?,?,?,'ARCHIVE','material',?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify(before),JSON.stringify({code:before.code,name:before.name,is_active:0}),requestId())
   ]);
   if(result[0]?.meta?.changes!==1)return json({error:"material_archive_conflict"},409);
   return json({data:{id,is_active:0}});
@@ -285,7 +285,7 @@ async function saveWarehouse(request,env,claims,id=null) {
   try{
     const result=await env.DB.batch([
       env.DB.prepare("UPDATE warehouses SET branch_id=?,code=?,name=? WHERE organization_id=? AND id=? AND is_active=1").bind(branchId,body.code.trim(),body.name.trim(),claims.organization_id,id),
-      env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,before_json,after_json,request_id) SELECT ?,?,?,?,'UPDATE','warehouse',?,?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify(before),JSON.stringify({branch_id:branchId,code:body.code.trim(),name:body.name.trim()}),requestId())
+      env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,before_json,after_json,request_id) SELECT ?,?,?,?,'UPDATE','warehouse',?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify(before),JSON.stringify({branch_id:branchId,code:body.code.trim(),name:body.name.trim()}),requestId())
     ]);
     if(result[0]?.meta?.changes!==1)return json({error:"warehouse_update_conflict"},409);
   }catch(error){if(String(error).includes("UNIQUE"))return json({error:"warehouse_code_exists"},409);throw error;}
@@ -297,7 +297,7 @@ async function archiveWarehouse(env,claims,id) {
   if(before.is_active!==1)return json({error:"warehouse_already_archived"},409);
   const result=await env.DB.batch([
     env.DB.prepare("UPDATE warehouses SET is_active=0 WHERE organization_id=? AND id=? AND is_active=1").bind(claims.organization_id,id),
-    env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,before_json,after_json,request_id) SELECT ?,?,?,?,'ARCHIVE','warehouse',?,?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify(before),JSON.stringify({code:before.code,name:before.name,is_active:0}),requestId())
+    env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,before_json,after_json,request_id) SELECT ?,?,?,?,'ARCHIVE','warehouse',?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify(before),JSON.stringify({code:before.code,name:before.name,is_active:0}),requestId())
   ]);
   if(result[0]?.meta?.changes!==1)return json({error:"warehouse_archive_conflict"},409);
   return json({data:{id,is_active:0}});
@@ -394,7 +394,7 @@ async function changeProductionStatus(request,env,claims,id){
  const now=new Date().toISOString();
  const result=await env.DB.batch([
   env.DB.prepare("UPDATE production_orders SET status=?,produced_quantity=?,started_at=CASE WHEN ?='IN_PROGRESS' AND started_at IS NULL THEN ? ELSE started_at END,completed_at=CASE WHEN ?='COMPLETED' THEN ? ELSE completed_at END,updated_at=? WHERE organization_id=? AND id=? AND status=?").bind(body.status,produced,body.status,now,body.status,now,now,claims.organization_id,id,before.status),
-  env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,before_json,after_json,request_id) SELECT ?,?,?,?,'STATUS_CHANGE','production_order',?,?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify({status:before.status,produced_quantity:before.produced_quantity}),JSON.stringify({status:body.status,produced_quantity:produced}),requestId())
+  env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,before_json,after_json,request_id) SELECT ?,?,?,?,'STATUS_CHANGE','production_order',?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify({status:before.status,produced_quantity:before.produced_quantity}),JSON.stringify({status:body.status,produced_quantity:produced}),requestId())
  ]);
  if(result[0]?.meta?.changes!==1)return json({error:"production_status_conflict"},409);
  return json({data:{id,status:body.status,produced_quantity:produced}});
