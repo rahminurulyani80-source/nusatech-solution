@@ -50,7 +50,7 @@ $("loginForm").addEventListener("submit",async(e)=>{
  finally{$("loginButton").disabled=false;}
 });
 async function loadTab(){
- const cfg=config[state.tab];$("sectionTitle").textContent=cfg.title;$("sectionHint").textContent=cfg.hint;clearError("dataError");
+ const cfg=config[state.tab];$("addButton").classList.toggle("hidden",state.tab==="movements");$("sectionTitle").textContent=cfg.title;$("sectionHint").textContent=cfg.hint;clearError("dataError");
  $("tableHead").innerHTML="<tr>"+cfg.columns.map(c=>"<th>"+c[1]+"</th>").join("")+"<th>Aksi</th>"+"</tr>";
  $("tableBody").innerHTML='<tr><td colspan="'+(cfg.columns.length+1)+'">Memuat…</td></tr>';
  try{
