@@ -1,0 +1,106 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { webcrypto } from "node:crypto";
+import { handleGarmentApi } from "../../src/garment-api.js";
+
+globalThis.crypto ??= webcrypto;
+
+const secret = "test-only-secret-with-sufficient-entropy";
+const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+
+async function token(claims = {}) {
+  const header = encode({ alg: "HS256", typ: "JWT" });
+  const payload = encode({
+    sub: "user-1",
+    organization_id: "org-1",
+    permissions: ["garment:buyers:read", "garment:buyers:write"],
+    exp: Math.floor(Date.now() / 1000) + 300,
+    ...claims
+  });
+  const data = header + "." + payload;
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  const signature = Buffer.from(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(data))).toString("base64url");
+  return data + "." + signature;
+}
+
+function mockDb({ rows = [] } = {}) {
+  const calls = [];
+  return {
+    calls,
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return {
+            async all() { calls.push({ sql, values, operation: "all" }); return { results: rows }; },
+            async first() { calls.push({ sql, values, operation: "first" }); return null; },
+            async run() { calls.push({ sql, values, operation: "run" }); return { success: true }; }
+          };
+        }
+      };
+    }
+  };
+}
+
+function request(path, { method = "GET", body, accessToken } = {}) {
+  const headers = new Headers();
+  if (accessToken) headers.set("authorization", "Bearer " + accessToken);
+  if (body !== undefined) headers.set("content-type", "application/json");
+  return new Request("https://example.test" + path, {
+    method, headers, body: body === undefined ? undefined : JSON.stringify(body)
+  });
+}
+
+test("health endpoint is public and reports API status", async () => {
+  const response = await handleGarmentApi(request("/api/v1/health"), {});
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).status, "ok");
+});
+
+test("protected endpoint rejects missing token", async () => {
+  const response = await handleGarmentApi(request("/api/v1/garment/buyers"), { AUTH_SECRET: secret, DB: mockDb() });
+  assert.equal(response.status, 401);
+});
+
+test("protected endpoint rejects a token without required permission", async () => {
+  const accessToken = await token({ permissions: [] });
+  const response = await handleGarmentApi(request("/api/v1/garment/buyers", { accessToken }), { AUTH_SECRET: secret, DB: mockDb() });
+  assert.equal(response.status, 403);
+});
+
+test("buyer listing always scopes the query to the authenticated tenant", async () => {
+  const db = mockDb({ rows: [{ id: "buyer-1", name: "Buyer A" }] });
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/buyers", { accessToken }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 200);
+  assert.match(db.calls[0].sql, /WHERE organization_id = \?/);
+  assert.equal(db.calls[0].values[0], "org-1");
+});
+
+test("buyer creation validates input and persists tenant identity", async () => {
+  const db = mockDb();
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/buyers", {
+    method: "POST", accessToken, body: { code: "BUY-01", name: "Buyer One" }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 201);
+  assert.equal(db.calls.length, 1);
+  assert.equal(db.calls[0].values[1], "org-1");
+  assert.equal(db.calls[0].values[2], "BUY-01");
+});
+
+test("buyer creation rejects malformed payloads without writing", async () => {
+  const db = mockDb();
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/buyers", {
+    method: "POST", accessToken, body: { code: "", name: "" }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 422);
+  assert.equal(db.calls.length, 0);
+});
+
+test("unknown API route returns 404", async () => {
+  const response = await handleGarmentApi(request("/api/v1/not-a-route"), {});
+  assert.equal(response.status, 404);
+});
