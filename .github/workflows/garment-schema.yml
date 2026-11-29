@@ -28,5 +28,7 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Validate migration and tenant constraints
+      - name: Validate database migrations and tenant constraints
         run: python tests/garment/schema_smoke.py
+      - name: Validate frontend structure and API wiring
+        run: python tests/garment/frontend_smoke.py
