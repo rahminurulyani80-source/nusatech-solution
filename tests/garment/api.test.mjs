@@ -183,3 +183,28 @@ test("order status transition rejects illegal state changes", async () => {
   assert.equal(response.status, 409);
   assert.equal(db.calls.some(call => call.operation === "batch"), false);
 });
+
+test("optional blank buyer contact fields normalize to null", async () => {
+  const db = mockDb();
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/buyers", {
+    method: "POST", accessToken, body: { code: "BUY-02", name: "Buyer Two", email: "", phone: "   " }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 201);
+  const insert = db.calls.find(call => call.sql?.includes("INSERT INTO buyers"));
+  assert.equal(insert.values[4], null);
+  assert.equal(insert.values[5], null);
+});
+
+test("optional blank style fields normalize to null", async () => {
+  const db = mockDb();
+  const accessToken = await token();
+  const response = await handleGarmentApi(request("/api/v1/garment/styles", {
+    method: "POST", accessToken, body: { style_code: "ST-101", name: "Basic Polo", product_type: "", season: "", description: "" }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 201);
+  const insert = db.calls.find(call => call.sql?.includes("INSERT INTO styles"));
+  assert.equal(insert.values[4], null);
+  assert.equal(insert.values[5], null);
+  assert.equal(insert.values[6], null);
+});
