@@ -17,8 +17,8 @@
 <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="username" maxlength="254" required></div>
 <div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" maxlength="256" required></div>
 <div id="loginError" class="error hidden" role="alert"></div>
-<button id="loginButton" type="submit" style="width:100%">Masuk</button>
-</form><p class="muted" style="font-size:12px">Akses memerlukan akun yang sudah dibuat oleh administrator organisasi.</p>
+<button id="loginButton" type="submit" class="full">Masuk</button>
+</form><p class="muted" class="small-note">Akses memerlukan akun yang sudah dibuat oleh administrator organisasi.</p>
 </section>
 <section id="appPanel" class="hidden">
 <div class="toolbar"><div><h1>Dashboard Garment</h1><div id="welcome" class="muted"></div></div><button id="refresh" class="secondary">Muat ulang</button></div>
@@ -33,6 +33,6 @@
 </section>
 </section>
 </main>
-<dialog id="entryDialog"><form id="entryForm"><h2 id="dialogTitle">Tambah data</h2><div id="entryFields"></div><div class="toolbar" style="justify-content:flex-end;margin-top:20px"><button type="button" id="cancelDialog" class="secondary">Batal</button><button id="saveButton" type="submit">Simpan</button></div></form></dialog>
+<dialog id="entryDialog"><form id="entryForm"><h2 id="dialogTitle">Tambah data</h2><div id="entryFields"></div><div class="toolbar" class="dialog-actions"><button type="button" id="cancelDialog" class="secondary">Batal</button><button id="saveButton" type="submit">Simpan</button></div></form></dialog>
 <script type="module" src="/garment/app.js"></script>
 </body></html>
