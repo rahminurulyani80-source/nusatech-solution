@@ -29,7 +29,7 @@ A committed source file or a passing syntax check alone does not satisfy DONE. I
 
 | # | Application | Status | Evidence / commit | Completion evidence |
 |---:|---|---|---|---|
-| 1 | Garment Management | PROSES | [Migrations](../../apps/garment-management/migrations/) · [API](../../src/garment-api.js) · [Auth](../../src/garment-auth.js) · [Frontend](../../public/garment/index.html) · [20 tests](../../tests/garment/) | Login PBKDF2, access/refresh rotation, permission reload, lockout, tenant-scoped buyer/style/order API, DRAFT order update with validated line/size replacement and audit in one D1 batch, guarded order lifecycle, responsive frontend with order detail/status; 35 API/auth tests + 20-table schema/SQL audit/frontend smoke checks lulus CI (mocked D1 / ephemeral SQLite, not live D1). D1 nyata, admin bootstrap, browser E2E, fitur ERP lengkap, dan independent QA belum selesai |
+| 1 | Garment Management | PROSES | [Migrations](../../apps/garment-management/migrations/) · [API](../../src/garment-api.js) · [Auth](../../src/garment-auth.js) · [Frontend](../../public/garment/index.html) · [36 API/auth tests](../../tests/garment/api.test.mjs) | Login PBKDF2, access/refresh rotation, permission reload, lockout, tenant-scoped buyer/style/order API, DRAFT order update with validated line/size replacement, duplicate normalized size rejection, and audit in one D1 batch; **36 API/auth tests passed** in CI; 20-table schema/auth/tenant-FK and frontend structural checks passed. CI runs: [API 36/36](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46320517059), [schema/frontend](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46320517075). Still not live D1, browser E2E, full ERP modules, independent QA, fresh install, or backup/restore. |
 | 2 | Textile Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
 | 3 | Manufacturing ERP | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
 | 4 | Warehouse Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
@@ -73,10 +73,8 @@ A committed source file or a passing syntax check alone does not satisfy DONE. I
 ## Priority order
 
 1. Garment Management
-2. Retail Management
-3. Super App
-4. University Management
-5. Remaining products in the fixed list, sequenced by dependency and capacity without weakening DONE gates.
+2. University Management
+3. Remaining products in the fixed list, sequenced by dependency and capacity without weakening DONE gates.
 
 ## Reporting
 
