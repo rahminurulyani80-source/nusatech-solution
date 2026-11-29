@@ -842,7 +842,7 @@ async function updateOrder(request, env, claims, orderId) {
       return json({ error: "invalid_order_line" }, 422);
     }
     const style = await env.DB.prepare(
-      "SELECT id FROM styles WHERE organization_id = ? AND id = ?"
+      "SELECT id FROM styles WHERE organization_id = ? AND id = ? AND is_active = 1"
     ).bind(claims.organization_id, line.style_id).first();
     if (!style) return json({ error: "style_not_found" }, 422);
     let sizeTotal = 0;
