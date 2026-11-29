@@ -96,6 +96,26 @@ $("tableBody").addEventListener("click",event=>{
   api("/api/v1/garment/inventory/issues",{method:"POST",body:{lot_id:issue.dataset.inventoryIssue,quantity,idempotency_key:crypto.randomUUID(),reference_type:"PRODUCTION",reference_id:referenceId.trim()}}).then(loadTab).catch(err=>showError("dataError",err.message));
   return;
  }
+ const production=event.target.closest("[data-production-status]");
+ if(production){
+  let body={status:production.dataset.productionStatus};
+  if(body.status==="COMPLETED"){const qty=Number(prompt("Jumlah barang selesai diproduksi"));if(!Number.isSafeInteger(qty)||qty<=0)return;body.produced_quantity=qty;}
+  api("/api/v1/garment/production/orders/"+encodeURIComponent(production.dataset.id)+"/status",{method:"PATCH",body}).then(loadTab).catch(err=>showError("dataError",err.message));return;
+ }
+ const carton=event.target.closest("[data-carton]");
+ if(carton){
+  const cartonNumber=prompt("Nomor karton");const lineId=prompt("ID item/baris pesanan");const qty=Number(prompt("Jumlah dalam karton"));
+  if(!cartonNumber||!lineId||!Number.isSafeInteger(qty)||qty<=0)return;
+  api("/api/v1/garment/packing/batches/"+encodeURIComponent(carton.dataset.carton)+"/cartons",{method:"POST",body:{carton_number:cartonNumber.trim(),items:[{order_line_id:lineId.trim(),quantity:qty}]}}).then(loadTab).catch(err=>showError("dataError",err.message));return;
+ }
+ const pack=event.target.closest("[data-pack]");
+ if(pack){if(!confirm("Tandai batch ini sudah selesai dipacking?"))return;api("/api/v1/garment/packing/batches/"+encodeURIComponent(pack.dataset.pack)+"/status",{method:"PATCH"}).then(loadTab).catch(err=>showError("dataError",err.message));return;}
+ const shipment=event.target.closest("[data-shipment-status]");
+ if(shipment){
+  const status=shipment.dataset.shipmentStatus;const body={status};
+  if(status==="SHIPPED"){body.carrier=prompt("Nama ekspedisi");body.tracking_number=prompt("Nomor resi");if(!body.carrier||!body.tracking_number)return;}
+  api("/api/v1/garment/shipments/"+encodeURIComponent(shipment.dataset.id)+"/status",{method:"PATCH",body}).then(loadTab).catch(err=>showError("dataError",err.message));return;
+ }
  const archive=event.target.closest("[data-archive-record]");
  if(archive){
   const label=state.tab==="buyers"?"Buyer":state.tab==="styles"?"Style":"Supplier";
