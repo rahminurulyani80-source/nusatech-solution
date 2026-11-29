@@ -77,7 +77,7 @@ async function updateBuyer(request, env, claims, buyerId) {
   if (before.is_active !== 1) return json({ error: "buyer_archived" }, 409);
   try {
     const results = await env.DB.batch([
-      env.DB.prepare("UPDATE buyers SET code = ?, name = ?, email = ?, phone = ? WHERE organization_id = ? AND id = ?")
+      env.DB.prepare("UPDATE buyers SET code = ?, name = ?, email = ?, phone = ? WHERE organization_id = ? AND id = ? AND is_active = 1")
         .bind(body.code.trim(), body.name.trim(), email, phone, claims.organization_id, buyerId),
       env.DB.prepare("INSERT INTO audit_logs (id, organization_id, branch_id, actor_user_id, action, entity_type, entity_id, before_json, after_json, request_id) SELECT ?, ?, ?, ?, 'UPDATE', 'buyer', ?, ?, ?, ? WHERE changes() = 1")
         .bind(crypto.randomUUID(), claims.organization_id, claims.branch_id || null, claims.sub, buyerId,
@@ -589,7 +589,7 @@ async function updateStyle(request, env, claims, styleId) {
   if (before.is_active !== 1) return json({ error: "style_archived" }, 409);
   try {
     const results = await env.DB.batch([
-      env.DB.prepare("UPDATE styles SET style_code = ?, name = ?, product_type = ?, season = ?, description = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE organization_id = ? AND id = ?")
+      env.DB.prepare("UPDATE styles SET style_code = ?, name = ?, product_type = ?, season = ?, description = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE organization_id = ? AND id = ? AND is_active = 1")
         .bind(body.style_code.trim(), body.name.trim(), productType, season, description, claims.organization_id, styleId),
       env.DB.prepare("INSERT INTO audit_logs (id, organization_id, branch_id, actor_user_id, action, entity_type, entity_id, before_json, after_json, request_id) SELECT ?, ?, ?, ?, 'UPDATE', 'style', ?, ?, ?, ? WHERE changes() = 1")
         .bind(crypto.randomUUID(), claims.organization_id, claims.branch_id || null, claims.sub, styleId,
