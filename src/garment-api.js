@@ -439,7 +439,7 @@ async function resolveQcRework(request,env,claims,id){
  if(!job)return json({error:"production_order_not_found"},404);
  const result=await env.DB.batch([
   env.DB.prepare("UPDATE qc_inspections SET accepted_quantity=inspected_quantity,rejected_quantity=0,result='PASS' WHERE organization_id=? AND id=? AND result IN ('HOLD','FAIL')").bind(claims.organization_id,id),
-  env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,before_json,after_json,request_id) SELECT ?,?,?,?,'REWORK_PASS','qc_inspection',?,?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify({result:before.result,accepted_quantity:before.accepted_quantity,rejected_quantity:before.rejected_quantity}),JSON.stringify({result:"PASS",accepted_quantity:before.inspected_quantity,rejected_quantity:0}),requestId())
+  env.DB.prepare("INSERT INTO audit_logs(id,organization_id,branch_id,actor_user_id,action,entity_type,entity_id,before_json,after_json,request_id) SELECT ?,?,?,?,'REWORK_PASS','qc_inspection',?,?,?,? WHERE changes()=1").bind(crypto.randomUUID(),claims.organization_id,claims.branch_id||null,claims.sub,id,JSON.stringify({result:before.result,accepted_quantity:before.accepted_quantity,rejected_quantity:before.rejected_quantity}),JSON.stringify({result:"PASS",accepted_quantity:before.inspected_quantity,rejected_quantity:0}),requestId())
  ]);
  if(result[0]?.meta?.changes!==1)return json({error:"qc_rework_conflict"},409);
  const orderTotals=await env.DB.prepare("SELECT COALESCE(SUM(quantity),0) AS ordered FROM customer_order_lines WHERE organization_id=? AND order_id=?").bind(claims.organization_id,job.customer_order_id).first();
