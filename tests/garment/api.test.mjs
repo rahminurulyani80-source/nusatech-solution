@@ -56,7 +56,7 @@ function mockDb({ rows = [], batchChanges = 1, permissions = ["garment:buyers:re
               if (sql.includes("SELECT COUNT(*) AS total FROM style_bom_materials")) return firstRows.bomLines || { total: 1 };
               if (sql.includes("SELECT id FROM materials")) return firstRows.material || null;
               if (sql.includes("SELECT id,material_id FROM inventory_lots")) return firstRows.lot || null;
-              if (sql.includes("SELECT l.id,l.order_id,l.quantity,o.status")) return firstRows.productionLine || null;
+              if (sql.includes("SELECT l.id,l.order_id,l.style_id,l.quantity,o.status")) return firstRows.productionLine || null;
               if (sql.includes("SELECT COALESCE(SUM(CASE WHEN status='COMPLETED' THEN produced_quantity ELSE planned_quantity END)")) return firstRows.productionReserved || { total: 0 };
               if (sql.includes("SELECT id,customer_order_id,status,produced_quantity FROM production_orders")) return firstRows.productionJob || null;
               if (sql.includes("SELECT id,status,bom_id,planned_quantity FROM production_orders")) return firstRows.productionJob || null;
