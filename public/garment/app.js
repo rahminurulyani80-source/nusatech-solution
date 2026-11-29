@@ -99,6 +99,10 @@ $("tableBody").addEventListener("click",event=>{
   api("/api/v1/garment/inventory/issues",{method:"POST",body:{lot_id:issue.dataset.inventoryIssue,quantity,idempotency_key:crypto.randomUUID(),reference_type:"PRODUCTION",reference_id:referenceId.trim()}}).then(loadTab).catch(err=>showError("dataError",err.message));
   return;
  }
+ const approvePo=event.target.closest("[data-procurement-approve]");
+ if(approvePo){api("/api/v1/garment/procurement/purchase-orders/"+encodeURIComponent(approvePo.dataset.procurementApprove)+"/status",{method:"PATCH",body:{status:"APPROVED"}}).then(loadTab).catch(err=>showError("dataError",err.message));return;}
+ const activateBom=event.target.closest("[data-bom-activate]");
+ if(activateBom){api("/api/v1/garment/boms/"+encodeURIComponent(activateBom.dataset.bomActivate)+"/activate",{method:"POST"}).then(loadTab).catch(err=>showError("dataError",err.message));return;}
  const production=event.target.closest("[data-production-status]");
  if(production){
   let body={status:production.dataset.productionStatus};
