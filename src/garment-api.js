@@ -11,7 +11,7 @@ function validText(value, max = 160) {
 
 function validEmail(value) {
   return typeof value === "string" && value.length <= 254 &&
-    /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value.trim());
+    /^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(value.trim());
 }
 
 function isValidDate(value) {
