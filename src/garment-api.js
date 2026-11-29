@@ -387,7 +387,7 @@ async function issueInventory(request,env,claims) {
 
 
 async function listProductionOrders(request,env,claims){
- const result=await env.DB.prepare("SELECT p.id,p.job_number,p.customer_order_id,o.po_number,p.order_line_id,p.planned_quantity,p.produced_quantity,p.status,p.planned_start_date,p.planned_end_date FROM production_orders p JOIN customer_orders o ON o.organization_id=p.organization_id AND o.id=p.customer_order_id WHERE p.organization_id=? ORDER BY p.created_at DESC LIMIT 200").bind(claims.organization_id).all();
+ const result=await env.DB.prepare("SELECT p.id,p.job_number,p.customer_order_id,o.po_number,p.order_line_id,p.planned_quantity,p.produced_quantity,p.status,p.planned_start_date,p.planned_end_date,p.bom_id,p.output_warehouse_id FROM production_orders p JOIN customer_orders o ON o.organization_id=p.organization_id AND o.id=p.customer_order_id WHERE p.organization_id=? ORDER BY p.created_at DESC LIMIT 200").bind(claims.organization_id).all();
  return json({data:result.results||[]});
 }
 async function createProductionOrder(request,env,claims){
