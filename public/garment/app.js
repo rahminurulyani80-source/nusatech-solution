@@ -68,13 +68,14 @@ async function openOrderDetail(id){
   const order=result.data;state.selectedOrder=order;
   $("detailTitle").textContent="Pesanan "+order.po_number;
   $("detailBody").innerHTML='<div class="order-detail-grid">'+
+   '<div><div class="muted">ID Pesanan</div><div class="detail-value">'+escapeHtml(order.id)+'</div></div>'+
    '<div><div class="muted">Buyer</div><div class="detail-value">'+escapeHtml(order.buyer_code+" — "+order.buyer_name)+'</div></div>'+
    '<div><div class="muted">Tanggal</div><div class="detail-value">'+escapeHtml(order.order_date)+'</div></div>'+
    '<div><div class="muted">Status</div><div class="detail-value">'+escapeHtml(order.status)+'</div></div>'+
    '<div><div class="muted">Ex-factory</div><div class="detail-value">'+escapeHtml(order.ex_factory_date||"—")+'</div></div></div>'+
    (order.notes?'<p>'+escapeHtml(order.notes)+'</p>':"")+
    '<h3>Item Pesanan</h3>'+
-   ((order.lines||[]).map(line=>'<div class="line-card"><strong>'+escapeHtml(line.style_code+" — "+line.style_name)+'</strong><div>'+escapeHtml(line.color_name+" ("+line.color_code+")")+" · "+escapeHtml(line.quantity)+'</div><div class="muted">Ukuran: '+escapeHtml((line.sizes||[]).map(x=>x.size_code+": "+x.quantity).join(", ")||"Tidak ada rincian ukuran")+'</div></div>').join("")||'<p class="muted">Belum ada item.</p>');
+   ((order.lines||[]).map(line=>'<div class="line-card"><div class="muted">ID Baris Pesanan: '+escapeHtml(line.id)+'</div><strong>'+escapeHtml(line.style_code+" — "+line.style_name)+'</strong><div>'+escapeHtml(line.color_name+" ("+line.color_code+")")+" · "+escapeHtml(line.quantity)+'</div><div class="muted">Ukuran: '+escapeHtml((line.sizes||[]).map(x=>x.size_code+": "+x.quantity).join(", ")||"Tidak ada rincian ukuran")+'</div></div>').join("")||'<p class="muted">Belum ada item.</p>');
   const options=allowedOrderTransitions[order.status]||[];
   $("statusSelect").innerHTML=options.map(status=>'<option value="'+status+'">'+status.replaceAll("_"," ")+'</option>').join("");
   $("statusSelect").disabled=!options.length;$("statusSave").disabled=!options.length;
