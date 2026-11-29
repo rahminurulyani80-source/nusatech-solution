@@ -16,6 +16,8 @@ Password hashes use PBKDF2-HMAC-SHA-256 with 310,000 iterations. Access tokens e
 - `GET|POST /api/v1/garment/buyers`
 - `GET|POST /api/v1/garment/styles`
 - `GET|POST /api/v1/garment/orders`
+- `GET /api/v1/garment/orders/{id}` — tenant-scoped order detail with lines and size breakdown.
+- `PATCH /api/v1/garment/orders/{id}/status` — guarded order state transition with atomic audit insertion.
 
 Protected routes require a signed HS256 JWT in the Authorization Bearer header. The token includes:
 - `sub`: existing user ID in the same organization
@@ -28,7 +30,7 @@ Permissions are deliberately not trusted from token claims; current permissions 
 Permission examples:
 - `garment:buyers:read`, `garment:buyers:write`
 - `garment:styles:read`, `garment:styles:write`
-- `garment:orders:read`, `garment:orders:write`
+- `garment:orders:read`, `garment:orders:write`, `garment:orders:status`
 
 The HMAC key is supplied at runtime as Worker secret `AUTH_SECRET`; never commit it. Password reset, invitations, user/role administration UI, and independent security review remain outstanding. Do not expose the API to real users until real D1 integration and release gates pass.
 
