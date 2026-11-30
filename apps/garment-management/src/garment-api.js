@@ -209,7 +209,7 @@ async function resetOrganizationUserPassword(env, claims, targetId) {
   const passwordHash = await hashUserPassword(temporaryPassword);
   const results = await env.DB.batch([
     env.DB.prepare(
-      "UPDATE users SET password_hash = ?, password_change_required = 1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE organization_id = ? AND id = ? AND is_active = 1"
+      "UPDATE users SET password_hash = ?, password_change_required = 1, auth_token_version = auth_token_version + 1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE organization_id = ? AND id = ? AND is_active = 1"
     ).bind(passwordHash, claims.organization_id, targetId),
     env.DB.prepare(
       "UPDATE auth_sessions SET revoked_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE organization_id = ? AND user_id = ? AND revoked_at IS NULL"
