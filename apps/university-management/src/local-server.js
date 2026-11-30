@@ -718,6 +718,215 @@ const server = createServer(async (req, res) => {
         throw error;
       }
     }
+    if (url.pathname === "/api/fee-structures" && req.method === "GET") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:finance:read") && !hasPermission(session,"ums:finance:write")) return send(res,403,{error:"forbidden"});
+      const programId = cleanText(url.searchParams.get("programId"),64);
+      const semesterId = cleanText(url.searchParams.get("semesterId"),64);
+      const clauses = ["f.institution_id=?","f.is_active=1"];
+      const args = [session.institution_id];
+      if (programId) { clauses.push("(f.program_id IS NULL OR f.program_id=?)"); args.push(programId); }
+      if (semesterId) { clauses.push("(f.semester_id IS NULL OR f.semester_id=?)"); args.push(semesterId); }
+      const scope = campusIdsFor(session);
+      if (scope !== null) {
+        if (!scope.length) clauses.push("1=0");
+        else { clauses.push("(f.program_id IS NULL OR EXISTS (SELECT 1 FROM programs p JOIN departments d ON d.institution_id=p.institution_id AND d.id=p.department_id JOIN faculties fa ON fa.institution_id=d.institution_id AND fa.id=d.faculty_id WHERE p.institution_id=f.institution_id AND p.id=f.program_id AND fa.campus_id IN ("+scope.map(()=>"?").join(",")+"))"); args.push(...scope); }
+      }
+      const rows = db.prepare("SELECT f.id,f.code,f.name,f.program_id,f.semester_id,f.amount FROM fee_structures f WHERE "+clauses.join(" AND ")+" ORDER BY f.code").all(...args);
+      return send(res,200,{items:rows});
+    }
+    if (url.pathname === "/api/fee-structures" && req.method === "POST") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:finance:write")) return send(res,403,{error:"forbidden"});
+      const data = await readJson(req);
+      const code = cleanText(data.code,32).toUpperCase();
+      const name = cleanText(data.name,160);
+      const programId = cleanText(data.programId,64) || null;
+      const semesterId = cleanText(data.semesterId,64) || null;
+      const amount = Number(data.amount);
+      if (!/^[A-Z0-9_-]{2,32}$/.test(code) || !name || !Number.isSafeInteger(amount) || amount<=0) return send(res,400,{error:"invalid_fee_structure"});
+      const scope = campusIdsFor(session);
+      if (programId) {
+        const program = db.prepare("SELECT f.campus_id FROM programs p JOIN departments d ON d.institution_id=p.institution_id AND d.id=p.department_id JOIN faculties f ON f.institution_id=d.institution_id AND f.id=d.faculty_id WHERE p.institution_id=? AND p.id=?").get(session.institution_id,programId);
+        if (!program) return send(res,400,{error:"invalid_program"});
+        if (scope !== null && (!program.campus_id || !scope.includes(program.campus_id))) return send(res,403,{error:"campus_scope_denied"});
+      }
+      if (semesterId && !db.prepare("SELECT 1 FROM semesters WHERE institution_id=? AND id=?").get(session.institution_id,semesterId)) return send(res,400,{error:"invalid_semester"});
+      const id = randomUUID();
+      try {
+        db.prepare("INSERT INTO fee_structures(id,institution_id,code,name,program_id,semester_id,amount) VALUES(?,?,?,?,?,?,?)").run(id,session.institution_id,code,name,programId,semesterId,amount);
+      } catch(error) {
+        if (String(error.message).includes("UNIQUE")) return send(res,409,{error:"fee_code_exists"});
+        throw error;
+      }
+      audit(session,"fee_structure.created","fee_structure",id,{code,name,programId,semesterId,amount});
+      return send(res,201,{item:{id,code,name,programId,semesterId,amount}});
+    }
+    if (url.pathname === "/api/invoices" && req.method === "GET") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:finance:read") && !hasPermission(session,"ums:finance:write")) return send(res,403,{error:"forbidden"});
+      const studentId = cleanText(url.searchParams.get("studentId"),64);
+      const clauses = ["i.institution_id=?"];
+      const args = [session.institution_id];
+      if (studentId) { clauses.push("i.student_id=?"); args.push(studentId); }
+      const scope = campusIdsFor(session);
+      if (scope !== null) {
+        if (!scope.length) clauses.push("1=0");
+        else { clauses.push("s.campus_id IN ("+scope.map(()=>"?").join(",")+")"); args.push(...scope); }
+      }
+      const rows = db.prepare("SELECT i.id,i.student_id,s.student_number,COALESCE(app.full_name,u.full_name,'') AS full_name,i.semester_id,i.invoice_number,i.issued_on,i.due_on,i.total_amount,i.status FROM invoices i JOIN students s ON s.institution_id=i.institution_id AND s.id=i.student_id LEFT JOIN applicants app ON app.institution_id=s.institution_id AND app.id=s.applicant_id LEFT JOIN users u ON u.institution_id=s.institution_id AND u.id=s.user_id WHERE "+clauses.join(" AND ")+" ORDER BY i.issued_on DESC,i.invoice_number LIMIT 500").all(...args);
+      return send(res,200,{items:rows});
+    }
+    if (url.pathname === "/api/invoices" && req.method === "POST") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:finance:write")) return send(res,403,{error:"forbidden"});
+      const data = await readJson(req);
+      const studentId = cleanText(data.studentId,64);
+      const semesterId = cleanText(data.semesterId,64) || null;
+      const invoiceNumber = cleanText(data.invoiceNumber,48).toUpperCase();
+      const issuedOn = cleanText(data.issuedOn,10);
+      const dueOn = cleanText(data.dueOn,10);
+      const lines = Array.isArray(data.lines) ? data.lines : [];
+      if (!studentId || !/^[A-Z0-9_-]{3,48}$/.test(invoiceNumber) || !validDate(issuedOn) || !validDate(dueOn) || dueOn<issuedOn || !lines.length || lines.length>50) return send(res,400,{error:"invalid_invoice"});
+      const student = db.prepare("SELECT id,campus_id,program_id,status FROM students WHERE institution_id=? AND id=?").get(session.institution_id,studentId);
+      if (!student) return send(res,404,{error:"student_not_found"});
+      if (student.status!=="ACTIVE") return send(res,409,{error:"student_not_active"});
+      const scope = campusIdsFor(session);
+      if (scope !== null && (!student.campus_id || !scope.includes(student.campus_id))) return send(res,403,{error:"campus_scope_denied"});
+      if (semesterId && !db.prepare("SELECT 1 FROM semesters WHERE institution_id=? AND id=?").get(session.institution_id,semesterId)) return send(res,400,{error:"invalid_semester"});
+      const preparedLines = [];
+      let totalAmount = 0;
+      for (const line of lines) {
+        const feeStructureId = cleanText(line.feeStructureId,64) || null;
+        const quantity = Number(line.quantity ?? 1);
+        if (!Number.isSafeInteger(quantity) || quantity<1 || quantity>10000) return send(res,400,{error:"invalid_invoice_line"});
+        let description = cleanText(line.description,160);
+        let unitAmount = Number(line.unitAmount);
+        if (feeStructureId) {
+          const fee = db.prepare("SELECT id,name,program_id,semester_id,amount,is_active FROM fee_structures WHERE institution_id=? AND id=?").get(session.institution_id,feeStructureId);
+          if (!fee || !fee.is_active || (fee.program_id && fee.program_id!==student.program_id) || (fee.semester_id && fee.semester_id!==semesterId)) return send(res,400,{error:"invalid_fee_structure"});
+          description = description || fee.name;
+          unitAmount = fee.amount;
+        }
+        if (!description || !Number.isSafeInteger(unitAmount) || unitAmount<0) return send(res,400,{error:"invalid_invoice_line"});
+        const lineTotal = quantity * unitAmount;
+        if (!Number.isSafeInteger(lineTotal) || !Number.isSafeInteger(totalAmount + lineTotal)) return send(res,400,{error:"invoice_amount_overflow"});
+        totalAmount += lineTotal;
+        preparedLines.push({feeStructureId,description,quantity,unitAmount,lineTotal});
+      }
+      if (totalAmount<=0) return send(res,400,{error:"empty_invoice_total"});
+      const id = randomUUID();
+      try {
+        withTransaction(() => {
+          db.prepare("INSERT INTO invoices(id,institution_id,student_id,semester_id,invoice_number,issued_on,due_on,total_amount,status) VALUES(?,?,?,?,?,?,?,?,'ISSUED')").run(id,session.institution_id,studentId,semesterId,invoiceNumber,issuedOn,dueOn,totalAmount);
+          for (const line of preparedLines) db.prepare("INSERT INTO invoice_lines(id,institution_id,invoice_id,fee_structure_id,description,quantity,unit_amount,line_total) VALUES(?,?,?,?,?,?,?,?)").run(randomUUID(),session.institution_id,id,line.feeStructureId,line.description,line.quantity,line.unitAmount,line.lineTotal);
+          audit(session,"invoice.issued","invoice",id,{studentId,semesterId,invoiceNumber,totalAmount,lineCount:preparedLines.length});
+        });
+      } catch(error) {
+        if (String(error.message).includes("UNIQUE")) return send(res,409,{error:"invoice_number_exists"});
+        throw error;
+      }
+      return send(res,201,{id,studentId,invoiceNumber,totalAmount,status:"ISSUED",lines:preparedLines});
+    }
+    if (url.pathname === "/api/payments" && req.method === "GET") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:finance:read") && !hasPermission(session,"ums:finance:write")) return send(res,403,{error:"forbidden"});
+      const studentId = cleanText(url.searchParams.get("studentId"),64);
+      const clauses = ["p.institution_id=?"];
+      const args = [session.institution_id];
+      if (studentId) { clauses.push("p.student_id=?"); args.push(studentId); }
+      const scope = campusIdsFor(session);
+      if (scope !== null) {
+        if (!scope.length) clauses.push("1=0");
+        else { clauses.push("s.campus_id IN ("+scope.map(()=>"?").join(",")+")"); args.push(...scope); }
+      }
+      const rows = db.prepare("SELECT p.id,p.student_id,s.student_number,p.receipt_number,p.paid_on,p.amount,p.method,p.status,p.created_at FROM payments p JOIN students s ON s.institution_id=p.institution_id AND s.id=p.student_id WHERE "+clauses.join(" AND ")+" ORDER BY p.paid_on DESC,p.receipt_number LIMIT 500").all(...args);
+      return send(res,200,{items:rows});
+    }
+    if (url.pathname === "/api/payments" && req.method === "POST") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:finance:write")) return send(res,403,{error:"forbidden"});
+      const data = await readJson(req);
+      const studentId = cleanText(data.studentId,64);
+      const receiptNumber = cleanText(data.receiptNumber,48).toUpperCase();
+      const paidOn = cleanText(data.paidOn,10);
+      const amount = Number(data.amount);
+      const method = cleanText(data.method,24).toUpperCase();
+      const allocations = Array.isArray(data.allocations) ? data.allocations : [];
+      if (!studentId || !/^[A-Z0-9_-]{3,48}$/.test(receiptNumber) || !validDate(paidOn) || !Number.isSafeInteger(amount) || amount<=0 || !/^[A-Z0-9_-]{2,24}$/.test(method) || !allocations.length || allocations.length>50) return send(res,400,{error:"invalid_payment"});
+      const student = db.prepare("SELECT id,campus_id,status FROM students WHERE institution_id=? AND id=?").get(session.institution_id,studentId);
+      if (!student) return send(res,404,{error:"student_not_found"});
+      const scope = campusIdsFor(session);
+      if (scope !== null && (!student.campus_id || !scope.includes(student.campus_id))) return send(res,403,{error:"campus_scope_denied"});
+      const normalized = [];
+      let allocatedTotal = 0;
+      for (const item of allocations) {
+        const invoiceId = cleanText(item.invoiceId,64);
+        const allocationAmount = Number(item.amount);
+        if (!invoiceId || !Number.isSafeInteger(allocationAmount) || allocationAmount<=0 || !Number.isSafeInteger(allocatedTotal+allocationAmount)) return send(res,400,{error:"invalid_payment_allocation"});
+        if (normalized.some(x=>x.invoiceId===invoiceId)) return send(res,400,{error:"duplicate_invoice_allocation"});
+        normalized.push({invoiceId,amount:allocationAmount});
+        allocatedTotal += allocationAmount;
+      }
+      if (allocatedTotal!==amount) return send(res,400,{error:"payment_allocation_mismatch"});
+      const id = randomUUID();
+      try {
+        withTransaction(() => {
+          for (const allocation of normalized) {
+            const invoice = db.prepare("SELECT id,total_amount,status FROM invoices WHERE institution_id=? AND id=? AND student_id=?").get(session.institution_id,allocation.invoiceId,studentId);
+            if (!invoice || invoice.status==="VOID") throw new Error("invalid_payment_invoice");
+            const paid = db.prepare("SELECT COALESCE(SUM(pa.amount),0) AS total FROM payment_allocations pa JOIN payments p ON p.institution_id=pa.institution_id AND p.id=pa.payment_id WHERE pa.institution_id=? AND pa.invoice_id=? AND p.status='POSTED'").get(session.institution_id,invoice.id).total;
+            if (allocation.amount > invoice.total_amount-paid) throw new Error("invoice_balance_exceeded");
+          }
+          db.prepare("INSERT INTO payments(id,institution_id,student_id,receipt_number,paid_on,amount,method,status,received_by) VALUES(?,?,?,?,?,?,?,'POSTED',?)").run(id,session.institution_id,studentId,receiptNumber,paidOn,amount,method,session.id);
+          for (const allocation of normalized) db.prepare("INSERT INTO payment_allocations(institution_id,payment_id,invoice_id,amount) VALUES(?,?,?,?)").run(session.institution_id,id,allocation.invoiceId,allocation.amount);
+          for (const allocation of normalized) {
+            const paid = db.prepare("SELECT COALESCE(SUM(pa.amount),0) AS total FROM payment_allocations pa JOIN payments p ON p.institution_id=pa.institution_id AND p.id=pa.payment_id WHERE pa.institution_id=? AND pa.invoice_id=? AND p.status='POSTED'").get(session.institution_id,allocation.invoiceId).total;
+            const invoice = db.prepare("SELECT total_amount FROM invoices WHERE institution_id=? AND id=?").get(session.institution_id,allocation.invoiceId);
+            db.prepare("UPDATE invoices SET status=? WHERE institution_id=? AND id=?").run(paid>=invoice.total_amount ? "PAID" : "PART_PAID",session.institution_id,allocation.invoiceId);
+          }
+          audit(session,"payment.posted","payment",id,{studentId,receiptNumber,amount,method,allocations:normalized});
+        });
+      } catch(error) {
+        if (["invalid_payment_invoice","invoice_balance_exceeded"].includes(error.message)) return send(res,409,{error:error.message});
+        if (String(error.message).includes("UNIQUE")) return send(res,409,{error:"receipt_number_exists"});
+        throw error;
+      }
+      return send(res,201,{id,studentId,receiptNumber,paidOn,amount,method,status:"POSTED",allocations:normalized});
+    }
+    const paymentReverse = url.pathname.match(/^\/api\/payments\/([^/]+)\/reverse$/);
+    if (paymentReverse && req.method === "POST") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:finance:reverse")) return send(res,403,{error:"forbidden"});
+      const paymentId = decodeURIComponent(paymentReverse[1]);
+      const data = await readJson(req);
+      const reason = cleanText(data.reason,1000);
+      if (!reason) return send(res,400,{error:"reversal_reason_required"});
+      const payment = db.prepare("SELECT id,student_id,status,receipt_number,amount FROM payments WHERE institution_id=? AND id=?").get(session.institution_id,paymentId);
+      if (!payment) return send(res,404,{error:"payment_not_found"});
+      if (payment.status!=="POSTED") return send(res,409,{error:"payment_not_reversible"});
+      const scope = campusIdsFor(session);
+      const student = db.prepare("SELECT campus_id FROM students WHERE institution_id=? AND id=?").get(session.institution_id,payment.student_id);
+      if (scope !== null && (!student?.campus_id || !scope.includes(student.campus_id))) return send(res,403,{error:"campus_scope_denied"});
+      withTransaction(() => {
+        db.prepare("UPDATE payments SET status='REVERSED' WHERE institution_id=? AND id=? AND status='POSTED'").run(session.institution_id,paymentId);
+        const allocations = db.prepare("SELECT invoice_id FROM payment_allocations WHERE institution_id=? AND payment_id=?").all(session.institution_id,paymentId);
+        for (const allocation of allocations) {
+          const paid = db.prepare("SELECT COALESCE(SUM(pa.amount),0) AS total FROM payment_allocations pa JOIN payments p ON p.institution_id=pa.institution_id AND p.id=pa.payment_id WHERE pa.institution_id=? AND pa.invoice_id=? AND p.status='POSTED'").get(session.institution_id,allocation.invoice_id).total;
+          const invoice = db.prepare("SELECT total_amount FROM invoices WHERE institution_id=? AND id=?").get(session.institution_id,allocation.invoice_id);
+          db.prepare("UPDATE invoices SET status=? WHERE institution_id=? AND id=?").run(paid<=0 ? "ISSUED" : paid>=invoice.total_amount ? "PAID" : "PART_PAID",session.institution_id,allocation.invoice_id);
+        }
+        audit(session,"payment.reversed","payment",paymentId,{receiptNumber:payment.receipt_number,amount:payment.amount,reason});
+      });
+      return send(res,200,{id:paymentId,status:"REVERSED"});
+    }
     if (url.pathname === "/api/assessments" && req.method === "GET") {
       const session = sessionFor(req);
       if (!session) return send(res,401,{error:"unauthenticated"});
