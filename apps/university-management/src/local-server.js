@@ -343,7 +343,7 @@ const server = createServer(async (req, res) => {
     if (url.pathname === "/api/class-sessions" && req.method === "GET") {
       const session = sessionFor(req);
       if (!session) return send(res,401,{error:"unauthenticated"});
-      if (!hasPermission(session,"ums:offerings:manage") && !hasPermission(session,"ums:attendance:read") && !hasPermission(session,"ums:students:read")) return send(res,403,{error:"forbidden"});
+      if (!hasPermission(session,"ums:offerings:manage") && !hasPermission(session,"ums:attendance:read")) return send(res,403,{error:"forbidden"});
       const offeringId = cleanText(url.searchParams.get("offeringId"),64);
       if (!offeringId) return send(res,400,{error:"offering_required"});
       const offering = db.prepare("SELECT campus_id,lecturer_user_id FROM course_offerings WHERE institution_id=? AND id=?").get(session.institution_id,offeringId);
