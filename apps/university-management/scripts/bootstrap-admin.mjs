@@ -41,4 +41,4 @@ const tx = db.transaction(() => {
 });
 try { tx(); }
 finally { db.close(); }
-process.stdout.write("University administrator created. Institution: " + code + "; login: " + email + "\\n");
+process.stdout.write("University administrator created. Institution: " + code + "; login: " + email + "\n");
