@@ -25,6 +25,15 @@ async function token(claims = {}) {
   return data + "." + signature;
 }
 
+async function testPasswordHash(password) {
+  const salt = new Uint8Array(16).fill(7);
+  const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt, iterations: 310000, hash: "SHA-256" }, material, 256
+  ));
+  return "pbkdf2-sha256$310000$" + Buffer.from(salt).toString("base64url") + "$" + Buffer.from(bits).toString("base64url");
+}
+
 function mockDb({ rows = [], batchChanges = 1, permissions = ["garment:buyers:read", "garment:buyers:write", "garment:orders:write", "garment:orders:status", "garment:styles:write", "garment:suppliers:read", "garment:suppliers:write", "garment:materials:read", "garment:materials:write", "garment:warehouses:read", "garment:warehouses:write", "garment:inventory:read", "garment:inventory:write", "garment:production:read", "garment:production:write", "garment:qc:read", "garment:qc:write", "garment:packing:read", "garment:packing:write", "garment:shipments:read", "garment:shipments:write", "garment:procurement:read", "garment:procurement:write", "garment:bom:read", "garment:bom:write"], firstRows = {} } = {}) {
   const calls = [];
   return {
@@ -134,6 +143,27 @@ test("health endpoint is public and reports API status", async () => {
   const response = await handleGarmentApi(request("/api/v1/health"), {});
   assert.equal(response.status, 200);
   assert.equal((await response.json()).status, "ok");
+});
+
+test("forced password change verifies the temporary password, rotates sessions, and clears the requirement", async () => {
+  const db = mockDb({ firstRows: {
+    authUser: {
+      password_hash: await testPasswordHash("Temporary-Password-2026!"),
+      password_change_required: 1
+    }
+  } });
+  const response = await handleGarmentApi(request("/api/v1/auth/password/change", {
+    method: "POST", accessToken: await token(),
+    body: { current_password: "Temporary-Password-2026!", new_password: "New-Strong-Password-2026!" }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.ok(payload.access_token);
+  assert.equal(payload.user.password_change_required, false);
+  const batch = db.calls.find(call => call.operation === "batch");
+  assert.equal(batch.count, 2);
+  assert.match(batch.statements[0].sql, /password_change_required = 0/);
+  assert.match(batch.statements[1].sql, /UPDATE auth_sessions SET revoked_at/);
 });
 
 test("users with a required password change cannot access business APIs", async () => {
