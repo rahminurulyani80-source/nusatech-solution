@@ -132,6 +132,67 @@ async function updateOrganizationUserProfile(request, env, claims, targetId) {
   return json({ data: { id: targetId, email, full_name: fullName, branch_id: branchId } });
 }
 
+async function updateOrganizationUserRoles(request, env, claims, actorPermissions, targetId) {
+  const body = await request.json().catch(() => null);
+  if (!body || !Array.isArray(body.role_ids) || body.role_ids.length < 1 ||
+      body.role_ids.length > 20 || body.role_ids.some(id => !validText(id, 64)) ||
+      new Set(body.role_ids).size !== body.role_ids.length) {
+    return json({ error: "invalid_user_roles", message: "Pilih 1 sampai 20 peran yang unik." }, 422);
+  }
+  const target = await env.DB.prepare(
+    "SELECT id, email, full_name, is_active FROM users WHERE organization_id = ? AND id = ? LIMIT 1"
+  ).bind(claims.organization_id, targetId).first();
+  if (!target) return json({ error: "user_not_found" }, 404);
+
+  const placeholders = body.role_ids.map(() => "?").join(",");
+  const roleRows = await env.DB.prepare(
+    "SELECT id FROM roles WHERE organization_id = ? AND id IN (${placeholders})"
+  ).bind(claims.organization_id, ...body.role_ids).all();
+  const validRoleIds = new Set((roleRows.results || []).map(row => row.id));
+  if (validRoleIds.size !== body.role_ids.length) return json({ error: "role_not_found" }, 404);
+
+  const requestedPermissions = await env.DB.prepare(
+    "SELECT DISTINCT rp.permission_code FROM role_permissions rp WHERE rp.organization_id = ? AND rp.role_id IN (${placeholders})"
+  ).bind(claims.organization_id, ...body.role_ids).all();
+  const requested = (requestedPermissions.results || []).map(row => row.permission_code);
+  const allowed = new Set(actorPermissions || []);
+  if (requested.some(permission => !allowed.has(permission))) {
+    return json({ error: "role_assignment_forbidden" }, 403);
+  }
+
+  const currentRoles = await env.DB.prepare(
+    "SELECT role_id FROM user_roles WHERE organization_id = ? AND user_id = ? ORDER BY role_id"
+  ).bind(claims.organization_id, targetId).all();
+  const currentRoleIds = (currentRoles.results || []).map(row => row.role_id).sort();
+  const currentAdmin = await env.DB.prepare(
+    "SELECT EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.organization_id = ur.organization_id AND rp.role_id = ur.role_id WHERE ur.organization_id = ? AND ur.user_id = ? AND rp.permission_code = 'garment:users:manage') AS can_manage_users"
+  ).bind(claims.organization_id, targetId).first();
+  const nextIsAdmin = requested.includes("garment:users:manage");
+  if (target.is_active === 1 && Number(currentAdmin?.can_manage_users || 0) === 1 && !nextIsAdmin) {
+    const activeAdmins = await env.DB.prepare(
+      "SELECT COUNT(DISTINCT u.id) AS total FROM users u JOIN user_roles ur ON ur.organization_id = u.organization_id AND ur.user_id = u.id JOIN role_permissions rp ON rp.organization_id = ur.organization_id AND rp.role_id = ur.role_id WHERE u.organization_id = ? AND u.is_active = 1 AND rp.permission_code = 'garment:users:manage'"
+    ).bind(claims.organization_id).first();
+    if (Number(activeAdmins?.total || 0) <= 1) {
+      return json({ error: "last_active_administrator", message: "Peran ini akan menghapus administrator aktif terakhir." }, 409);
+    }
+  }
+
+  const nextRoleIds = [...body.role_ids].sort();
+  const statements = [
+    env.DB.prepare("DELETE FROM user_roles WHERE organization_id = ? AND user_id = ?")
+      .bind(claims.organization_id, targetId),
+    ...nextRoleIds.map(roleId => env.DB.prepare(
+      "INSERT INTO user_roles (organization_id, user_id, role_id) VALUES (?, ?, ?)"
+    ).bind(claims.organization_id, targetId, roleId)),
+    env.DB.prepare(
+      "INSERT INTO audit_logs (id, organization_id, branch_id, actor_user_id, action, entity_type, entity_id, before_json, after_json, request_id) VALUES (?, ?, ?, ?, 'USER_ROLES_UPDATED', 'user', ?, ?, ?, ?)"
+    ).bind(requestId(), claims.organization_id, claims.branch_id || null, claims.sub, targetId,
+      JSON.stringify({ role_ids: currentRoleIds }), JSON.stringify({ role_ids: nextRoleIds }), requestId())
+  ];
+  await env.DB.batch(statements);
+  return json({ data: { id: targetId, role_ids: nextRoleIds } });
+}
+
 async function updateOrganizationUserStatus(request, env, claims) {
   const body = await request.json().catch(() => null);
   if (!body || typeof body.is_active !== "boolean") return json({ error: "invalid_user_status" }, 422);
@@ -1272,6 +1333,13 @@ export async function handleGarmentApi(request, env) {
     const auth = await authenticate(request, env, "garment:users:manage");
     if (auth.error) return auth.error;
     try { return await createOrganizationUser(request, env, auth.claims, auth.permissions); }
+    catch { return json({ error: "internal_error", request_id: requestId() }, 500); }
+  }
+  const userRolesMatch = /^\/api\/v1\/garment\/users\/([^/]+)\/roles$/.exec(url.pathname);
+  if (userRolesMatch && method === "PATCH") {
+    const auth = await authenticate(request, env, "garment:users:manage");
+    if (auth.error) return auth.error;
+    try { return await updateOrganizationUserRoles(request, env, auth.claims, auth.permissions, userRolesMatch[1]); }
     catch { return json({ error: "internal_error", request_id: requestId() }, 500); }
   }
   const userProfileMatch = /^\/api\/v1\/garment\/users\/([^/]+)$/.exec(url.pathname);
