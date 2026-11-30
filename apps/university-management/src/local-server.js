@@ -300,6 +300,8 @@ const server = createServer(async (req, res) => {
       const scope = campusIdsFor(session);
       if (scope !== null && courseRows.some(row=>row.campus_id && !scope.includes(row.campus_id))) return send(res,403,{error:"campus_scope_denied"});
       if (scope !== null && courseRows.some(row=>!row.campus_id)) return send(res,403,{error:"campus_scope_required"});
+      const cycle = db.prepare("WITH RECURSIVE prerequisite_path(course_id) AS (SELECT prerequisite_course_id FROM course_prerequisites WHERE institution_id=? AND course_id=? UNION SELECT cp.prerequisite_course_id FROM course_prerequisites cp JOIN prerequisite_path pp ON cp.course_id=pp.course_id WHERE cp.institution_id=?) SELECT 1 AS found FROM prerequisite_path WHERE course_id=? LIMIT 1").get(session.institution_id,prerequisiteCourseId,session.institution_id,courseId);
+      if (cycle) return send(res,409,{error:"prerequisite_cycle"});
       try {
         db.prepare("INSERT INTO course_prerequisites(institution_id,course_id,prerequisite_course_id) VALUES(?,?,?)").run(session.institution_id,courseId,prerequisiteCourseId);
         audit(session,"course.prerequisite_added","course",courseId,{prerequisiteCourseId});
