@@ -242,6 +242,44 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
     const grades = await fetch(base + "/api/grades?offeringId="+encodeURIComponent(offering.id),{headers:{cookie}});
     assert.equal(grades.status,200);
     assert.equal((await grades.json()).items[0].score,88);
+    const feeStructureResponse = await fetch(base + "/api/fee-structures",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({code:"TUITION-2026",name:"Tuition Fee",programId:program.id,semesterId:academicYear.id,amount:250000})
+    });
+    assert.equal(feeStructureResponse.status,400);
+    const feeStructureValid = await fetch(base + "/api/fee-structures",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({code:"TUITION-2026",name:"Tuition Fee",programId:program.id,semesterId:offering.semesterId,amount:250000})
+    });
+    assert.equal(feeStructureValid.status,201);
+    const feeStructure = (await feeStructureValid.json()).item;
+    const invoiceResponse = await fetch(base + "/api/invoices",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({studentId:student.id,semesterId:offering.semesterId,invoiceNumber:"INV-2026-001",issuedOn:today,dueOn:yearCode+"-12-31",lines:[{feeStructureId:feeStructure.id,quantity:1}]})
+    });
+    assert.equal(invoiceResponse.status,201);
+    const invoice = await invoiceResponse.json();
+    assert.equal(invoice.totalAmount,250000);
+    const paymentResponse = await fetch(base + "/api/payments",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({studentId:student.id,receiptNumber:"RCPT-2026-001",paidOn:today,amount:100000,method:"TRANSFER",allocations:[{invoiceId:invoice.id,amount:100000}]})
+    });
+    assert.equal(paymentResponse.status,201);
+    const payment = await paymentResponse.json();
+    const invoiceList = await fetch(base + "/api/invoices?studentId="+encodeURIComponent(student.id),{headers:{cookie}});
+    assert.equal((await invoiceList.json()).items[0].status,"PART_PAID");
+    const reversedPayment = await fetch(base + "/api/payments/"+payment.id+"/reverse",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({reason:"Bank transfer was duplicated"})
+    });
+    assert.equal(reversedPayment.status,200);
+    const afterReversal = await fetch(base + "/api/invoices?studentId="+encodeURIComponent(student.id),{headers:{cookie}});
+    assert.equal((await afterReversal.json()).items[0].status,"ISSUED");
+    const fullPayment = await fetch(base + "/api/payments",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({studentId:student.id,receiptNumber:"RCPT-2026-002",paidOn:today,amount:250000,method:"TRANSFER",allocations:[{invoiceId:invoice.id,amount:250000}]})
+    });
+    assert.equal(fullPayment.status,201);
+    const paidInvoice = await fetch(base + "/api/invoices?studentId="+encodeURIComponent(student.id),{headers:{cookie}});
+    assert.equal((await paidInvoice.json()).items[0].status,"PAID");
+    const overpayment = await fetch(base + "/api/payments",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({studentId:student.id,receiptNumber:"RCPT-2026-003",paidOn:today,amount:1,method:"CASH",allocations:[{invoiceId:invoice.id,amount:1}]})
+    });
+    assert.equal(overpayment.status,409);
     const dropped = await fetch(base + "/api/course-registrations/"+registration.id+"/drop",{
       method:"POST",headers:csrfHeaders,body:"{}"
     });
