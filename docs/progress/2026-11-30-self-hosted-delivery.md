@@ -79,3 +79,11 @@ Roles below are responsibility labels, not independent employees or parallel age
 3. Install on the owner's target machine and verify service restart, persistent database, and same AUTH_SECRET persistence.
 4. Perform a real backup/restore drill on the target machine and record evidence.
 5. Replace/review the experimental Node SQLite API before any production use.
+
+
+## Follow-up verification — 30 November 2026 (latest code change)
+- Added regression assertions to `tests/garment/local-server.test.mjs` requiring the real local HTTP API to reject anonymous requests and malformed Bearer tokens with HTTP 401 before exposing buyer records.
+- Source commit: `dfd2469f4e8b577a6046baaa6bcbf79b3e7e9b1c`.
+- This is a test addition only. Its new assertions are **pending a fresh GitHub Actions run**; do not count them as passed until CI logs show the updated commit succeeded.
+- Prior verified baseline remains API/auth 76/76 and local workflow 1/1 in run [46327933426](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46327933426); schema/frontend run [46327933429](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46327933429) succeeded. The prior logs include the experimental `node:sqlite` warning.
+- No browser E2E or owner-machine installation was executed in this run. Garment remains PROSES.
