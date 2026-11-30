@@ -1007,3 +1007,16 @@ test("organization user administration prevents disabling the current administra
   assert.equal((await response.json()).error, "cannot_disable_self");
   assert.equal(db.calls.some(call => call.operation === "batch"), false);
 });
+
+test("organization can deactivate a non-admin while retaining its only active administrator", async () => {
+  const db = mockDb({ permissions: ["garment:users:manage"], firstRows: {
+    targetUser: { id: "user-2", email: "operator@example.test", full_name: "Operator", is_active: 1, can_manage_users: 0 },
+    activeAdmins: { total: 1 }
+  } });
+  const response = await handleGarmentApi(request("/api/v1/garment/users/user-2/status", {
+    method: "PATCH", accessToken: await token(), body: { is_active: false }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 200);
+  const batch = db.calls.find(call => call.operation === "batch");
+  assert.equal(batch.statements[0].values[6], 0, "non-admin target must not require a second active administrator");
+});
