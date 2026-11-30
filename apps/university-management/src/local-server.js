@@ -229,10 +229,24 @@ const server = createServer(async (req, res) => {
       if (!session) return send(res,401,{error:"unauthenticated"});
       if (!hasPermission(session,"ums:courses:manage") && !hasPermission(session,"ums:offerings:manage") && !hasPermission(session,"ums:students:read")) return send(res,403,{error:"forbidden"});
       const programId = cleanText(url.searchParams.get("programId"),64);
+      const scope = campusIdsFor(session);
       const clauses = ["c.institution_id=?","c.is_active=1"];
       const args = [session.institution_id];
-      if (programId) { clauses.push("(c.program_id=? OR c.program_id IS NULL)"); args.push(programId); }
-      const rows = db.prepare("SELECT c.id,c.program_id,c.code,c.name,c.credit_units,c.description FROM courses c WHERE "+clauses.join(" AND ")+" ORDER BY c.code").all(...args);
+      if (programId) {
+        const program = db.prepare("SELECT f.campus_id FROM programs p JOIN departments d ON d.institution_id=p.institution_id AND d.id=p.department_id JOIN faculties f ON f.institution_id=d.institution_id AND f.id=d.faculty_id WHERE p.institution_id=? AND p.id=?").get(session.institution_id,programId);
+        if (!program) return send(res,400,{error:"invalid_program"});
+        if (scope !== null && program.campus_id && !scope.includes(program.campus_id)) return send(res,403,{error:"campus_scope_denied"});
+        clauses.push("(c.program_id=? OR c.program_id IS NULL)");
+        args.push(programId);
+      }
+      if (scope !== null) {
+        if (!scope.length) clauses.push("c.program_id IS NULL");
+        else {
+          clauses.push("(c.program_id IS NULL OR f.campus_id IS NULL OR f.campus_id IN ("+scope.map(()=>"?").join(",")+"))");
+          args.push(...scope);
+        }
+      }
+      const rows = db.prepare("SELECT c.id,c.program_id,c.code,c.name,c.credit_units,c.description FROM courses c LEFT JOIN programs p ON p.institution_id=c.institution_id AND p.id=c.program_id LEFT JOIN departments d ON d.institution_id=p.institution_id AND d.id=p.department_id LEFT JOIN faculties f ON f.institution_id=d.institution_id AND f.id=d.faculty_id WHERE "+clauses.join(" AND ")+" ORDER BY c.code").all(...args);
       return send(res,200,{items:rows});
     }
     if (url.pathname === "/api/courses" && req.method === "POST") {
@@ -268,8 +282,11 @@ const server = createServer(async (req, res) => {
       const courseId = cleanText(data.courseId,64);
       const prerequisiteCourseId = cleanText(data.prerequisiteCourseId,64);
       if (!courseId || !prerequisiteCourseId || courseId===prerequisiteCourseId) return send(res,400,{error:"invalid_prerequisite"});
-      const exists = db.prepare("SELECT COUNT(*) AS n FROM courses WHERE institution_id=? AND id IN (?,?)").get(session.institution_id,courseId,prerequisiteCourseId).n;
-      if (exists!==2) return send(res,400,{error:"invalid_course"});
+      const courseRows = db.prepare("SELECT c.id,f.campus_id FROM courses c LEFT JOIN programs p ON p.institution_id=c.institution_id AND p.id=c.program_id LEFT JOIN departments d ON d.institution_id=p.institution_id AND d.id=p.department_id LEFT JOIN faculties f ON f.institution_id=d.institution_id AND f.id=d.faculty_id WHERE c.institution_id=? AND c.id IN (?,?)").all(session.institution_id,courseId,prerequisiteCourseId);
+      if (courseRows.length!==2) return send(res,400,{error:"invalid_course"});
+      const scope = campusIdsFor(session);
+      if (scope !== null && courseRows.some(row=>row.campus_id && !scope.includes(row.campus_id))) return send(res,403,{error:"campus_scope_denied"});
+      if (scope !== null && courseRows.some(row=>!row.campus_id)) return send(res,403,{error:"campus_scope_required"});
       try {
         db.prepare("INSERT INTO course_prerequisites(institution_id,course_id,prerequisite_course_id) VALUES(?,?,?)").run(session.institution_id,courseId,prerequisiteCourseId);
         audit(session,"course.prerequisite_added","course",courseId,{prerequisiteCourseId});
