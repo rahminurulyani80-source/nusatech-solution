@@ -251,7 +251,12 @@ export async function changePassword(request, env) {
     ).bind(passwordHash, claims.organization_id, claims.sub),
     env.DB.prepare(
       "UPDATE auth_sessions SET revoked_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE organization_id = ? AND user_id = ? AND revoked_at IS NULL"
-    ).bind(claims.organization_id, claims.sub)
+    ).bind(claims.organization_id, claims.sub),
+    env.DB.prepare(
+      "INSERT INTO audit_logs (id, organization_id, branch_id, actor_user_id, action, entity_type, entity_id, before_json, after_json, request_id) SELECT ?, ?, ?, ?, 'USER_PASSWORD_CHANGED', 'user', ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE organization_id = ? AND id = ? AND password_hash = ? AND password_change_required = 0)"
+    ).bind(crypto.randomUUID(), claims.organization_id, user.branch_id || null, claims.sub, claims.sub,
+      JSON.stringify({ password_change_required: true }), JSON.stringify({ password_change_required: false }),
+      crypto.randomUUID(), claims.organization_id, claims.sub, passwordHash)
   ]);
   if (Number(results?.[0]?.meta?.changes || 0) !== 1) return json({ error: "password_change_conflict" }, 409);
   const updatedUser = { ...user, password_hash: passwordHash, password_change_required: 0, auth_token_version: Number(user.auth_token_version || 0) + 1 };
