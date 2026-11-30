@@ -66,7 +66,7 @@ The test suite uses a temporary SQLite database and exercises schema constraints
 - Keep the listener on loopback. Do not expose port 8788 directly to the public internet.
 - Use institution-managed VPN/firewall and HTTPS reverse proxy only after a separate deployment/security review.
 - Restrict filesystem permissions on `var/university`; back up the database only when the application is stopped or using a verified SQLite backup procedure.
-- No backup/restore drill, password recovery delivery, full role/campus authorization, admission-to-graduation workflows, or production security review is claimed complete yet.
+- No owner-machine backup/restore drill, password recovery delivery, complete role/campus authorization review, admission-to-graduation browser E2E, or independent production security review is claimed complete yet.
 - Do not enter real student, employee, financial, or confidential data until all acceptance gates in [REQUIREMENTS.md](REQUIREMENTS.md) have passed.
 
 ## 6. Local database backup and restore
