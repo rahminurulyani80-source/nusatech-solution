@@ -35,7 +35,6 @@ db.exec(await readFile(resolve(ROOT, "seeders/0001_permissions.sql"), "utf8"));
 
 const mime = { ".html":"text/html; charset=utf-8", ".js":"text/javascript; charset=utf-8", ".css":"text/css; charset=utf-8", ".svg":"image/svg+xml", ".png":"image/png" };
 const hash = value => createHash("sha256").update(value).digest("hex");
-const failures = new Map();
 const send = (res, status, payload, headers = {}) => {
   res.writeHead(status, {
     "content-type":"application/json; charset=utf-8",
@@ -121,9 +120,12 @@ const server = createServer(async (req, res) => {
       const institutionCode = String(data.institutionCode || "").trim().toUpperCase();
       const email = String(data.email || "").trim().toLowerCase();
       const password = typeof data.password === "string" ? data.password : "";
-      const key = String(req.socket.remoteAddress || "unknown") + ":" + institutionCode + ":" + email;
-      const attempt = failures.get(key) || { count:0, until:0 };
-      if (attempt.until > Date.now()) return send(res, 429, { error:"too_many_attempts" }, { "retry-after":String(Math.ceil((attempt.until-Date.now())/1000)) });
+      const key = hash(String(req.socket.remoteAddress || "unknown") + ":" + institutionCode + ":" + email);
+      const attempt = db.prepare("SELECT failure_count,locked_until FROM login_rate_limits WHERE key_hash=?").get(key);
+      const now = Date.now();
+      const lockedUntil = attempt?.locked_until ? Date.parse(attempt.locked_until) : 0;
+      if (lockedUntil > now) return send(res, 429, { error:"too_many_attempts" }, { "retry-after":String(Math.ceil((lockedUntil-now)/1000)) });
+      if (attempt?.locked_until && lockedUntil <= now) db.prepare("DELETE FROM login_rate_limits WHERE key_hash=?").run(key);
       if (!institutionCode || !email || !password || password.length > 1024) return send(res, 400, { error:"invalid_credentials" });
       const user = db.prepare(`SELECT u.*,i.code AS institution_code,i.name AS institution_name
         FROM users u JOIN institutions i ON i.id=u.institution_id
@@ -138,12 +140,16 @@ const server = createServer(async (req, res) => {
         } catch { valid = false; }
       }
       if (!valid) {
-        attempt.count += 1;
-        if (attempt.count >= 5) { attempt.count = 0; attempt.until = Date.now() + 15 * 60 * 1000; }
-        failures.set(key, attempt);
+        const nextCount = (attempt?.failure_count || 0) + 1;
+        const lockUntil = nextCount >= 5 ? new Date(now + 15 * 60 * 1000).toISOString() : null;
+        db.prepare(`INSERT INTO login_rate_limits(key_hash,failure_count,locked_until,updated_at)
+          VALUES(?,?,?,CURRENT_TIMESTAMP)
+          ON CONFLICT(key_hash) DO UPDATE SET failure_count=excluded.failure_count,locked_until=excluded.locked_until,updated_at=CURRENT_TIMESTAMP`)
+          .run(key, lockUntil ? 0 : nextCount, lockUntil);
+        db.prepare("DELETE FROM login_rate_limits WHERE updated_at < datetime('now','-30 days')").run();
         return send(res, 401, { error:"invalid_credentials" });
       }
-      failures.delete(key);
+      db.prepare("DELETE FROM login_rate_limits WHERE key_hash=?").run(key);
       const token = randomBytes(32).toString("base64url");
       const csrf = randomBytes(32).toString("base64url");
       const sessionId = randomBytes(16).toString("hex");
