@@ -1,20 +1,42 @@
 # University Management
 
-University Management is the active next product in the fixed Nusatech 40-application portfolio. Development is local/on-premises first; source, schema, tests and documentation stay in this repository. No cloud deployment or production data is in scope.
+University Management is the active next product in the Nusatech portfolio. Development is local/on-premises first; source, schema, tests and documentation stay in this repository. No cloud deployment or production data is in scope.
 
 ## Product scope
-A multi-campus university information system covering admissions, student records, academic structure, course catalog, semester planning, course registration, class schedules, attendance, assessment/grades, tuition invoices/payments, academic transcripts, graduation clearance and operational reporting. Library, dormitory, research/thesis and alumni workflows are planned extensions, not implemented claims.
+A multi-campus university information system covering admissions, student records, academic structure, course catalog, semester planning, course registration, class schedules, attendance, assessment/grades, tuition invoices/payments, academic transcripts, graduation clearance and operational reporting. Library, dormitory, research/thesis and alumni workflows are later extensions.
 
 ## Current status
-**PROSES — foundation implementation.** The initial relational schema and product requirements are established. This is not yet a usable or production-ready application.
+**PROSES — foundation and authentication implementation. NOT production-ready.**
 
-## Runtime target
-- Node.js 22.13+ for the local self-hosted runtime.
-- Dedicated SQLite database stored on the institution's own server/workstation.
+Implemented in the repository:
+- Institution-scoped relational schema with composite foreign keys for cross-institution integrity.
+- Academic structure, admissions, students, courses, semesters, offerings, enrollment, attendance, grades, invoices, payments and audit-log base tables.
+- Ordered schema migrations and deterministic permission seeding.
+- Local SQLite server, health endpoint, responsive sign-in screen, scrypt password verification, HttpOnly session cookie, CSRF-protected logout, and first-administrator bootstrap.
+- Automated schema and authentication lifecycle tests plus GitHub Actions workflow.
+
+Still required before operational use:
+- Server-side role/permission and campus-scope enforcement for every business API.
+- Complete CRUD and transaction-safe business workflows for all MVP modules.
+- Password recovery delivery, account administration, MFA policy and security review.
+- Browser E2E across admissions through graduation and finance reconciliation.
+- Verified clean-machine installation and database backup/restore drill.
+- Accessibility, privacy/retention, performance and operational acceptance.
+
+## Runtime
+- Node.js 22.13+ with built-in `node:sqlite`.
+- SQLite database stored locally at `var/university/university.sqlite` by default.
+- Default listener is loopback `127.0.0.1:8788`.
 - Secrets supplied through environment variables; never commit secrets or real student data.
-- Default bind should be loopback; LAN exposure requires institution-managed firewall/VPN.
+- Never expose the local server publicly or use real records before all acceptance gates pass.
 
-Runtime, authentication, API, responsive UI, migration runner, seeders, automated tests, backup/restore and installation guide remain delivery work. Do not use the Garment database or mix application schemas.
+## Start and test
 
-## Acceptance gates
-See docs/REQUIREMENTS.md. University Management remains PROSES until every required workflow, security boundary, migration, automated test, clean installation and backup/restore check is evidenced.
+See [Local installation](docs/LOCAL-INSTALLATION.md).
+
+```sh
+npm run start:university
+npm run test:university
+```
+
+See [Requirements and acceptance criteria](docs/REQUIREMENTS.md). University Management remains **PROSES** until every required workflow, security boundary, automated test, clean installation and backup/restore check is evidenced.
