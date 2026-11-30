@@ -6,7 +6,7 @@ University Management is the active next product in the Nusatech portfolio. Deve
 A multi-campus university information system covering admissions, student records, academic structure, course catalog, semester planning, course registration, class schedules, attendance, assessment/grades, tuition invoices/payments, academic transcripts, graduation clearance and operational reporting. Library, dormitory, research/thesis and alumni workflows are later extensions.
 
 ## Current status
-**PROSES — foundation and authentication implementation. NOT production-ready.**
+**PROSES — core API foundation and initial administration UI. NOT production-ready.**
 
 Implemented in the repository:
 - Institution-scoped relational schema with composite foreign keys for cross-institution integrity.
@@ -16,9 +16,9 @@ Implemented in the repository:
 - Automated schema and authentication lifecycle tests plus GitHub Actions workflow.
 
 Still required before operational use:
-- Server-side role/permission and campus-scope enforcement for every business API.
+- Independent authorization and tenant/campus-scope verification for every business API.
 - Complete CRUD and transaction-safe business workflows for all MVP modules.
-- Password recovery delivery, account administration, MFA policy and security review.
+- Password recovery delivery, full role/session administration, MFA policy and independent security review.
 - Browser E2E across admissions through graduation and finance reconciliation.
 - Verified clean-machine installation and database backup/restore drill.
 - Accessibility, privacy/retention, performance and operational acceptance.
