@@ -1,6 +1,6 @@
 # University Management — implementation status
 
-Updated: 2026-11-30
+Updated: 2026-12-01
 
 ## Verified repository implementation
 
@@ -25,12 +25,17 @@ Updated: 2026-11-30
 - [x] Weighted transcript calculation from approved/locked grades; graduation clearance tracking, credit/balance/clearance eligibility checks and audited graduation approval.
 - [x] Student listing and course registration/add-drop APIs with prerequisite, registration-window, capacity and timetable validation.
 - [x] Audit entries for campus/academic structure and admission mutations.
-- [x] Responsive local sign-in and initial administration/admissions UI, including scoped user listing, account creation with role/campus assignment, and account disable/session revocation.
+- [x] Responsive local sign-in and initial administration/admissions UI, including scoped user listing, account creation with role/campus assignment, account disable/session revocation, student profile editing, guardian management and audited student status changes.
 - [x] Automated test source for schema, auth/session lifecycle, tenant boundary, admissions, student conversion/listing, prerequisite-gated registration, attendance record/correction, assessment weight limits, grade approval/locking, fee structures, invoice/payment allocation, reversal and balance recalculation, weighted transcript, graduation clearance/eligibility/approval, fresh first-admin bootstrap, and backup/restore.
 - [x] Local database backup and restore scripts with integrity checks and pre-restore safety copy.
 - [x] Local installation and operating guide; local database paths excluded from Git.
 
 ## Latest automated verification — 2026-12-01
+
+- Commit: `1af9923631a883bdc4f05a1000e05dc22c6373ca`.
+- GitHub Actions run: https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46502847000 — completed / success.
+- Added student profile, guardian and student-status administration UI. Access is gated by `ums:students:read` / `ums:students:write`; server-side tenant and campus scope checks remain authoritative.
+- Fixed permission restoration when an existing login session is resumed after page reload, so authorized administration panels remain visible only to users with their server-issued permissions.
 
 - Commit: `4fa8034c8f2faf3870ff316f140ab3a79939eca0`.
 - GitHub Actions run: https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46501069648 — completed / success.
@@ -67,7 +72,7 @@ Updated: 2026-11-30
 - [x] Initial user administration UI for listing, creation with role/campus assignment, and account disable/session revocation.
 - [x] Private applicant document upload/download with generated storage keys, MIME/signature/size validation, scoped access and audit-backed review status.
 - [ ] Configurable document checklist rules and complete admission decision history UI.
-- [ ] Student profile maintenance, guardian records, status transitions and student portal.
+- [x] Initial student profile editing, guardian creation/activation and audited student status-change UI. Student self-service portal and consent/privacy controls remain pending.
 - [x] Prerequisite completion enforcement and recursive cycle prevention.
 - [ ] Full curriculum management and lecturer/staff records/assignment UI.
 - [x] Scoped lecturer assignment API and lecturer/room timetable conflict checks with integration coverage.
