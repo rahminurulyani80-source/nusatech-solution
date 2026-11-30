@@ -207,6 +207,8 @@ async function loadWorkspace() {
     const canSeeDashboard = currentPermissions.includes("ums:reports:read");
     const canSeeAudit = currentPermissions.includes("ums:audit:read");
     $("dashboard-card").hidden = !canSeeDashboard && !canSeeAudit;
+    $("export-students").hidden = !(canSeeDashboard && (currentPermissions.includes("ums:students:read") || currentPermissions.includes("ums:students:write")));
+    $("export-invoices").hidden = !(canSeeDashboard && currentPermissions.includes("ums:finance:read"));
     if (canSeeDashboard) await loadDashboard();
     if (canSeeAudit) await loadAuditLogs();
     if (!canSeeAudit) $("audit-log-list").replaceChildren();
