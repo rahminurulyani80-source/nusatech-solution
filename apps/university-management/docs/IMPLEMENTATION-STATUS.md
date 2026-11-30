@@ -25,12 +25,18 @@ Updated: 2026-12-01
 - [x] Weighted transcript calculation from approved/locked grades; graduation clearance tracking, credit/balance/clearance eligibility checks and audited graduation approval.
 - [x] Student listing and course registration/add-drop APIs with prerequisite, registration-window, capacity and timetable validation.
 - [x] Audit entries for campus/academic structure and admission mutations.
-- [x] Responsive local sign-in and initial administration/admissions UI, including scoped user listing, account creation with role/campus assignment, account disable/session revocation, student profile editing, guardian management, audited student status changes and lecturer assignment.
+- [x] Permission-checked dashboard summary and audit-log read APIs with institution/campus scoping.
+- [x] Responsive local sign-in and initial administration/admissions UI, including scoped user listing, account creation with role/campus assignment, account disable/session revocation, student profile editing, guardian management, audited student status changes, lecturer assignment, operational dashboard and recent audit activity.
 - [x] Automated test source for schema, auth/session lifecycle, tenant boundary, admissions, student conversion/listing, prerequisite-gated registration, attendance record/correction, assessment weight limits, grade approval/locking, fee structures, invoice/payment allocation, reversal and balance recalculation, weighted transcript, graduation clearance/eligibility/approval, fresh first-admin bootstrap, and backup/restore.
 - [x] Local database backup and restore scripts with integrity checks and pre-restore safety copy.
 - [x] Local installation and operating guide; local database paths excluded from Git.
 
 ## Latest automated verification — 2026-12-01
+
+- Commit: `4180c5e308c78244316563b6d09629eaa7e28e63`.
+- GitHub Actions run: https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46503392991 — completed / success.
+- Added integration assertions for dashboard metrics, audit-log retrieval and HTTP 403 enforcement for users without report/audit permissions.
+- Dashboard finance figures are returned only to users with `ums:finance:read`; audit records are limited to the institution and granted campus scope.
 
 - Commit: `f59d63913ed473e4cd81d1cf1f8b02e614d028a7`.
 - GitHub Actions run: https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46503034866 — completed / success.
@@ -86,7 +92,7 @@ Updated: 2026-12-01
 - [x] Initial assessment creation, grade entry/submission/approval/locking, transactional weight cap and audit history. Post-lock correction workflow and transcript calculation remain pending.
 - [x] Fee structures, invoice lines, payment allocation, outstanding balance and audited payment reversal. Refund workflow and bank/payment reconciliation remain pending.
 - [x] Initial graduation clearance tracking, eligibility checks (completed credits, final grades, outstanding balance and clearances) and audited graduation approval. Configurable graduation policies and browser E2E remain pending.
-- [ ] Dashboards, scoped CSV/PDF exports, operational logs and backup retention automation.
+- [x] Initial scoped dashboard and recent audit-log panel/API; finance metrics are permission-gated and audit reads are campus-scoped. Scoped CSV/PDF exports, fuller operational logs and backup retention automation remain pending.
 - [ ] Password recovery workflow, administrator session management UI, session revocation controls and further hardening.
 - [x] Persistent database-backed login rate limiting; five failed attempts trigger a 15-minute lock and return HTTP 429.
 
