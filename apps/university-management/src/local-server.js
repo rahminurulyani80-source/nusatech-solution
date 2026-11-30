@@ -718,6 +718,89 @@ const server = createServer(async (req, res) => {
         throw error;
       }
     }
+    if (url.pathname === "/api/transcripts" && req.method === "GET") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:grades:read") && !hasPermission(session,"ums:students:read")) return send(res,403,{error:"forbidden"});
+      const studentId = cleanText(url.searchParams.get("studentId"),64);
+      if (!studentId) return send(res,400,{error:"student_required"});
+      const student = db.prepare("SELECT id,campus_id FROM students WHERE institution_id=? AND id=?").get(session.institution_id,studentId);
+      if (!student) return send(res,404,{error:"student_not_found"});
+      const scope = campusIdsFor(session);
+      if (scope !== null && (!student.campus_id || !scope.includes(student.campus_id))) return send(res,403,{error:"campus_scope_denied"});
+      const rows = db.prepare("SELECT e.id AS enrollment_id,c.id AS course_id,c.code AS course_code,c.name AS course_name,c.credit_units,s.code AS semester_code,COALESCE(SUM(a.weight_percent),0) AS total_weight,COALESCE(SUM(CASE WHEN g.status IN ('APPROVED','LOCKED') THEN (g.score/a.max_score)*a.weight_percent ELSE 0 END),0) AS earned_weight,COUNT(a.id) AS assessment_count,SUM(CASE WHEN g.status IN ('APPROVED','LOCKED') THEN 1 ELSE 0 END) AS graded_count FROM enrollments e JOIN course_offerings o ON o.institution_id=e.institution_id AND o.id=e.offering_id JOIN courses c ON c.institution_id=o.institution_id AND c.id=o.course_id JOIN semesters s ON s.institution_id=o.institution_id AND s.id=o.semester_id LEFT JOIN assessments a ON a.institution_id=o.institution_id AND a.offering_id=o.id LEFT JOIN grades g ON g.institution_id=a.institution_id AND g.assessment_id=a.id AND g.student_id=e.student_id WHERE e.institution_id=? AND e.student_id=? AND e.status='COMPLETED' GROUP BY e.id,c.id,c.code,c.name,c.credit_units,s.code ORDER BY s.code,c.code").all(session.institution_id,studentId);
+      const items = rows.map(row => {
+        const final = row.assessment_count>0 && row.graded_count===row.assessment_count && row.total_weight>=99.999;
+        return {enrollmentId:row.enrollment_id,courseId:row.course_id,courseCode:row.course_code,courseName:row.course_name,creditUnits:row.credit_units,semesterCode:row.semester_code,totalWeight:Number(row.total_weight),finalPercent:final ? Math.round(Number(row.earned_weight)*100)/100 : null,gradeStatus:final ? "FINAL" : "INCOMPLETE"};
+      });
+      return send(res,200,{studentId,items});
+    }
+    if (url.pathname === "/api/graduation/clearances" && req.method === "GET") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:students:read") && !hasPermission(session,"ums:students:write")) return send(res,403,{error:"forbidden"});
+      const studentId = cleanText(url.searchParams.get("studentId"),64);
+      if (!studentId) return send(res,400,{error:"student_required"});
+      const student = db.prepare("SELECT campus_id FROM students WHERE institution_id=? AND id=?").get(session.institution_id,studentId);
+      if (!student) return send(res,404,{error:"student_not_found"});
+      const scope = campusIdsFor(session);
+      if (scope !== null && (!student.campus_id || !scope.includes(student.campus_id))) return send(res,403,{error:"campus_scope_denied"});
+      const items = db.prepare("SELECT id,student_id,clearance_type,status,note,updated_by,updated_at FROM graduation_clearances WHERE institution_id=? AND student_id=? ORDER BY clearance_type").all(session.institution_id,studentId);
+      return send(res,200,{items});
+    }
+    if (url.pathname === "/api/graduation/clearances" && req.method === "POST") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:students:write")) return send(res,403,{error:"forbidden"});
+      const data = await readJson(req);
+      const studentId = cleanText(data.studentId,64);
+      const clearanceType = cleanText(data.clearanceType,24).toUpperCase();
+      const status = cleanText(data.status,16).toUpperCase();
+      const note = cleanText(data.note,1000);
+      if (!studentId || !["ACADEMIC","FINANCE","LIBRARY"].includes(clearanceType) || !["PENDING","CLEARED","WAIVED"].includes(status)) return send(res,400,{error:"invalid_graduation_clearance"});
+      const student = db.prepare("SELECT campus_id FROM students WHERE institution_id=? AND id=?").get(session.institution_id,studentId);
+      if (!student) return send(res,404,{error:"student_not_found"});
+      const scope = campusIdsFor(session);
+      if (scope !== null && (!student.campus_id || !scope.includes(student.campus_id))) return send(res,403,{error:"campus_scope_denied"});
+      const existing = db.prepare("SELECT id,status,note FROM graduation_clearances WHERE institution_id=? AND student_id=? AND clearance_type=?").get(session.institution_id,studentId,clearanceType);
+      const id = existing?.id || randomUUID();
+      withTransaction(() => {
+        if (existing) db.prepare("UPDATE graduation_clearances SET status=?,note=?,updated_by=?,updated_at=CURRENT_TIMESTAMP WHERE institution_id=? AND id=?").run(status,note || null,session.id,session.institution_id,id);
+        else db.prepare("INSERT INTO graduation_clearances(id,institution_id,student_id,clearance_type,status,note,updated_by) VALUES(?,?,?,?,?,?,?)").run(id,session.institution_id,studentId,clearanceType,status,note || null,session.id);
+        audit(session,"graduation.clearance_"+status.toLowerCase(),"graduation_clearance",id,{studentId,clearanceType,before:existing ? {status:existing.status,note:existing.note} : null,after:{status,note}});
+      });
+      return send(res,existing ? 200 : 201,{id,studentId,clearanceType,status,note});
+    }
+    const graduationEligibility = url.pathname.match(/^\/api\/graduation\/([^/]+)\/eligibility$/);
+    const graduationApprove = url.pathname.match(/^\/api\/graduation\/([^/]+)\/approve$/);
+    if ((graduationEligibility && req.method==="GET") || (graduationApprove && req.method==="POST")) {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:students:read") && !hasPermission(session,"ums:students:write")) return send(res,403,{error:"forbidden"});
+      if (graduationApprove && !hasPermission(session,"ums:students:write")) return send(res,403,{error:"forbidden"});
+      const studentId = decodeURIComponent((graduationEligibility || graduationApprove)[1]);
+      const student = db.prepare("SELECT s.id,s.campus_id,s.status,p.default_credits FROM students s JOIN programs p ON p.institution_id=s.institution_id AND p.id=s.program_id WHERE s.institution_id=? AND s.id=?").get(session.institution_id,studentId);
+      if (!student) return send(res,404,{error:"student_not_found"});
+      const scope = campusIdsFor(session);
+      if (scope !== null && (!student.campus_id || !scope.includes(student.campus_id))) return send(res,403,{error:"campus_scope_denied"});
+      const completedCredits = db.prepare("SELECT COALESCE(SUM(c.credit_units),0) AS total FROM enrollments e JOIN course_offerings o ON o.institution_id=e.institution_id AND o.id=e.offering_id JOIN courses c ON c.institution_id=o.institution_id AND c.id=o.course_id WHERE e.institution_id=? AND e.student_id=? AND e.status='COMPLETED'").get(session.institution_id,studentId).total;
+      const outstandingBalance = db.prepare("SELECT COALESCE(SUM(CASE WHEN i.total_amount-COALESCE(p.paid_total,0)>0 THEN i.total_amount-COALESCE(p.paid_total,0) ELSE 0 END),0) AS balance FROM invoices i LEFT JOIN (SELECT pa.institution_id,pa.invoice_id,SUM(pa.amount) AS paid_total FROM payment_allocations pa JOIN payments p ON p.institution_id=pa.institution_id AND p.id=pa.payment_id WHERE p.status='POSTED' GROUP BY pa.institution_id,pa.invoice_id) p ON p.institution_id=i.institution_id AND p.invoice_id=i.id WHERE i.institution_id=? AND i.student_id=? AND i.status<>'VOID'").get(session.institution_id,studentId).balance;
+      const requiredClearances = ["ACADEMIC","FINANCE","LIBRARY"];
+      const clearances = db.prepare("SELECT clearance_type,status FROM graduation_clearances WHERE institution_id=? AND student_id=?").all(session.institution_id,studentId);
+      const clearanceMap = Object.fromEntries(clearances.map(item=>[item.clearance_type,item.status]));
+      const missingClearances = requiredClearances.filter(type=>!["CLEARED","WAIVED"].includes(clearanceMap[type]));
+      const transcriptRows = db.prepare("SELECT e.id,COALESCE(SUM(a.weight_percent),0) AS total_weight,COUNT(a.id) AS assessment_count,SUM(CASE WHEN g.status IN ('APPROVED','LOCKED') THEN 1 ELSE 0 END) AS graded_count FROM enrollments e JOIN course_offerings o ON o.institution_id=e.institution_id AND o.id=e.offering_id LEFT JOIN assessments a ON a.institution_id=o.institution_id AND a.offering_id=o.id LEFT JOIN grades g ON g.institution_id=a.institution_id AND g.assessment_id=a.id AND g.student_id=e.student_id WHERE e.institution_id=? AND e.student_id=? AND e.status='COMPLETED' GROUP BY e.id").all(session.institution_id,studentId);
+      const incompleteCourses = transcriptRows.filter(row=>row.assessment_count===0 || row.graded_count!==row.assessment_count || row.total_weight<99.999).length;
+      const eligible = student.status==="ACTIVE" && completedCredits>=student.default_credits && outstandingBalance===0 && missingClearances.length===0 && incompleteCourses===0 && transcriptRows.length>0;
+      const result = {studentId,eligible,studentStatus:student.status,completedCredits,requiredCredits:student.default_credits,outstandingBalance,missingClearances,incompleteCourses};
+      if (graduationEligibility) return send(res,200,result);
+      if (!eligible) return send(res,409,{error:"graduation_requirements_not_met",...result});
+      withTransaction(() => {
+        db.prepare("UPDATE students SET status='GRADUATED' WHERE institution_id=? AND id=? AND status='ACTIVE'").run(session.institution_id,studentId);
+        audit(session,"student.graduated","student",studentId,result);
+      });
+      return send(res,200,{...result,studentStatus:"GRADUATED"});
+    }
     if (url.pathname === "/api/fee-structures" && req.method === "GET") {
       const session = sessionFor(req);
       if (!session) return send(res,401,{error:"unauthenticated"});
