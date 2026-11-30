@@ -104,6 +104,36 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
     });
     assert.equal(programResponse.status,201);
     const program = (await programResponse.json()).item;
+    const invalidYear = await fetch(base + "/api/academic-years",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({code:"BADYEAR",name:"Invalid Year",startsOn:"2026-02-30",endsOn:"2027-06-30"})
+    });
+    assert.equal(invalidYear.status,400);
+    const yearResponse = await fetch(base + "/api/academic-years",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({code:"2026-2027",name:"Academic Year 2026/2027",startsOn:"2026-07-01",endsOn:"2027-06-30"})
+    });
+    assert.equal(yearResponse.status,201);
+    const year = (await yearResponse.json()).item;
+    const semesterResponse = await fetch(base + "/api/semesters",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({academicYearId:year.id,code:"ODD",name:"Odd Semester",startsOn:"2026-07-01",endsOn:"2026-12-31",registrationOpensOn:"2026-06-01",registrationClosesOn:"2026-06-30"})
+    });
+    assert.equal(semesterResponse.status,201);
+    const courseResponse = await fetch(base + "/api/courses",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({programId:program.id,code:"CS101",name:"Introduction to Computing",creditUnits:3})
+    });
+    assert.equal(courseResponse.status,201);
+    const course = (await courseResponse.json()).item;
+    const prerequisiteCourseResponse = await fetch(base + "/api/courses",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({programId:program.id,code:"MATH101",name:"Basic Mathematics",creditUnits:3})
+    });
+    assert.equal(prerequisiteCourseResponse.status,201);
+    const prerequisiteCourse = (await prerequisiteCourseResponse.json()).item;
+    const prerequisiteResponse = await fetch(base + "/api/course-prerequisites",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({courseId:course.id,prerequisiteCourseId:prerequisiteCourse.id})
+    });
+    assert.equal(prerequisiteResponse.status,201);
+    const courses = await fetch(base + "/api/courses?programId="+encodeURIComponent(program.id),{headers:{cookie}});
+    assert.equal(courses.status,200);
+    assert.equal((await courses.json()).items.length,2);
     const applicantResponse = await fetch(base + "/api/applicants",{
       method:"POST",headers:csrfHeaders,body:JSON.stringify({campusId:campus.id,programId:program.id,fullName:"Test Applicant",email:"applicant@example.test",phone:"08123456789"})
     });
