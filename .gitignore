@@ -9,3 +9,11 @@
 /storage/framework/views/*
 /public/uploads/
 /.DS_Store
+
+# Garment local data and backups (never commit business records)
+/var/garment/
+/backups/garment/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db-journal
