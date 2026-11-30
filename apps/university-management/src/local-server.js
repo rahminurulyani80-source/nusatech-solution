@@ -263,6 +263,7 @@ const cleanText = (value, max=120) => typeof value === "string" ? value.trim().s
       if (!faculty || !/^[A-Z0-9_-]{2,24}$/.test(code) || !name) return send(res,400,{error:"invalid_department"});
       const campusScope = campusIdsFor(session);
       if (faculty.campus_id && campusScope !== null && !campusScope.includes(faculty.campus_id)) return send(res,403,{error:"campus_scope_denied"});
+      if (!faculty.campus_id && campusScope !== null) return send(res,403,{error:"campus_scope_required"});
       const id = randomUUID();
       try {
         db.prepare("INSERT INTO departments(id,institution_id,faculty_id,code,name) VALUES(?,?,?,?,?)").run(id,session.institution_id,facultyId,code,name);
@@ -288,6 +289,7 @@ const cleanText = (value, max=120) => typeof value === "string" ? value.trim().s
       if (!department || !/^[A-Z0-9_-]{2,24}$/.test(code) || !name || !validDegrees.includes(degreeLevel) || !Number.isInteger(credits) || credits<1 || credits>300) return send(res,400,{error:"invalid_program"});
       const campusScope = campusIdsFor(session);
       if (department.campus_id && campusScope !== null && !campusScope.includes(department.campus_id)) return send(res,403,{error:"campus_scope_denied"});
+      if (!department.campus_id && campusScope !== null) return send(res,403,{error:"campus_scope_required"});
       const id = randomUUID();
       try {
         db.prepare("INSERT INTO programs(id,institution_id,department_id,code,name,degree_level,default_credits) VALUES(?,?,?,?,?,?,?)").run(id,session.institution_id,departmentId,code,name,degreeLevel,credits);
