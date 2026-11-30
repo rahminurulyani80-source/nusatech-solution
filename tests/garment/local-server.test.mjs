@@ -90,6 +90,108 @@ test("self-hosted SQLite server migrates schema and serves authenticated API she
     });
     assert.equal(buyerList.status, 200);
     assert.equal((await buyerList.json()).data.length, 1);
+
+    const api = async (path, method = "GET", body = undefined) => {
+      const response = await fetch(base + path, {
+        method,
+        headers: {
+          authorization: "Bearer " + tokens.access_token,
+          ...(body === undefined ? {} : { "content-type": "application/json" })
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) })
+      });
+      const payload = await response.json();
+      assert.ok(response.ok, method + " " + path + " failed (" + response.status + "): " + JSON.stringify(payload));
+      return payload.data ?? payload;
+    };
+
+    const style = await api("/api/v1/garment/styles", "POST", {
+      style_code: "ST-LOCAL-01", name: "Local Test Tee", product_type: "T-Shirt"
+    });
+    const supplier = await api("/api/v1/garment/suppliers", "POST", {
+      code: "SUP-LOCAL-01", name: "Local Fabric Supplier"
+    });
+    const material = await api("/api/v1/garment/materials", "POST", {
+      code: "FAB-LOCAL-01", name: "Cotton Fabric", category: "FABRIC", unit_code: "MTR"
+    });
+    const warehouse = await api("/api/v1/garment/warehouses", "POST", {
+      code: "WH-LOCAL-01", name: "Main Local Warehouse"
+    });
+
+    const supplierPo = await api("/api/v1/garment/procurement/purchase-orders", "POST", {
+      po_number: "SUP-PO-LOCAL-01", supplier_id: supplier.id, warehouse_id: warehouse.id,
+      order_date: "2026-11-30", expected_date: "2026-12-05",
+      lines: [{ material_id: material.id, ordered_quantity: 100, unit_cost_minor: 1200 }]
+    });
+    const liveDb = new DatabaseSync(join(dataDir, "garment.sqlite"));
+    const supplierLine = liveDb.prepare("SELECT id FROM supplier_purchase_order_lines WHERE purchase_order_id = ?").get(supplierPo.id);
+    assert.ok(supplierLine?.id, "supplier PO line was not persisted");
+    await api("/api/v1/garment/procurement/purchase-orders/" + supplierPo.id + "/status", "PATCH", { status: "APPROVED" });
+
+    const receipt = await api("/api/v1/garment/inventory/receipts", "POST", {
+      warehouse_id: warehouse.id, material_id: material.id, supplier_id: supplier.id,
+      purchase_order_line_id: supplierLine.id, lot_number: "LOT-LOCAL-01",
+      received_at: "2026-11-30", quantity: 100, idempotency_key: "receipt-local-01"
+    });
+
+    const bom = await api("/api/v1/garment/boms", "POST", {
+      style_id: style.id, version: "V1", effective_from: "2026-11-30",
+      lines: [{ material_id: material.id, quantity_per_unit: 1, wastage_percent: 5 }]
+    });
+    await api("/api/v1/garment/boms/" + bom.id + "/activate", "POST");
+
+    const order = await api("/api/v1/garment/orders", "POST", {
+      po_number: "BUYER-PO-LOCAL-01", buyer_id: buyer.data.id, order_date: "2026-11-30",
+      lines: [{
+        style_id: style.id, color_code: "BLK", color_name: "Black", quantity: 10,
+        unit_price_minor: 25000,
+        sizes: [{ size_code: "S", quantity: 5 }, { size_code: "M", quantity: 5 }]
+      }]
+    });
+    await api("/api/v1/garment/orders/" + order.id + "/status", "PATCH", { status: "SUBMITTED" });
+    await api("/api/v1/garment/orders/" + order.id + "/status", "PATCH", { status: "APPROVED" });
+    const orderLine = liveDb.prepare("SELECT id FROM customer_order_lines WHERE order_id = ?").get(order.id);
+    assert.ok(orderLine?.id, "customer order line was not persisted");
+
+    const production = await api("/api/v1/garment/production/orders", "POST", {
+      order_line_id: orderLine.id, job_number: "JOB-LOCAL-01",
+      output_warehouse_id: warehouse.id, planned_quantity: 10,
+      planned_start_date: "2026-11-30", planned_end_date: "2026-12-05"
+    });
+    await api("/api/v1/garment/production/orders/" + production.id + "/status", "PATCH", { status: "IN_PROGRESS" });
+    await api("/api/v1/garment/inventory/issues", "POST", {
+      lot_id: receipt.lot_id, quantity: 10, idempotency_key: "issue-local-01",
+      reference_type: "PRODUCTION", reference_id: production.id
+    });
+    const completion = await api("/api/v1/garment/production/orders/" + production.id + "/status", "PATCH", {
+      status: "COMPLETED", produced_quantity: 10
+    });
+    const qc = await api("/api/v1/garment/qc/inspections", "POST", {
+      production_order_id: production.id, inspection_number: "QC-LOCAL-01",
+      inspected_quantity: 10, accepted_quantity: 10, rejected_quantity: 0, result: "PASS"
+    });
+    const packing = await api("/api/v1/garment/packing/batches", "POST", {
+      customer_order_id: order.id, batch_number: "PACK-LOCAL-01"
+    });
+    await api("/api/v1/garment/packing/batches/" + packing.id + "/cartons", "POST", {
+      carton_number: "CTN-LOCAL-01", gross_weight_grams: 12000, net_weight_grams: 11000,
+      items: [{ order_line_id: orderLine.id, quantity: 10 }]
+    });
+    await api("/api/v1/garment/packing/batches/" + packing.id + "/status", "PATCH");
+    const shipment = await api("/api/v1/garment/shipments", "POST", {
+      packing_batch_id: packing.id, shipment_number: "SHP-LOCAL-01"
+    });
+    await api("/api/v1/garment/shipments/" + shipment.id + "/status", "PATCH", {
+      status: "SHIPPED", carrier: "Local Carrier", tracking_number: "TRACK-LOCAL-01"
+    });
+    await api("/api/v1/garment/shipments/" + shipment.id + "/status", "PATCH", { status: "DELIVERED" });
+
+    assert.equal(liveDb.prepare("SELECT status FROM customer_orders WHERE id = ?").get(order.id).status, "CLOSED");
+    assert.equal(liveDb.prepare("SELECT status FROM shipments WHERE id = ?").get(shipment.id).status, "DELIVERED");
+    assert.equal(Number(liveDb.prepare("SELECT SUM(quantity_delta) AS qty FROM stock_movements WHERE lot_id = ?").get(receipt.lot_id).qty), 90);
+    assert.equal(Number(liveDb.prepare("SELECT SUM(quantity_delta) AS qty FROM finished_goods_movements WHERE lot_id = ?").get(completion.finished_goods_lot_id).qty), 0);
+    assert.ok(Number(liveDb.prepare("SELECT COUNT(*) AS n FROM audit_logs WHERE organization_id = (SELECT organization_id FROM users WHERE id = (SELECT created_by FROM customer_orders WHERE id = ?))").get(order.id).n) >= 15);
+    liveDb.close();
   } finally {
     child.kill("SIGTERM");
     await new Promise(resolve => child.once("exit", resolve));
