@@ -25,12 +25,19 @@ Updated: 2026-11-30
 - [x] Weighted transcript calculation from approved/locked grades; graduation clearance tracking, credit/balance/clearance eligibility checks and audited graduation approval.
 - [x] Student listing and course registration/add-drop APIs with prerequisite, registration-window, capacity and timetable validation.
 - [x] Audit entries for campus/academic structure and admission mutations.
-- [x] Responsive local sign-in and initial administration/admissions UI.
+- [x] Responsive local sign-in and initial administration/admissions UI, including scoped user listing, account creation with role/campus assignment, and account disable/session revocation.
 - [x] Automated test source for schema, auth/session lifecycle, tenant boundary, admissions, student conversion/listing, prerequisite-gated registration, attendance record/correction, assessment weight limits, grade approval/locking, fee structures, invoice/payment allocation, reversal and balance recalculation, weighted transcript, graduation clearance/eligibility/approval, fresh first-admin bootstrap, and backup/restore.
 - [x] Local database backup and restore scripts with integrity checks and pre-restore safety copy.
 - [x] Local installation and operating guide; local database paths excluded from Git.
 
 ## Latest automated verification — 2026-12-01
+
+- Commit: `4fa8034c8f2faf3870ff316f140ab3a79939eca0`.
+- GitHub Actions run: https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46501069648 — completed / success.
+- CI now runs `node --check` on both the local server and browser application JavaScript before the University integration suite.
+- Initial user administration UI added: role/campus-scoped user list, account creation, and disable action. API authorization remains server-side.
+
+## Previous automated verification — 2026-12-01
 
 - Commit: `3a4c790caa0b431d272902c486b5bb77cc12efe5`.
 - GitHub Actions run: https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46500784845 — completed / success.
@@ -56,7 +63,8 @@ Updated: 2026-11-30
 ## Remaining MVP development
 
 - [x] Initial institution-scoped user/role/permission/campus-grant administration APIs, permission-escalation checks and session revocation.
-- [ ] Administration UI, role lifecycle refinements and independent proof of campus/tenant enforcement across every business endpoint.
+- [ ] Complete administration UI (role lifecycle, session administration) and independent proof of campus/tenant enforcement across every business endpoint.
+- [x] Initial user administration UI for listing, creation with role/campus assignment, and account disable/session revocation.
 - [x] Private applicant document upload/download with generated storage keys, MIME/signature/size validation, scoped access and audit-backed review status.
 - [ ] Configurable document checklist rules and complete admission decision history UI.
 - [ ] Student profile maintenance, guardian records, status transitions and student portal.
