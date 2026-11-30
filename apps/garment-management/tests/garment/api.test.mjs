@@ -48,6 +48,8 @@ function mockDb({ rows = [], batchChanges = 1, permissions = ["garment:buyers:re
             },
             async first() {
               calls.push({ sql, values, operation: "first" });
+              if (sql.includes("SELECT u.id, u.email, u.full_name, u.is_active, EXISTS")) return firstRows.targetUser || null;
+              if (sql.includes("SELECT COUNT(DISTINCT u.id) AS total")) return firstRows.activeAdmins || { total: 2 };
               if (sql.includes("SELECT id FROM roles WHERE organization_id")) return firstRows.userRole || null;
               if (sql.includes("SELECT id FROM users WHERE organization_id = ? AND email = ?")) return firstRows.duplicateUser || null;
               if (sql.includes("SELECT id FROM branches WHERE organization_id")) return firstRows.branch || null;
@@ -962,5 +964,46 @@ test("organization user provisioning rejects role privilege escalation", async (
   }), { AUTH_SECRET: secret, DB: db });
   assert.equal(response.status, 403);
   assert.equal((await response.json()).error, "role_assignment_forbidden");
+  assert.equal(db.calls.some(call => call.operation === "batch"), false);
+});
+
+test("organization user can be deactivated with tenant-scoped audit trail", async () => {
+  const db = mockDb({ permissions: ["garment:users:manage"], firstRows: {
+    targetUser: { id: "user-2", email: "operator@example.test", full_name: "Operator", is_active: 1, can_manage_users: 0 }
+  } });
+  const response = await handleGarmentApi(request("/api/v1/garment/users/user-2/status", {
+    method: "PATCH", accessToken: await token(), body: { is_active: false }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).data.is_active, false);
+  const batch = db.calls.find(call => call.operation === "batch");
+  assert.equal(batch.count, 2);
+  assert.match(batch.statements[0].sql, /UPDATE users SET is_active/);
+  assert.match(batch.statements[1].sql, /USER_DEACTIVATED/);
+  assert.match(batch.statements[1].sql, /changes\(\) > 0/);
+});
+
+test("organization user administration prevents disabling the last active administrator", async () => {
+  const db = mockDb({ permissions: ["garment:users:manage"], firstRows: {
+    targetUser: { id: "user-2", email: "admin2@example.test", full_name: "Admin Two", is_active: 1, can_manage_users: 1 },
+    activeAdmins: { total: 1 }
+  } });
+  const response = await handleGarmentApi(request("/api/v1/garment/users/user-2/status", {
+    method: "PATCH", accessToken: await token(), body: { is_active: false }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).error, "last_active_administrator");
+  assert.equal(db.calls.some(call => call.operation === "batch"), false);
+});
+
+test("organization user administration prevents disabling the current administrator", async () => {
+  const db = mockDb({ permissions: ["garment:users:manage"], firstRows: {
+    targetUser: { id: "user-1", email: "admin@example.test", full_name: "Admin", is_active: 1, can_manage_users: 1 }
+  } });
+  const response = await handleGarmentApi(request("/api/v1/garment/users/user-1/status", {
+    method: "PATCH", accessToken: await token(), body: { is_active: false }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).error, "cannot_disable_self");
   assert.equal(db.calls.some(call => call.operation === "batch"), false);
 });
