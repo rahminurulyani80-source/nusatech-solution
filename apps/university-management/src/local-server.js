@@ -478,7 +478,7 @@ const server = createServer(async (req, res) => {
     if (url.pathname === "/api/students" && req.method === "GET") {
       const session = sessionFor(req);
       if (!session) return send(res,401,{error:"unauthenticated"});
-      if (!hasPermission(session,"ums:students:read") && !hasPermission(session,"ums:students:manage")) return send(res,403,{error:"forbidden"});
+      if (!hasPermission(session,"ums:students:read") && !hasPermission(session,"ums:students:write")) return send(res,403,{error:"forbidden"});
       const scope = campusIdsFor(session);
       const clauses = ["s.institution_id=?"];
       const args = [session.institution_id];
