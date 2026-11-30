@@ -10,6 +10,7 @@ Updated: 2026-11-30
 - [x] Deterministic permission seeder.
 - [x] Local Node.js + SQLite server and health endpoint.
 - [x] Scrypt password verification and first university administrator bootstrap.
+- [x] Institution-scoped user/role APIs: role creation and permission assignment with escalation checks, user creation with role/campus grants, status changes and session revocation.
 - [x] HttpOnly/SameSite session cookie, session replacement on new login, CSRF-protected logout, and basic in-memory login throttling.
 - [x] Permission-checked campus and academic structure APIs for campuses, faculties, departments, and study programs.
 - [x] Admission application submission, scoped listing, acceptance/rejection decision, and accepted-applicant conversion to student.
@@ -28,11 +29,11 @@ Updated: 2026-11-30
 
 ## Latest automated verification — 2026-11-30
 
-- Commit: `4e8031fa196b7e93172ed16980a876c3d62c4c84`.
-- GitHub Actions run: https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46431833159 — completed / success.
+- Commit: `935372f6ba8c6cfa159511d087115b098aacdf95`.
+- GitHub Actions run: https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46432165920 — completed / success.
 - Job: `schema-and-runtime`; command: `npm run test:university`.
 - Runner: GitHub-hosted Ubuntu 26.04, Node.js 22.23.5.
-- Test result: 4 passed, 0 failed. Coverage includes institution-scoped auth/session/CSRF, admissions decision and applicant-to-student conversion, student listing, prerequisite enforcement and registration, attendance listing/recording/correction, assessment weight-cap enforcement, grade submission/approval/locking, fee structures, invoice/payment allocation, reversal and balance recalculation, weighted transcript, graduation clearance/eligibility/approval, fresh first-administrator bootstrap, backup/restore integrity, and core schema migration.
+- Test result: 4 passed, 0 failed. Coverage includes institution-scoped auth/session/CSRF, admissions decision and applicant-to-student conversion, student listing, prerequisite enforcement and registration, attendance listing/recording/correction, assessment weight-cap enforcement, grade submission/approval/locking, fee structures, invoice/payment allocation, reversal and balance recalculation, weighted transcript, graduation clearance/eligibility/approval, fresh first-administrator bootstrap, scoped user/role creation, permission boundary, disabled-user session revocation, backup/restore integrity, and core schema migration.
 - Fixes included a synchronous SQLite transaction helper using `BEGIN IMMEDIATE` / `COMMIT` / `ROLLBACK`, correction of the student-list name projection, and correction of prerequisite-test fixture ordering.
 - This is a green baseline test run, not completion of the full MVP or independent acceptance.
 
@@ -45,7 +46,8 @@ Updated: 2026-11-30
 
 ## Remaining MVP development
 
-- [ ] Complete user, role, permission, campus-grant administration and enforce scopes on every business endpoint.
+- [x] Initial institution-scoped user/role/permission/campus-grant administration APIs, permission-escalation checks and session revocation.
+- [ ] Administration UI, role lifecycle refinements and independent proof of campus/tenant enforcement across every business endpoint.
 - [ ] Applicant document upload, private file storage, checklist review and decision history.
 - [ ] Student profile maintenance, guardian records, status transitions and student portal.
 - [ ] Curriculum management, lecturer/staff records, prerequisite completion enforcement and cycle prevention.
