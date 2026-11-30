@@ -102,7 +102,7 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
     assert.equal(departmentResponse.status,201);
     const department = (await departmentResponse.json()).item;
     const programResponse = await fetch(base + "/api/programs",{
-      method:"POST",headers:csrfHeaders,body:JSON.stringify({departmentId:department.id,code:"CS-BSC",name:"Computer Science",degreeLevel:"BACHELOR",defaultCredits:144})
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({departmentId:department.id,code:"CS-BSC",name:"Computer Science",degreeLevel:"BACHELOR",defaultCredits:3})
     });
     assert.equal(programResponse.status,201);
     const program = (await programResponse.json()).item;
@@ -191,6 +191,28 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
     const testDb = new DatabaseSync(resolve(temp,"university.sqlite"));
     testDb.prepare("INSERT INTO enrollments(id,institution_id,student_id,offering_id,status) VALUES(?,?,?,?, 'COMPLETED')").run("completed-prerequisite",institutionId,student.id,secondOffering.id);
     testDb.close();
+    const prerequisiteAssessmentResponse = await fetch(base + "/api/assessments",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({offeringId:secondOffering.id,name:"Final Exam",weightPercent:100,maxScore:100})
+    });
+    assert.equal(prerequisiteAssessmentResponse.status,201);
+    const prerequisiteAssessment = (await prerequisiteAssessmentResponse.json()).item;
+    const prerequisiteGradeResponse = await fetch(base + "/api/grades",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({assessmentId:prerequisiteAssessment.id,studentId:student.id,score:90})
+    });
+    assert.equal(prerequisiteGradeResponse.status,201);
+    const prerequisiteGrade = await prerequisiteGradeResponse.json();
+    const prerequisiteSubmitted = await fetch(base + "/api/grades/"+prerequisiteGrade.id+"/submit",{method:"POST",headers:csrfHeaders,body:"{}"});
+    assert.equal(prerequisiteSubmitted.status,200);
+    const prerequisiteApproved = await fetch(base + "/api/grades/"+prerequisiteGrade.id+"/approve",{method:"POST",headers:csrfHeaders,body:"{}"});
+    assert.equal(prerequisiteApproved.status,200);
+    const prerequisiteLocked = await fetch(base + "/api/grades/"+prerequisiteGrade.id+"/lock",{method:"POST",headers:csrfHeaders,body:"{}"});
+    assert.equal(prerequisiteLocked.status,200);
+    const transcript = await fetch(base + "/api/transcripts?studentId="+encodeURIComponent(student.id),{headers:{cookie}});
+    assert.equal(transcript.status,200);
+    const transcriptData = await transcript.json();
+    assert.equal(transcriptData.items.length,1);
+    assert.equal(transcriptData.items[0].gradeStatus,"FINAL");
+    assert.equal(transcriptData.items[0].finalPercent,90);
     const registered = await fetch(base + "/api/course-registrations",{
       method:"POST",headers:csrfHeaders,body:JSON.stringify({studentId:student.id,offeringId:offering.id})
     });
@@ -280,10 +302,27 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
       method:"POST",headers:csrfHeaders,body:JSON.stringify({studentId:student.id,receiptNumber:"RCPT-2026-003",paidOn:today,amount:1,method:"CASH",allocations:[{invoiceId:invoice.id,amount:1}]})
     });
     assert.equal(overpayment.status,409);
+    for (const clearanceType of ["ACADEMIC","FINANCE","LIBRARY"]) {
+      const clearance = await fetch(base + "/api/graduation/clearances",{
+        method:"POST",headers:csrfHeaders,body:JSON.stringify({studentId:student.id,clearanceType,status:"CLEARED",note:"Verified by test"})
+      });
+      assert.equal(clearance.status,201);
+    }
+    const eligibility = await fetch(base + "/api/graduation/"+student.id+"/eligibility",{headers:{cookie}});
+    assert.equal(eligibility.status,200);
+    assert.equal((await eligibility.json()).eligible,true);
     const dropped = await fetch(base + "/api/course-registrations/"+registration.id+"/drop",{
       method:"POST",headers:csrfHeaders,body:"{}"
     });
     assert.equal(dropped.status,200);
+    const graduation = await fetch(base + "/api/graduation/"+student.id+"/approve",{
+      method:"POST",headers:csrfHeaders,body:"{}"
+    });
+    assert.equal(graduation.status,200);
+    assert.equal((await graduation.json()).studentStatus,"GRADUATED");
+    const graduatedStudents = await fetch(base + "/api/students?status=GRADUATED",{headers:{cookie}});
+    assert.equal(graduatedStudents.status,200);
+    assert.equal((await graduatedStudents.json()).items.length,1);
     const structure = await fetch(base + "/api/academic/structure",{headers:{cookie}});
     assert.equal(structure.status,200);
     const structureData = await structure.json();
