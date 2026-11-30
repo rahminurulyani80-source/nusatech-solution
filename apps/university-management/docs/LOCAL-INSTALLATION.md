@@ -68,3 +68,27 @@ The test suite uses a temporary SQLite database and exercises schema constraints
 - Restrict filesystem permissions on `var/university`; back up the database only when the application is stopped or using a verified SQLite backup procedure.
 - No backup/restore drill, password recovery delivery, full role/campus authorization, admission-to-graduation workflows, or production security review is claimed complete yet.
 - Do not enter real student, employee, financial, or confidential data until all acceptance gates in [REQUIREMENTS.md](REQUIREMENTS.md) have passed.
+
+## 6. Local database backup and restore
+
+**Stop the University Management server before running either command.** This ensures the SQLite database is closed and no concurrent writes occur.
+
+Create a verified backup:
+
+```sh
+npm run backup:university-db
+```
+
+An optional absolute destination path can be supplied:
+
+```sh
+npm run backup:university-db -- /path/to/secure-backups/university.sqlite
+```
+
+Restore from a verified backup:
+
+```sh
+npm run restore:university-db -- /path/to/secure-backups/university.sqlite
+```
+
+Restore validates SQLite integrity and foreign keys before replacing the database. If a current database exists, a pre-restore safety copy is retained beside it. Store backups encrypted and access-controlled according to the institution's retention policy. A successful script run is not a substitute for a scheduled restore drill on the institution's actual hardware.
