@@ -22,10 +22,20 @@ Updated: 2026-11-30
 - [x] Local database backup and restore scripts with integrity checks and pre-restore safety copy.
 - [x] Local installation and operating guide; local database paths excluded from Git.
 
+## Latest automated verification — 2026-11-30
+
+- Commit: `a154ac6e9ace731f5c83dc324de1eaaa3461b54a`.
+- GitHub Actions run: https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46430057472 — completed / success.
+- Job: `schema-and-runtime`; command: `npm run test:university`.
+- Runner: GitHub-hosted Ubuntu 26.04, Node.js 22.23.5.
+- Test result: 3 passed, 0 failed. Coverage includes institution-scoped auth/session/CSRF, admissions decision and applicant-to-student conversion, student listing, prerequisite enforcement and registration, backup/restore integrity, and core schema migration.
+- Fixes included a synchronous SQLite transaction helper using `BEGIN IMMEDIATE` / `COMMIT` / `ROLLBACK`, correction of the student-list name projection, and correction of prerequisite-test fixture ordering.
+- This is a green baseline test run, not completion of the full MVP or independent acceptance.
+
 ## Not yet verified
 
-- [ ] Execute the full GitHub Actions workflow and record a green result for the current main branch.
-- [ ] Run tests on a clean local Node.js 22.13+ installation.
+- [x] GitHub Actions workflow passed on current main commit; evidence recorded below.
+- [x] Automated test suite passed on a clean GitHub runner with Node.js 22.23.5. Owner-machine installation is still pending.
 - [ ] Perform a real backup/restore drill on the owner's machine.
 - [ ] Complete independent security review, accessibility review, and privacy/retention policy.
 
