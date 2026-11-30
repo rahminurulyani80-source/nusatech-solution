@@ -216,8 +216,16 @@ const cleanText = (value, max=120) => typeof value === "string" ? value.trim().s
         : scope.length
           ? db.prepare("SELECT id,campus_id,code,name,is_active FROM faculties WHERE institution_id=? AND (campus_id IS NULL OR campus_id IN ("+scope.map(()=>"?").join(",")+")) ORDER BY code").all(session.institution_id,...scope)
           : [];
-      const departments = db.prepare("SELECT id,faculty_id,code,name FROM departments WHERE institution_id=? ORDER BY code").all(session.institution_id);
-      const programs = db.prepare("SELECT id,department_id,code,name,degree_level,default_credits FROM programs WHERE institution_id=? ORDER BY code").all(session.institution_id);
+      const departments = scope === null
+        ? db.prepare("SELECT d.id,d.faculty_id,d.code,d.name FROM departments d WHERE d.institution_id=? ORDER BY d.code").all(session.institution_id)
+        : scope.length
+          ? db.prepare("SELECT d.id,d.faculty_id,d.code,d.name FROM departments d JOIN faculties f ON f.institution_id=d.institution_id AND f.id=d.faculty_id WHERE d.institution_id=? AND (f.campus_id IS NULL OR f.campus_id IN ("+scope.map(()=>"?").join(",")+")) ORDER BY d.code").all(session.institution_id,...scope)
+          : db.prepare("SELECT d.id,d.faculty_id,d.code,d.name FROM departments d JOIN faculties f ON f.institution_id=d.institution_id AND f.id=d.faculty_id WHERE d.institution_id=? AND f.campus_id IS NULL ORDER BY d.code").all(session.institution_id);
+      const programs = scope === null
+        ? db.prepare("SELECT p.id,p.department_id,p.code,p.name,p.degree_level,p.default_credits FROM programs p WHERE p.institution_id=? ORDER BY p.code").all(session.institution_id)
+        : scope.length
+          ? db.prepare("SELECT p.id,p.department_id,p.code,p.name,p.degree_level,p.default_credits FROM programs p JOIN departments d ON d.institution_id=p.institution_id AND d.id=p.department_id JOIN faculties f ON f.institution_id=d.institution_id AND f.id=d.faculty_id WHERE p.institution_id=? AND (f.campus_id IS NULL OR f.campus_id IN ("+scope.map(()=>"?").join(",")+")) ORDER BY p.code").all(session.institution_id,...scope)
+          : db.prepare("SELECT p.id,p.department_id,p.code,p.name,p.degree_level,p.default_credits FROM programs p JOIN departments d ON d.institution_id=p.institution_id AND d.id=p.department_id JOIN faculties f ON f.institution_id=d.institution_id AND f.id=d.faculty_id WHERE p.institution_id=? AND f.campus_id IS NULL ORDER BY p.code").all(session.institution_id);
       return send(res,200,{faculties,departments,programs});
     }
     if (url.pathname === "/api/faculties" && req.method === "POST") {
@@ -229,7 +237,7 @@ const cleanText = (value, max=120) => typeof value === "string" ? value.trim().s
       const name = cleanText(data.name,160);
       const campusId = cleanText(data.campusId,64) || null;
       if (!/^[A-Z0-9_-]{2,24}$/.test(code) || !name) return send(res,400,{error:"invalid_faculty"});
-      if (campusId && !campusIdsFor(session)?.includes(campusId)) return send(res,403,{error:"campus_scope_denied"});
+      const campusScope = campusIdsFor(session);\n      if (campusId && campusScope !== null && !campusScope.includes(campusId)) return send(res,403,{error:"campus_scope_denied"});
       if (!campusId && campusIdsFor(session) !== null) return send(res,403,{error:"campus_scope_required"});
       const id = randomUUID();
       try {
@@ -251,7 +259,7 @@ const cleanText = (value, max=120) => typeof value === "string" ? value.trim().s
       const name = cleanText(data.name,160);
       const faculty = db.prepare("SELECT id,campus_id FROM faculties WHERE institution_id=? AND id=?").get(session.institution_id,facultyId);
       if (!faculty || !/^[A-Z0-9_-]{2,24}$/.test(code) || !name) return send(res,400,{error:"invalid_department"});
-      if (faculty.campus_id && !campusIdsFor(session)?.includes(faculty.campus_id)) return send(res,403,{error:"campus_scope_denied"});
+      const campusScope = campusIdsFor(session);\n      if (faculty.campus_id && campusScope !== null && !campusScope.includes(faculty.campus_id)) return send(res,403,{error:"campus_scope_denied"});
       const id = randomUUID();
       try {
         db.prepare("INSERT INTO departments(id,institution_id,faculty_id,code,name) VALUES(?,?,?,?,?)").run(id,session.institution_id,facultyId,code,name);
@@ -275,7 +283,7 @@ const cleanText = (value, max=120) => typeof value === "string" ? value.trim().s
       const validDegrees = ["DIPLOMA","BACHELOR","MASTER","DOCTORAL","PROFESSIONAL"];
       const department = db.prepare("SELECT d.id,f.campus_id FROM departments d JOIN faculties f ON f.institution_id=d.institution_id AND f.id=d.faculty_id WHERE d.institution_id=? AND d.id=?").get(session.institution_id,departmentId);
       if (!department || !/^[A-Z0-9_-]{2,24}$/.test(code) || !name || !validDegrees.includes(degreeLevel) || !Number.isInteger(credits) || credits<1 || credits>300) return send(res,400,{error:"invalid_program"});
-      if (department.campus_id && !campusIdsFor(session)?.includes(department.campus_id)) return send(res,403,{error:"campus_scope_denied"});
+      const campusScope = campusIdsFor(session);\n      if (department.campus_id && campusScope !== null && !campusScope.includes(department.campus_id)) return send(res,403,{error:"campus_scope_denied"});
       const id = randomUUID();
       try {
         db.prepare("INSERT INTO programs(id,institution_id,department_id,code,name,degree_level,default_credits) VALUES(?,?,?,?,?,?,?)").run(id,session.institution_id,departmentId,code,name,degreeLevel,credits);
