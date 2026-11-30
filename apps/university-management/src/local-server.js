@@ -734,6 +734,7 @@ const server = createServer(async (req, res) => {
     });
     res.end(body);
   } catch (error) {
+    process.stderr.write("University request error: " + String(error?.message || error) + "\n");
     const status = error.status || (error.code === "ENOENT" ? 404 : 500);
     send(res, status, { error:status === 404 ? "not_found" : status === 413 ? "body_too_large" : status === 400 ? "invalid_json" : "internal_error" });
   }
