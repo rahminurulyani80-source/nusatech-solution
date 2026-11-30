@@ -1,4 +1,4 @@
--- Garment Management / Cloudflare D1
+-- Garment Management / SQLite (local or self-hosted)
 -- Migration 0002: authentication sessions and login throttling.
 PRAGMA foreign_keys = ON;
 
