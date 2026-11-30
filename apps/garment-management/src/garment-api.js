@@ -65,7 +65,7 @@ async function createOrganizationUser(request, env, claims, actorPermissions) {
   ).bind(claims.organization_id, email).first();
   if (duplicate) return json({ error: "email_already_exists" }, 409);
 
-  const branchId = body.branch_id || null;
+  const branchId = Object.prototype.hasOwnProperty.call(body, "branch_id") ? (body.branch_id || null) : before.branch_id;
   if (branchId) {
     const branch = await env.DB.prepare(
       "SELECT id FROM branches WHERE organization_id = ? AND id = ? AND is_active = 1 LIMIT 1"
