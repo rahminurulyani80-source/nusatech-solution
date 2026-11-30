@@ -199,6 +199,22 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
     const registrationList = await fetch(base + "/api/course-registrations?studentId="+encodeURIComponent(student.id),{headers:{cookie}});
     assert.equal(registrationList.status,200);
     assert.equal((await registrationList.json()).items.length,2);
+    const classSessionItem = (await classSession.json()).item;
+    const attendanceResponse = await fetch(base + "/api/attendance",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({sessionId:classSessionItem.id,studentId:student.id,status:"PRESENT",note:"On time"})
+    });
+    assert.equal(attendanceResponse.status,201);
+    assert.equal((await attendanceResponse.json()).status,"PRESENT");
+    const attendanceList = await fetch(base + "/api/attendance?sessionId="+encodeURIComponent(classSessionItem.id),{headers:{cookie}});
+    assert.equal(attendanceList.status,200);
+    assert.equal((await attendanceList.json()).items.length,1);
+    const attendanceCorrection = await fetch(base + "/api/attendance",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({sessionId:classSessionItem.id,studentId:student.id,status:"LATE",note:"Corrected after lecturer review"})
+    });
+    assert.equal(attendanceCorrection.status,200);
+    assert.equal((await attendanceCorrection.json()).corrected,true);
+    const correctedAttendance = await fetch(base + "/api/attendance?sessionId="+encodeURIComponent(classSessionItem.id),{headers:{cookie}});
+    assert.equal((await correctedAttendance.json()).items[0].status,"LATE");
     const dropped = await fetch(base + "/api/course-registrations/"+registration.id+"/drop",{
       method:"POST",headers:csrfHeaders,body:"{}"
     });
