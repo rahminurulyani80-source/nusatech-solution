@@ -12,7 +12,7 @@ on:
       - "apps/garment-management/scripts/restore-garment-db.mjs"
       - "apps/garment-management/migrations/**"
       - "apps/garment-management/seeders/**"
-      - "public/garment/**"
+      - "apps/garment-management/public/garment/**"
       - "apps/garment-management/scripts/hash-garment-password.mjs"
       - "package.json"
       - "apps/garment-management/tests/garment/api.test.mjs"
