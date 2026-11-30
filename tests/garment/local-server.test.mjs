@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:net";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { access, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -14,6 +14,25 @@ async function freePort() {
   await new Promise(resolve => server.close(resolve));
   return port;
 }
+
+test("local server refuses to start without a sufficiently long AUTH_SECRET", async () => {
+  const dataDir = await mkdtemp(join(tmpdir(), "garment-no-secret-"));
+  try {
+    const result = spawnSync(process.execPath, ["--experimental-sqlite", "src/local-server.js"], {
+      cwd: process.cwd(),
+      encoding: "utf8",
+      timeout: 10000,
+      env: { ...process.env, AUTH_SECRET: "", GARMENT_DATA_DIR: dataDir }
+    });
+    assert.equal(result.status, 1, "server must fail closed when AUTH_SECRET is missing");
+    assert.match(result.stderr, /AUTH_SECRET must be set to at least 32 random characters/);
+    await assert.rejects(access(join(dataDir, "garment.sqlite")), {
+      code: "ENOENT"
+    }, "database must not be initialized without a valid authentication secret");
+  } finally {
+    await rm(dataDir, { recursive: true, force: true });
+  }
+});
 
 test("self-hosted SQLite server completes authenticated procurement-to-shipment workflow", async () => {
   const dataDir = await mkdtemp(join(tmpdir(), "garment-local-"));
