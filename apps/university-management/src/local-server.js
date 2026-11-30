@@ -745,11 +745,18 @@ const server = createServer(async (req, res) => {
       if (!offering) return send(res,404,{error:"offering_not_found"});
       const scope = campusIdsFor(session);
       if (scope !== null && (!offering.campus_id || !scope.includes(offering.campus_id))) return send(res,403,{error:"campus_scope_denied"});
-      const totalWeight = db.prepare("SELECT COALESCE(SUM(weight_percent),0) AS total FROM assessments WHERE institution_id=? AND offering_id=?").get(session.institution_id,offeringId).total;
-      if (totalWeight + weight > 100.000001) return send(res,409,{error:"assessment_weight_exceeded"});
       const id = randomUUID();
-      db.prepare("INSERT INTO assessments(id,institution_id,offering_id,name,weight_percent,max_score) VALUES(?,?,?,?,?,?)").run(id,session.institution_id,offeringId,name,weight,maxScore);
-      audit(session,"assessment.created","assessment",id,{offeringId,name,weightPercent:weight,maxScore});
+      try {
+        withTransaction(() => {
+          const totalWeight = db.prepare("SELECT COALESCE(SUM(weight_percent),0) AS total FROM assessments WHERE institution_id=? AND offering_id=?").get(session.institution_id,offeringId).total;
+          if (totalWeight + weight > 100.000001) throw new Error("assessment_weight_exceeded");
+          db.prepare("INSERT INTO assessments(id,institution_id,offering_id,name,weight_percent,max_score) VALUES(?,?,?,?,?,?)").run(id,session.institution_id,offeringId,name,weight,maxScore);
+          audit(session,"assessment.created","assessment",id,{offeringId,name,weightPercent:weight,maxScore});
+        });
+      } catch(error) {
+        if (error.message==="assessment_weight_exceeded") return send(res,409,{error:"assessment_weight_exceeded"});
+        throw error;
+      }
       return send(res,201,{item:{id,offeringId,name,weightPercent:weight,maxScore}});
     }
     if (url.pathname === "/api/grades" && req.method === "GET") {
