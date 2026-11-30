@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { readFile, mkdir, readdir } from "node:fs/promises";
+import { readFile, writeFile, unlink, mkdir, readdir } from "node:fs/promises";
 import { resolve, extname, sep, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
@@ -12,7 +12,7 @@ const DB_PATH = resolve(DATA_DIR, "university.sqlite");
 const HOST = process.env.HOST || "127.0.0.1";
 const PORT = Number(process.env.PORT || 8788);
 const SESSION_HOURS = 8;
-const MAX_BODY = 16 * 1024;
+const MAX_BODY = 14 * 1024 * 1024;
 await mkdir(DATA_DIR, { recursive: true });
 const db = new DatabaseSync(DB_PATH);
 db.exec("PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;");
@@ -542,6 +542,91 @@ const server = createServer(async (req, res) => {
         .run(id,session.institution_id,campusId,applicationNumber,fullName,email,phone,programId,intakeSemesterId);
       audit(session,"applicant.submitted","applicant",id,{applicationNumber,campusId,programId,status:"SUBMITTED"});
       return send(res,201,{item:{id,applicationNumber,fullName,email,phone,campusId,programId,intakeSemesterId,status:"SUBMITTED"}});
+    }
+    const applicantDocumentsMatch = url.pathname.match(/^\/api\/applicants\/([^/]+)\/documents$/);
+    if (applicantDocumentsMatch && req.method === "GET") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:admissions:read") && !hasPermission(session,"ums:admissions:write")) return send(res,403,{error:"forbidden"});
+      const applicantId = decodeURIComponent(applicantDocumentsMatch[1]);
+      const applicant = db.prepare("SELECT campus_id FROM applicants WHERE institution_id=? AND id=?").get(session.institution_id,applicantId);
+      if (!applicant) return send(res,404,{error:"applicant_not_found"});
+      const scope = campusIdsFor(session);
+      if (scope !== null && (!applicant.campus_id || !scope.includes(applicant.campus_id))) return send(res,403,{error:"campus_scope_denied"});
+      const items = db.prepare("SELECT id,applicant_id,document_type,original_name,mime_type,size_bytes,sha256,review_status,reviewed_at,created_at FROM applicant_documents WHERE institution_id=? AND applicant_id=? ORDER BY created_at,id").all(session.institution_id,applicantId);
+      return send(res,200,{items});
+    }
+    if (applicantDocumentsMatch && req.method === "POST") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:admissions:write")) return send(res,403,{error:"forbidden"});
+      const applicantId = decodeURIComponent(applicantDocumentsMatch[1]);
+      const applicant = db.prepare("SELECT campus_id FROM applicants WHERE institution_id=? AND id=?").get(session.institution_id,applicantId);
+      if (!applicant) return send(res,404,{error:"applicant_not_found"});
+      const scope = campusIdsFor(session);
+      if (scope !== null && (!applicant.campus_id || !scope.includes(applicant.campus_id))) return send(res,403,{error:"campus_scope_denied"});
+      const data = await readJson(req);
+      const documentType = cleanText(data.documentType,24).toUpperCase();
+      const originalName = cleanText(data.fileName,180).replace(/[\\/]/g,"_").replace(/[\u0000-\u001f\u007f]/g,"");
+      const mimeType = cleanText(data.mimeType,80).toLowerCase();
+      const base64 = typeof data.contentBase64==="string" ? data.contentBase64 : "";
+      const extensions = {"application/pdf":".pdf","image/jpeg":".jpg","image/png":".png"};
+      if (!["IDENTITY","DIPLOMA","TRANSCRIPT","PHOTO","OTHER"].includes(documentType) || !originalName || !extensions[mimeType] || !base64 || base64.length>Math.ceil(10*1024*1024*4/3)+8 || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(base64)) return send(res,400,{error:"invalid_document"});
+      const bytes = Buffer.from(base64,"base64");
+      if (!bytes.length || bytes.length>10*1024*1024 || bytes.toString("base64")!==base64) return send(res,400,{error:"invalid_document_size_or_encoding"});
+      const signatures = {"application/pdf":Buffer.from("%PDF-"),"image/jpeg":Buffer.from([0xff,0xd8,0xff]),"image/png":Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a])};
+      if (!bytes.subarray(0,signatures[mimeType].length).equals(signatures[mimeType])) return send(res,400,{error:"document_content_mismatch"});
+      const id = randomUUID();
+      const storageKey = randomUUID()+extensions[mimeType];
+      const privateDir = resolve(DATA_DIR,"private-documents");
+      await mkdir(privateDir,{recursive:true,mode:0o700});
+      const filePath = resolve(privateDir,storageKey);
+      await writeFile(filePath,bytes,{flag:"wx",mode:0o600});
+      try {
+        db.prepare("INSERT INTO applicant_documents(id,institution_id,applicant_id,document_type,storage_key,original_name,mime_type,size_bytes,sha256,uploaded_by) VALUES(?,?,?,?,?,?,?,?,?,?)")
+          .run(id,session.institution_id,applicantId,documentType,storageKey,originalName,mimeType,bytes.length,hash(bytes),session.id);
+        audit(session,"applicant.document_uploaded","applicant_document",id,{applicantId,documentType,mimeType,sizeBytes:bytes.length,sha256:hash(bytes)});
+      } catch(error) {
+        await unlink(filePath).catch(()=>{});
+        throw error;
+      }
+      return send(res,201,{item:{id,applicantId,documentType,originalName,mimeType,sizeBytes:bytes.length,reviewStatus:"PENDING"}});
+    }
+    const applicantDocumentDownload = url.pathname.match(/^\/api\/applicant-documents\/([^/]+)\/download$/);
+    if (applicantDocumentDownload && req.method === "GET") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:admissions:read") && !hasPermission(session,"ums:admissions:write")) return send(res,403,{error:"forbidden"});
+      const documentId = decodeURIComponent(applicantDocumentDownload[1]);
+      const document = db.prepare("SELECT d.storage_key,d.original_name,d.mime_type,a.campus_id FROM applicant_documents d JOIN applicants a ON a.institution_id=d.institution_id AND a.id=d.applicant_id WHERE d.institution_id=? AND d.id=?").get(session.institution_id,documentId);
+      if (!document) return send(res,404,{error:"document_not_found"});
+      const scope = campusIdsFor(session);
+      if (scope !== null && (!document.campus_id || !scope.includes(document.campus_id))) return send(res,403,{error:"campus_scope_denied"});
+      if (!/^[0-9a-f-]{36}\.(pdf|jpg|png)$/.test(document.storage_key)) return send(res,404,{error:"document_not_found"});
+      const bytes = await readFile(resolve(DATA_DIR,"private-documents",document.storage_key));
+      res.writeHead(200,{"content-type":document.mime_type,"content-length":bytes.length,"content-disposition":"attachment; filename*=UTF-8''"+encodeURIComponent(document.original_name),"cache-control":"private, no-store","x-content-type-options":"nosniff","x-frame-options":"DENY"});
+      return res.end(bytes);
+    }
+    const applicantDocumentReview = url.pathname.match(/^\/api\/applicant-documents\/([^/]+)\/review$/);
+    if (applicantDocumentReview && req.method === "POST") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:admissions:write")) return send(res,403,{error:"forbidden"});
+      const documentId = decodeURIComponent(applicantDocumentReview[1]);
+      const data = await readJson(req);
+      const status = cleanText(data.status,16).toUpperCase();
+      const note = cleanText(data.note,1000);
+      if (!["ACCEPTED","REJECTED"].includes(status) || (status==="REJECTED" && !note)) return send(res,400,{error:"invalid_document_review"});
+      const document = db.prepare("SELECT d.id,d.review_status,d.applicant_id,a.campus_id FROM applicant_documents d JOIN applicants a ON a.institution_id=d.institution_id AND a.id=d.applicant_id WHERE d.institution_id=? AND d.id=?").get(session.institution_id,documentId);
+      if (!document) return send(res,404,{error:"document_not_found"});
+      const scope = campusIdsFor(session);
+      if (scope !== null && (!document.campus_id || !scope.includes(document.campus_id))) return send(res,403,{error:"campus_scope_denied"});
+      if (document.review_status!=="PENDING") return send(res,409,{error:"document_already_reviewed"});
+      withTransaction(() => {
+        db.prepare("UPDATE applicant_documents SET review_status=?,reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE institution_id=? AND id=? AND review_status='PENDING'").run(status,session.id,session.institution_id,documentId);
+        audit(session,"applicant.document_reviewed","applicant_document",documentId,{applicantId:document.applicant_id,status,note});
+      });
+      return send(res,200,{id:documentId,status});
     }
     const decisionMatch = url.pathname.match(/^\/api\/applicants\/([^/]+)\/decision$/);
     if (decisionMatch && req.method === "POST") {
