@@ -183,14 +183,14 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
       method:"POST",headers:csrfHeaders,body:"{}"
     });
     assert.equal(duplicateEnrollment.status,409);
-    const testDb = new DatabaseSync(resolve(temp,"university.sqlite"));
-    testDb.prepare("INSERT INTO enrollments(id,institution_id,student_id,offering_id,status) VALUES(?,?,?,?, 'COMPLETED')").run("completed-prerequisite",institutionId,student.id,secondOffering.id);
-    testDb.close();
     const blockedRegistration = await fetch(base + "/api/course-registrations",{
       method:"POST",headers:csrfHeaders,body:JSON.stringify({studentId:student.id,offeringId:offering.id})
     });
     assert.equal(blockedRegistration.status,409);
     assert.equal((await blockedRegistration.json()).error,"prerequisite_not_completed");
+    const testDb = new DatabaseSync(resolve(temp,"university.sqlite"));
+    testDb.prepare("INSERT INTO enrollments(id,institution_id,student_id,offering_id,status) VALUES(?,?,?,?, 'COMPLETED')").run("completed-prerequisite",institutionId,student.id,secondOffering.id);
+    testDb.close();
     const registered = await fetch(base + "/api/course-registrations",{
       method:"POST",headers:csrfHeaders,body:JSON.stringify({studentId:student.id,offeringId:offering.id})
     });
