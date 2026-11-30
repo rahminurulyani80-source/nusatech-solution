@@ -199,3 +199,18 @@ Roles below are responsibility labels, not independent employees or parallel age
 5. Complete clean-clone install plus backup/restore drill on a clean target machine; record evidence without using cloud services.
 
 **Status remains Garment Management: PROSES. University Management: BELUM MULAI. No cloud/Cloudflare or production data was used.**
+
+
+## MVP gap audit — operational modules (30 November 2026)
+Inspection of the current API route/function inventory and browser UI configuration found these scope gaps. These are not accepted as complete merely because adjacent modules exist:
+
+| Requirement area | Current evidence | Remaining work |
+|---|---|---|
+| Production output by operation/line/shift | Production job create/status and a single produced quantity on completion | Add output transactions, operation/line/shift references, good/reject/rework quantities, downtime events/reasons, reconciliation and audit |
+| Finishing | No finishing endpoint or UI tab found | Add finishing batches/status and traceable quantities before packing |
+| Invoice/payment status | No invoice or payment endpoint/UI found | Add order-linked invoice and payment status tracking; explicitly not a general ledger |
+| Dashboards and CSV exports | Current UI config is operational lists; no dashboard/report/export endpoint found in API route inventory | Add order-progress, shortage, production, QC and shipment dashboards plus bounded CSV export |
+| Organization/branch administration | User profile can validate/preserve a branch ID; no branch management route/tab found | Add organization/branch setup, branch-scoped authorization, and user branch assignment UI |
+| Browser acceptance | Browser E2E visits existing module screens and creates a Buyer | Extend browser workflow across procurement, production outputs, QC/rework, finishing, packing, shipment, user management and reports |
+
+The current implementation has a working API-level procurement-to-shipment slice, but the above missing MVP functions prevent an overall acceptance pass. The next development increment must address these domain gaps with schema migrations, permission seeding, API, UI, regression tests, local SQLite integration and browser E2E together. Avoid adding a UI-only placeholder or marking any of these rows complete without executable evidence.
