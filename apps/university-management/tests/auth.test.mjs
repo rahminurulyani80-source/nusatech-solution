@@ -134,6 +134,24 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
     const courses = await fetch(base + "/api/courses?programId="+encodeURIComponent(program.id),{headers:{cookie}});
     assert.equal(courses.status,200);
     assert.equal((await courses.json()).items.length,2);
+    const offeringResponse = await fetch(base + "/api/course-offerings",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({campusId:campus.id,semesterId:(await semesterResponse.json()).item.id,courseId:course.id,sectionCode:"A",capacity:30})
+    });
+    assert.equal(offeringResponse.status,201);
+    const offering = (await offeringResponse.json()).item;
+    const secondOfferingResponse = await fetch(base + "/api/course-offerings",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({campusId:campus.id,semesterId:offering.semesterId,courseId:prerequisiteCourse.id,sectionCode:"A",capacity:30})
+    });
+    assert.equal(secondOfferingResponse.status,201);
+    const secondOffering = (await secondOfferingResponse.json()).item;
+    const classSession = await fetch(base + "/api/class-sessions",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({offeringId:offering.id,startsAt:"2026-08-01T09:00:00+07:00",endsAt:"2026-08-01T10:00:00+07:00",room:"R101",topic:"Introduction"})
+    });
+    assert.equal(classSession.status,201);
+    const timetableConflict = await fetch(base + "/api/class-sessions",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({offeringId:secondOffering.id,startsAt:"2026-08-01T09:30:00+07:00",endsAt:"2026-08-01T10:30:00+07:00",room:"r101"})
+    });
+    assert.equal(timetableConflict.status,409);
     const applicantResponse = await fetch(base + "/api/applicants",{
       method:"POST",headers:csrfHeaders,body:JSON.stringify({campusId:campus.id,programId:program.id,fullName:"Test Applicant",email:"applicant@example.test",phone:"08123456789"})
     });
