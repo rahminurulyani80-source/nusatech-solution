@@ -72,6 +72,21 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
     });
     assert.equal(invalid.status,401);
 
+    // Five failures for one identity lock the key for 15 minutes.
+    for (let attempt=0;attempt<5;attempt++) {
+      const throttledAttempt = await fetch(base + "/api/auth/login", {
+        method:"POST",headers:{"content-type":"application/json"},
+        body:JSON.stringify({institutionCode:"TESTU",email:"throttle@testu.local",password:"wrong-password"})
+      });
+      assert.equal(throttledAttempt.status,401);
+    }
+    const lockedAttempt = await fetch(base + "/api/auth/login", {
+      method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({institutionCode:"TESTU",email:"throttle@testu.local",password:"wrong-password"})
+    });
+    assert.equal(lockedAttempt.status,429);
+    assert.ok(Number(lockedAttempt.headers.get("retry-after")) > 0);
+
     const login = await fetch(base + "/api/auth/login", {
       method:"POST",headers:{"content-type":"application/json"},
       body:JSON.stringify({institutionCode:"TESTU",email:"admin@testu.local",password})
