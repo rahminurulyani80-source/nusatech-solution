@@ -186,15 +186,24 @@ async function loadWorkspace() {
     } else {
       $("student-profile-card").hidden = true;
     }
+    let userRows = [];
+    let roleRows = [];
     if (currentPermissions.includes("ums:users:manage")) {
       const [roleData, userData] = await Promise.all([api("/api/roles"),api("/api/users")]);
-      fillSelect($("user-role"),roleData.items || [],row=>row.code+" — "+row.name,"Pilih peran");
+      roleRows = roleData.items || [];
+      userRows = userData.items || [];
+      fillSelect($("user-role"),roleRows,row=>row.code+" — "+row.name,"Pilih peran");
       fillSelect($("user-campus"),campuses,row=>row.code+" — "+row.name,"Pilih kampus");
-      fillUserList(userData.items || []);
+      fillUserList(userRows);
       $("user-admin-card").hidden = false;
     } else {
       $("user-admin-card").hidden = true;
     }
+    const lecturerRoleIds = new Set(roleRows.filter(role => (role.permissions || []).some(permission => ["ums:attendance:read","ums:attendance:write","ums:institution:manage"].includes(permission))).map(role => role.id));
+    const lecturerRows = userRows.filter(user => user.status === "ACTIVE" && (user.roles || []).some(role => lecturerRoleIds.has(role.id)));
+    fillSelect($("lecturer-assignment-offering"),offerings.items || [],row=>row.course_code+" — "+row.section_code,"Pilih penawaran kelas");
+    fillSelect($("lecturer-assignment-user"),lecturerRows,row=>row.full_name+" — "+row.email,"Pilih dosen");
+    $("lecturer-assignment-form").hidden = !(currentPermissions.includes("ums:offerings:manage") && currentPermissions.includes("ums:users:manage"));
     fillSelect($("faculty-campus"),campuses,row=>row.code+" — "+row.name,"Pilih kampus");
     fillList($("campus-list"),campuses,row=>row.code+" — "+row.name);
     fillSelect($("department-faculty"),structure.faculties || [],row=>row.code+" — "+row.name,"Pilih fakultas");
@@ -378,6 +387,15 @@ $("user-form").addEventListener("submit", async event => {
   } catch (error) { workspaceMessage("Pembuatan akun gagal: " + error.message, true); }
 });
 
+$("lecturer-assignment-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = Object.fromEntries(new FormData(event.currentTarget));
+  try {
+    await api("/api/course-offerings/" + encodeURIComponent(form.offeringId) + "/lecturer", {method:"PATCH",body:JSON.stringify({lecturerUserId:form.lecturerUserId})});
+    await loadWorkspace();
+    workspaceMessage("Dosen berhasil ditugaskan. Konflik jadwal dan cakupan kampus diperiksa oleh server.");
+  } catch (error) { workspaceMessage("Penugasan dosen gagal: " + error.message, true); }
+});
 $("profile-student").addEventListener("change", async event => {
   try { await loadStudentDetail(event.currentTarget.value); }
   catch (error) { workspaceMessage("Profil mahasiswa gagal dimuat: " + error.message, true); }
