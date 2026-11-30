@@ -25,12 +25,16 @@ Updated: 2026-12-01
 - [x] Weighted transcript calculation from approved/locked grades; graduation clearance tracking, credit/balance/clearance eligibility checks and audited graduation approval.
 - [x] Student listing and course registration/add-drop APIs with prerequisite, registration-window, capacity and timetable validation.
 - [x] Audit entries for campus/academic structure and admission mutations.
-- [x] Responsive local sign-in and initial administration/admissions UI, including scoped user listing, account creation with role/campus assignment, account disable/session revocation, student profile editing, guardian management and audited student status changes.
+- [x] Responsive local sign-in and initial administration/admissions UI, including scoped user listing, account creation with role/campus assignment, account disable/session revocation, student profile editing, guardian management, audited student status changes and lecturer assignment.
 - [x] Automated test source for schema, auth/session lifecycle, tenant boundary, admissions, student conversion/listing, prerequisite-gated registration, attendance record/correction, assessment weight limits, grade approval/locking, fee structures, invoice/payment allocation, reversal and balance recalculation, weighted transcript, graduation clearance/eligibility/approval, fresh first-admin bootstrap, and backup/restore.
 - [x] Local database backup and restore scripts with integrity checks and pre-restore safety copy.
 - [x] Local installation and operating guide; local database paths excluded from Git.
 
 ## Latest automated verification — 2026-12-01
+
+- Commit: `f59d63913ed473e4cd81d1cf1f8b02e614d028a7`.
+- GitHub Actions run: https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46503034866 — completed / success.
+- Added lecturer assignment UI for offering managers with user-management permission. Candidate accounts are filtered by active status and attendance-capable role permissions; server still validates lecturer permission, campus access and schedule conflicts.
 
 - Commit: `1af9923631a883bdc4f05a1000e05dc22c6373ca`.
 - GitHub Actions run: https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46502847000 — completed / success.
@@ -76,7 +80,7 @@ Updated: 2026-12-01
 - [x] Prerequisite completion enforcement and recursive cycle prevention.
 - [ ] Full curriculum management and lecturer/staff records/assignment UI.
 - [x] Scoped lecturer assignment API and lecturer/room timetable conflict checks with integration coverage.
-- [ ] Lecturer assignment UI and comprehensive capacity/schedule concurrency tests.
+- [x] Initial lecturer assignment UI with active attendance-capable account filtering and server-side campus/conflict validation. Comprehensive capacity/schedule concurrency tests remain pending.
 - [ ] Student self-service registration, approval policies, waitlists, and broader concurrency/edge-case tests for registration.
 - [x] Initial class-session scheduling and scoped attendance recording/correction. Full lecturer attendance workflow, attendance policies and browser E2E remain pending.
 - [x] Initial assessment creation, grade entry/submission/approval/locking, transactional weight cap and audit history. Post-lock correction workflow and transcript calculation remain pending.
