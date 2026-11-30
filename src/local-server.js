@@ -1,7 +1,6 @@
 import { createServer } from "node:http";
 import { readFile, mkdir } from "node:fs/promises";
 import { resolve, extname, sep } from "node:path";
-import { randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import worker from "./index.js";
 
@@ -9,7 +8,7 @@ const ROOT = process.cwd();
 const DATA_DIR = resolve(ROOT, process.env.GARMENT_DATA_DIR || "./var/garment");
 const DB_PATH = resolve(DATA_DIR, "garment.sqlite");
 const PORT = Number(process.env.PORT || 8787);
-const HOST = process.env.HOST || "127.0.0.1");
+const HOST = process.env.HOST || "127.0.0.1";
 const AUTH_SECRET = process.env.AUTH_SECRET || "";
 
 await mkdir(DATA_DIR, { recursive: true });
