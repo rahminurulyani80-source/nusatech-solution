@@ -32,11 +32,13 @@ Still required before operational use:
 
 ## Start and test
 
-See [Local installation](docs/LOCAL-INSTALLATION.md).
+See [Local installation](docs/LOCAL-INSTALLATION.md) for administrator bootstrap and database backup/restore.
 
 ```sh
 npm run start:university
 npm run test:university
+npm run backup:university-db
+npm run restore:university-db -- /path/to/backup.sqlite
 ```
 
 See [Requirements and acceptance criteria](docs/REQUIREMENTS.md). University Management remains **PROSES** until every required workflow, security boundary, automated test, clean installation and backup/restore check is evidenced.
