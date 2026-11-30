@@ -1,21 +1,19 @@
 # Garment Management — operational workflow
 
-This document describes the current implementation path from supplier procurement to customer shipment. The application is still under development; the checks described here do not imply a live D1 deployment.
+This document describes the current implementation path from supplier procurement to customer shipment. The owner has directed local/on-premises delivery first; no Cloudflare or hosted database is to be used in this phase. The application remains under development pending full acceptance.
 
 ## Required initialization
 
-Apply the SQL files in numeric order to a disposable D1 database, then seed the permission catalog:
+Run the self-hosted application from the repository root with Node.js 22.13+ and a strong persistent `AUTH_SECRET`:
 
-1. `apps/garment-management/migrations/0001_initial.sql`
-2. `apps/garment-management/migrations/0002_auth_sessions.sql`
-3. `apps/garment-management/migrations/0003_style_archive.sql`
-4. `apps/garment-management/migrations/0004_warehouse_lifecycle.sql`
-5. `apps/garment-management/migrations/0005_production_qc_packing_shipment.sql`
-6. `apps/garment-management/migrations/0006_procurement_bom.sql`
-7. `apps/garment-management/migrations/0007_finished_goods_inventory.sql`
-8. `apps/garment-management/seeders/0001_permissions.sql`
+```sh
+export AUTH_SECRET="$(openssl rand -base64 48)"
+npm run start:garment
+```
 
-Use the actual approved D1 database name and ID. The repository's root `wrangler.toml` does not yet contain a D1 binding; do not deploy the app with a placeholder ID.
+On first startup, `src/local-server.js` creates the on-disk SQLite database, applies migrations 0001–0007 in order, records each applied migration, and seeds `0001_permissions.sql`. The default database path is `var/garment/garment.sqlite`; set `GARMENT_DATA_DIR` to use another protected local directory. See [self-hosted installation](garment-self-hosted.md) for secure first-administrator bootstrap and persistence instructions.
+
+No D1 database, Cloudflare account, or cloud binding is required or authorized for the current delivery phase.
 
 ## Business sequence
 
@@ -69,8 +67,8 @@ Writes create audit records. Tenant scope is taken from the authenticated token 
 ## Current validation and limitations
 
 - API/auth tests run with a mocked D1 interface; they are not a live Cloudflare D1 integration test.
-- Schema smoke tests execute all six migrations and a full supplier-receipt → BOM → production → QC → packing → shipment relational path against ephemeral SQLite, including foreign-key checks.
+- Schema smoke tests execute all seven migrations and a full supplier-receipt → BOM → production → QC → packing → shipment relational path against ephemeral SQLite, including foreign-key checks.
 - CI runs JavaScript syntax validation and frontend structure/API-wiring checks.
 - The frontend supports the major modules, but some entry forms currently create one PO/BOM line at a time and carton entry is a simple prompt-based interaction.
-- A real D1 database/binding, live D1 integration tests, browser E2E, multi-line form UX, independent security/accessibility review, fresh-install test, and backup/restore drill are still required.
+- Browser E2E, multi-line form UX, independent security/accessibility review, fresh-install test, and backup/restore drill are still required. The local runtime's built-in Node SQLite API currently emits an experimental warning and requires technical review before production use.
 - No production deployment or real business data should be used until those gates pass and deployment is explicitly authorized.
