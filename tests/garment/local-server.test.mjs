@@ -76,6 +76,14 @@ test("self-hosted SQLite server completes authenticated procurement-to-shipment 
     assert.equal(bootstrap.status, 0, "administrator bootstrap failed: " + bootstrap.stderr);
     assert.match(bootstrap.stdout, /Administrator created successfully/);
 
+    const rejectedLogin = await fetch(base + "/api/v1/auth/login", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "admin@example.test", password: "definitely-wrong-password" })
+    });
+    assert.equal(rejectedLogin.status, 401, "incorrect administrator password must be rejected");
+    assert.equal((await rejectedLogin.json()).error, "invalid_credentials");
+
     const login = await fetch(base + "/api/v1/auth/login", {
       method: "POST",
       headers: { "content-type": "application/json" },
