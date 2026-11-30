@@ -49,9 +49,48 @@ async function api(path, options={}) {
   if (!response.ok) throw new Error(data.error || "Permintaan gagal ("+response.status+")");
   return data;
 }
+function fillApplicantList(rows) {
+  const list = $("applicant-list");
+  list.replaceChildren();
+  if (!rows.length) {
+    const li = document.createElement("li");
+    li.textContent = "Belum ada pendaftaran.";
+    li.className = "muted";
+    list.append(li);
+    return;
+  }
+  for (const applicant of rows) {
+    const li = document.createElement("li");
+    const summary = document.createElement("span");
+    summary.textContent = applicant.application_number+" · "+applicant.full_name+" · "+applicant.program_code+" · "+applicant.status;
+    li.append(summary);
+    if (applicant.status === "SUBMITTED") {
+      const accept = document.createElement("button");
+      accept.type = "button";
+      accept.className = "inline-action";
+      accept.textContent = "Terima";
+      accept.addEventListener("click",async()=>{
+        try { await api("/api/applicants/"+encodeURIComponent(applicant.id)+"/decision",{method:"POST",body:JSON.stringify({decision:"ACCEPTED",note:"Persyaratan penerimaan diverifikasi"})}); await loadWorkspace(); workspaceMessage("Pendaftar berhasil diterima."); }
+        catch(error){workspaceMessage("Keputusan gagal: "+error.message,true);}
+      });
+      li.append(accept);
+    } else if (applicant.status === "ACCEPTED") {
+      const enroll = document.createElement("button");
+      enroll.type = "button";
+      enroll.className = "inline-action";
+      enroll.textContent = "Daftarkan mahasiswa";
+      enroll.addEventListener("click",async()=>{
+        try { const result=await api("/api/applicants/"+encodeURIComponent(applicant.id)+"/enroll",{method:"POST",body:"{}"}); await loadWorkspace(); workspaceMessage("Mahasiswa terdaftar dengan NIM "+result.student.studentNumber+"."); }
+        catch(error){workspaceMessage("Pendaftaran mahasiswa gagal: "+error.message,true);}
+      });
+      li.append(enroll);
+    }
+    list.append(li);
+  }
+}
 async function loadWorkspace() {
   try {
-    const [campusData, structure] = await Promise.all([api("/api/campuses"),api("/api/academic/structure")]);
+    const [campusData, structure, admissions] = await Promise.all([api("/api/campuses"),api("/api/academic/structure"),api("/api/applicants")]);
     const campuses = campusData.items || [];
     fillSelect($("faculty-campus"),campuses,row=>row.code+" — "+row.name,"Pilih kampus");
     fillList($("campus-list"),campuses,row=>row.code+" — "+row.name);
@@ -60,6 +99,9 @@ async function loadWorkspace() {
     fillSelect($("program-department"),structure.departments || [],row=>row.code+" — "+row.name,"Pilih departemen");
     fillList($("department-list"),structure.departments || [],row=>row.code+" — "+row.name);
     fillList($("program-list"),structure.programs || [],row=>row.code+" — "+row.name+" ("+row.degree_level+")");
+    fillSelect($("applicant-campus"),campuses,row=>row.code+" — "+row.name,"Pilih kampus");
+    fillSelect($("applicant-program"),structure.programs || [],row=>row.code+" — "+row.name,"Pilih program studi");
+    fillApplicantList(admissions.items || []);
     workspaceMessage("Data struktur akademik berhasil dimuat.");
   } catch (error) { workspaceMessage("Tidak dapat memuat struktur: "+error.message,true); }
 }
@@ -142,6 +184,13 @@ $("program-form").addEventListener("submit",async event=>{
   form.defaultCredits=Number(form.defaultCredits);
   try { await api("/api/programs",{method:"POST",body:JSON.stringify(form)}); formElement.reset(); await loadWorkspace(); workspaceMessage("Program studi berhasil disimpan."); }
   catch(error){workspaceMessage("Gagal menyimpan program studi: "+error.message,true);}
+});
+$("applicant-form").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const formElement=event.currentTarget;
+  const form=Object.fromEntries(new FormData(formElement));
+  try { await api("/api/applicants",{method:"POST",body:JSON.stringify(form)}); formElement.reset(); await loadWorkspace(); workspaceMessage("Pendaftaran calon mahasiswa berhasil disimpan."); }
+  catch(error){workspaceMessage("Gagal menyimpan pendaftaran: "+error.message,true);}
 });
 fetch("/api/health",{headers:{accept:"application/json"}})
   .then(response=>response.json())
