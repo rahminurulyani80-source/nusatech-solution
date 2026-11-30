@@ -1,7 +1,7 @@
 # Garment Management — Browser E2E Test Added
 
 **Date:** 30 November 2026  
-**Status:** PROSES — browser E2E is now wired into CI; first execution is pending.  
+**Status:** PROSES — first real-browser E2E smoke test passed in CI.  
 **Scope:** Local/self-hosted SQLite only. No cloud resources used.
 
 ## Changes prepared
@@ -19,9 +19,13 @@
 
 ## Verification status
 - Source changes are committed in this revision. Initial CI exposed a test-discovery ordering issue: the generic `*.test.mjs` API command also discovered the browser test before Playwright installation. The browser test was renamed to `*.browser.mjs` and the dedicated E2E script now invokes it separately; the corrected CI run is pending.
-- **Do not count browser E2E as passed until GitHub Actions completes successfully and its log is inspected.**
-- Previous baseline remains: API/auth 77/77 and local SQLite integration 2/2, with schema/frontend workflow passed in runs [46331653661](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46331653661) and [46331653595](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46331653595).
+- Browser E2E passed: [API + local + Playwright Chromium run 46332179368](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46332179368). Logs inspected: API/auth 77/77, local SQLite integration 2/2, browser E2E 1/1; JavaScript syntax check passed.
+- Schema/frontend CI after the E2E workflow change passed: [run 46332179387](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46332179387).
 - Remaining gates: fix any E2E failures, verify browser coverage and actual UI business workflows, build user/role administration UI and least-privilege tests, independent security/accessibility/operations QA, clean-machine install and backup/restore drill on owner hardware, and stable SQLite runtime review.
 
 ## Project status
 Garment Management remains **PROSES**, not DONE. University Management remains **BELUM MULAI**. Portfolio remains **0/40 DONE**.
+
+
+## Actual CI outcome — 30 November 2026
+The first browser test discovery attempt failed because the generic API test glob loaded Playwright before the dependency-install step. The test was separated as `browser-e2e.browser.mjs` and invoked by its own script after Playwright installation. Corrected CI then passed: API/auth 77/77, local SQLite integration 2/2, Chromium browser E2E 1/1. Schema/frontend CI also passed. The browser scenario verified login, navigation through 14 principal module views, Buyer creation and display, logout, and protected API rejection after logout. This is a smoke-level UI test, not complete browser coverage of every business workflow.
