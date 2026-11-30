@@ -239,6 +239,7 @@ const cleanText = (value, max=120) => typeof value === "string" ? value.trim().s
       if (!/^[A-Z0-9_-]{2,24}$/.test(code) || !name) return send(res,400,{error:"invalid_faculty"});
       const campusScope = campusIdsFor(session);
       if (campusId && campusScope !== null && !campusScope.includes(campusId)) return send(res,403,{error:"campus_scope_denied"});
+      if (campusId && !db.prepare("SELECT 1 FROM campuses WHERE institution_id=? AND id=?").get(session.institution_id,campusId)) return send(res,400,{error:"invalid_campus"});
       if (!campusId && campusIdsFor(session) !== null) return send(res,403,{error:"campus_scope_required"});
       const id = randomUUID();
       try {
