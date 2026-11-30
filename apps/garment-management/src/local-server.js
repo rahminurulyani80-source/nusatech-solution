@@ -26,7 +26,7 @@ const migrationDir = resolve(APP_ROOT, "migrations");
 const migrations = [
   "0001_initial.sql", "0002_auth_sessions.sql", "0003_style_archive.sql",
   "0004_warehouse_lifecycle.sql", "0005_production_qc_packing_shipment.sql",
-  "0006_procurement_bom.sql", "0007_finished_goods_inventory.sql", "0008_password_change_required.sql"
+  "0006_procurement_bom.sql", "0007_finished_goods_inventory.sql", "0008_password_change_required.sql", "0009_auth_token_version.sql"
 ];
 for (const name of migrations) {
   const applied = sqlite.prepare("SELECT name FROM _garment_local_migrations WHERE name = ?").get(name);
