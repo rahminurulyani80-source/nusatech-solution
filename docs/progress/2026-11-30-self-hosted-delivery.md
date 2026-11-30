@@ -126,3 +126,10 @@ Roles below are responsibility labels, not independent employees or parallel age
 - The local server's SQLite batch implementation wraps statements in BEGIN IMMEDIATE/COMMIT, and its statement results expose meta.changes. The status update uses a guarded SQL update and conditional audit insertion via SQLite changes() in the same atomic batch.
 - GitHub confirms the source commits. The workflow lookup for the latest UI commit returned no workflow runs; therefore this feature's tests remain pending and are not counted as passing.
 - Remaining user administration: edit profile/role assignment, safe password reset/force-change, comprehensive browser E2E and additional concurrency/security testing.
+
+
+## Safeguard refinement — non-admin deactivation (30 Nov 2026)
+- Commit `0ae6243d0d04f8f8014c23373c49c1ee55b168d0` refines the guarded status update: deactivating a non-admin remains allowed even when the organization has only one active administrator; deactivating an administrator still requires another active administrator.
+- Commit `24a5304f4b536f5185dd32f487c12477a6e9c734` adds a regression test for this distinction.
+- The exact guarded UPDATE plus conditional `changes() > 0` audit insertion was exercised against a temporary in-memory SQLite database during review. This is a focused SQL check, not the full project test suite.
+- The full Node test suite could not be run in this session because the execution environment could not resolve github.com to clone the repository. The latest changes remain pending GitHub Actions verification.
