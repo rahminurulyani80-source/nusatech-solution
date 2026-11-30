@@ -718,6 +718,52 @@ const server = createServer(async (req, res) => {
         throw error;
       }
     }
+    if (url.pathname === "/api/attendance" && req.method === "GET") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:attendance:read") && !hasPermission(session,"ums:attendance:write")) return send(res,403,{error:"forbidden"});
+      const sessionId = cleanText(url.searchParams.get("sessionId"),64);
+      if (!sessionId) return send(res,400,{error:"class_session_required"});
+      const classSession = db.prepare("SELECT cs.id,o.campus_id FROM class_sessions cs JOIN course_offerings o ON o.institution_id=cs.institution_id AND o.id=cs.offering_id WHERE cs.institution_id=? AND cs.id=?").get(session.institution_id,sessionId);
+      if (!classSession) return send(res,404,{error:"class_session_not_found"});
+      const scope = campusIdsFor(session);
+      if (scope !== null && (!classSession.campus_id || !scope.includes(classSession.campus_id))) return send(res,403,{error:"campus_scope_denied"});
+      const rows = db.prepare("SELECT a.id,a.session_id,a.student_id,s.student_number,COALESCE(app.full_name,u.full_name,'') AS full_name,a.status,a.note,a.recorded_by,a.recorded_at FROM attendance a JOIN students s ON s.institution_id=a.institution_id AND s.id=a.student_id LEFT JOIN applicants app ON app.institution_id=s.institution_id AND app.id=s.applicant_id LEFT JOIN users u ON u.institution_id=s.institution_id AND u.id=s.user_id WHERE a.institution_id=? AND a.session_id=? ORDER BY s.student_number").all(session.institution_id,sessionId);
+      return send(res,200,{items:rows});
+    }
+    if (url.pathname === "/api/attendance" && req.method === "POST") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:attendance:write")) return send(res,403,{error:"forbidden"});
+      const data = await readJson(req);
+      const sessionId = cleanText(data.sessionId,64);
+      const studentId = cleanText(data.studentId,64);
+      const status = cleanText(data.status,16).toUpperCase();
+      const note = cleanText(data.note,1000);
+      if (!sessionId || !studentId || !["PRESENT","LATE","EXCUSED","ABSENT"].includes(status)) return send(res,400,{error:"invalid_attendance"});
+      const classSession = db.prepare("SELECT cs.id,cs.status AS session_status,o.campus_id,o.id AS offering_id FROM class_sessions cs JOIN course_offerings o ON o.institution_id=cs.institution_id AND o.id=cs.offering_id WHERE cs.institution_id=? AND cs.id=?").get(session.institution_id,sessionId);
+      if (!classSession) return send(res,404,{error:"class_session_not_found"});
+      if (classSession.session_status==="CANCELLED") return send(res,409,{error:"class_session_cancelled"});
+      const scope = campusIdsFor(session);
+      if (scope !== null && (!classSession.campus_id || !scope.includes(classSession.campus_id))) return send(res,403,{error:"campus_scope_denied"});
+      const student = db.prepare("SELECT id,campus_id,status FROM students WHERE institution_id=? AND id=?").get(session.institution_id,studentId);
+      if (!student) return send(res,404,{error:"student_not_found"});
+      if (student.status!=="ACTIVE") return send(res,409,{error:"student_not_active"});
+      if (classSession.campus_id && student.campus_id!==classSession.campus_id) return send(res,409,{error:"student_campus_mismatch"});
+      if (!db.prepare("SELECT 1 FROM enrollments WHERE institution_id=? AND student_id=? AND offering_id=? AND status='ENROLLED'").get(session.institution_id,studentId,classSession.offering_id)) return send(res,409,{error:"student_not_enrolled"});
+      const existing = db.prepare("SELECT id,status,note FROM attendance WHERE institution_id=? AND session_id=? AND student_id=?").get(session.institution_id,sessionId,studentId);
+      const attendanceId = existing?.id || randomUUID();
+      const before = existing ? {status:existing.status,note:existing.note} : null;
+      withTransaction(() => {
+        if (existing) {
+          db.prepare("UPDATE attendance SET status=?,note=?,recorded_by=?,recorded_at=CURRENT_TIMESTAMP WHERE institution_id=? AND id=?").run(status,note || null,session.id,session.institution_id,attendanceId);
+        } else {
+          db.prepare("INSERT INTO attendance(id,institution_id,session_id,student_id,status,note,recorded_by) VALUES(?,?,?,?,?,?,?)").run(attendanceId,session.institution_id,sessionId,studentId,status,note || null,session.id);
+        }
+        audit(session,existing ? "attendance.corrected" : "attendance.recorded","attendance",attendanceId,{sessionId,studentId,before,after:{status,note}});
+      });
+      return send(res,existing ? 200 : 201,{id:attendanceId,sessionId,studentId,status,note,corrected:Boolean(existing)});
+    }
     if (url.pathname.startsWith("/api/")) {
       return send(res, 501, { error:"api_not_implemented" });
     }
