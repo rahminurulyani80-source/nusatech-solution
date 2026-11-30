@@ -109,12 +109,12 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
     });
     assert.equal(invalidYear.status,400);
     const yearResponse = await fetch(base + "/api/academic-years",{
-      method:"POST",headers:csrfHeaders,body:JSON.stringify({code:"2026-2027",name:"Academic Year 2026/2027",startsOn:"2026-07-01",endsOn:"2027-06-30"})
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({code:"2026",name:"Academic Year 2026",startsOn:"2026-01-01",endsOn:"2026-12-31"})
     });
     assert.equal(yearResponse.status,201);
     const year = (await yearResponse.json()).item;
     const semesterResponse = await fetch(base + "/api/semesters",{
-      method:"POST",headers:csrfHeaders,body:JSON.stringify({academicYearId:year.id,code:"ODD",name:"Odd Semester",startsOn:"2026-07-01",endsOn:"2026-12-31",registrationOpensOn:"2026-06-01",registrationClosesOn:"2026-06-30"})
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({academicYearId:year.id,code:"ODD",name:"Odd Semester",startsOn:"2026-07-01",endsOn:"2026-12-31",registrationOpensOn:"2026-10-01",registrationClosesOn:"2026-12-15",status:"REGISTRATION"})
     });
     assert.equal(semesterResponse.status,201);
     const courseResponse = await fetch(base + "/api/courses",{
@@ -145,11 +145,11 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
     assert.equal(secondOfferingResponse.status,201);
     const secondOffering = (await secondOfferingResponse.json()).item;
     const classSession = await fetch(base + "/api/class-sessions",{
-      method:"POST",headers:csrfHeaders,body:JSON.stringify({offeringId:offering.id,startsAt:"2026-08-01T09:00:00+07:00",endsAt:"2026-08-01T10:00:00+07:00",room:"R101",topic:"Introduction"})
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({offeringId:offering.id,startsAt:"2026-12-01T09:00:00+07:00",endsAt:"2026-12-01T10:00:00+07:00",room:"R101",topic:"Introduction"})
     });
     assert.equal(classSession.status,201);
     const timetableConflict = await fetch(base + "/api/class-sessions",{
-      method:"POST",headers:csrfHeaders,body:JSON.stringify({offeringId:secondOffering.id,startsAt:"2026-08-01T09:30:00+07:00",endsAt:"2026-08-01T10:30:00+07:00",room:"r101"})
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({offeringId:secondOffering.id,startsAt:"2026-12-01T09:30:00+07:00",endsAt:"2026-12-01T10:30:00+07:00",room:"r101"})
     });
     assert.equal(timetableConflict.status,409);
     const applicantResponse = await fetch(base + "/api/applicants",{
@@ -175,6 +175,26 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
       method:"POST",headers:csrfHeaders,body:"{}"
     });
     assert.equal(duplicateEnrollment.status,409);
+    const testDb = new DatabaseSync(resolve(temp,"university.sqlite"));
+    testDb.prepare("INSERT INTO enrollments(id,institution_id,student_id,offering_id,status) VALUES(?,?,?,?, 'COMPLETED')").run("completed-prerequisite",institutionId,student.id,secondOffering.id);
+    testDb.close();
+    const blockedRegistration = await fetch(base + "/api/course-registrations",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({studentId:student.id,offeringId:offering.id})
+    });
+    assert.equal(blockedRegistration.status,409);
+    assert.equal((await blockedRegistration.json()).error,"prerequisite_not_completed");
+    const registered = await fetch(base + "/api/course-registrations",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({studentId:student.id,offeringId:offering.id})
+    });
+    assert.equal(registered.status,201);
+    const registration = await registered.json();
+    const registrationList = await fetch(base + "/api/course-registrations?studentId="+encodeURIComponent(student.id),{headers:{cookie}});
+    assert.equal(registrationList.status,200);
+    assert.equal((await registrationList.json()).items.length,2);
+    const dropped = await fetch(base + "/api/course-registrations/"+registration.id+"/drop",{
+      method:"POST",headers:csrfHeaders,body:"{}"
+    });
+    assert.equal(dropped.status,200);
     const structure = await fetch(base + "/api/academic/structure",{headers:{cookie}});
     assert.equal(structure.status,200);
     const structureData = await structure.json();
