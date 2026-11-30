@@ -96,3 +96,14 @@ Roles below are responsibility labels, not independent employees or parallel age
 - These two latest local HTTP test changes have been committed but have **not yet been verified by a fresh CI run**. Do not add them to the passed-test count until Actions executes the updated source.
 - No browser E2E, owner-machine install, or live operational acceptance was performed in this execution. The last verified baseline remains run 46327933426 (76/76 API/auth + local integration 1/1) and schema/frontend run 46327933429.
 - Garment remains PROSES. University remains BELUM MULAI. No cloud or Cloudflare was used.
+
+
+## Follow-up execution — 30 November 2026 (fail-closed startup guard)
+- Inspected the latest local server and regression test before changing code.
+- Added a process-level test proving the self-hosted server exits with status 1 when `AUTH_SECRET` is missing, prints the minimum-length requirement, and does not create a SQLite database file. This protects against accidentally starting the app with an insecure/empty signing secret.
+- Test source commit: `dc7a012b6abf33801dd75d92340d726c45f01d72`.
+- Test execution status: **PENDING CI**. The GitHub contents API committed the test but did not execute Node locally; the repository checkout/network is unavailable in this execution environment. Do not count this assertion as passed until a fresh Actions job runs on this commit.
+- Existing verified baseline remains API/local run [46327933426](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46327933426) (76/76 plus local integration 1/1) and schema/frontend run [46327933429](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46327933429). Their job steps were inspected and all completed successfully. Those runs predate the latest local-auth regression commits.
+- Latest commit history was inspected; open Garment issues #1 and #2 remain open. No fresh workflow run for the newest test commit was available at the time of this report.
+- Role evidence for this increment: Security Engineer and Automation Tester contributed the fail-closed test artifact; Project Manager inspected commits/issues/CI and recorded the pending verification. Other roles did not perform a new artifact-backed task in this increment.
+- Blockers remain: browser E2E, full user/role administration UI and least-privilege verification, independent QA/security/accessibility review, clean install and backup/restore drill on the owner's hardware, and stable SQLite driver review. Garment remains **PROSES**; University remains **BELUM MULAI**. No cloud/Cloudflare was used.
