@@ -990,6 +990,19 @@ test("organization user profile update validates tenant branch and records befor
   assert.deepEqual(batch.statements[0].values.slice(0, 5), ["new@example.test", "New Name", "branch-1", "org-1", "user-2"]);
 });
 
+test("organization user profile update preserves existing branch when branch_id is omitted", async () => {
+  const db = mockDb({ permissions: ["garment:users:manage"], firstRows: {
+    profileUser: { id: "user-2", email: "old@example.test", full_name: "Old Name", branch_id: "branch-1" }
+  } });
+  const response = await handleGarmentApi(request("/api/v1/garment/users/user-2", {
+    method: "PATCH", accessToken: await token(),
+    body: { email: "new@example.test", full_name: "New Name" }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 200);
+  const batch = db.calls.find(call => call.operation === "batch");
+  assert.equal(batch.statements[0].values[2], "branch-1");
+});
+
 test("organization user profile update rejects duplicate email without writing", async () => {
   const db = mockDb({ permissions: ["garment:users:manage"], firstRows: {
     profileUser: { id: "user-2", email: "old@example.test", full_name: "Old Name", branch_id: null },
