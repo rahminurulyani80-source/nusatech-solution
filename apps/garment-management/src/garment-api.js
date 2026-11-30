@@ -198,6 +198,32 @@ async function updateOrganizationUserRoles(request, env, claims, actorPermission
   return json({ data: { id: targetId, role_ids: nextRoleIds } });
 }
 
+async function resetOrganizationUserPassword(env, claims, targetId) {
+  const target = await env.DB.prepare(
+    "SELECT id, email, full_name, is_active FROM users WHERE organization_id = ? AND id = ? LIMIT 1"
+  ).bind(claims.organization_id, targetId).first();
+  if (!target || target.is_active !== 1) return json({ error: "active_user_not_found" }, 404);
+
+  const randomBytes = crypto.getRandomValues(new Uint8Array(24));
+  const temporaryPassword = Array.from(randomBytes, byte => byte.toString(16).padStart(2, "0")).join("");
+  const passwordHash = await hashUserPassword(temporaryPassword);
+  const results = await env.DB.batch([
+    env.DB.prepare(
+      "UPDATE users SET password_hash = ?, password_change_required = 1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE organization_id = ? AND id = ? AND is_active = 1"
+    ).bind(passwordHash, claims.organization_id, targetId),
+    env.DB.prepare(
+      "UPDATE auth_sessions SET revoked_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE organization_id = ? AND user_id = ? AND revoked_at IS NULL"
+    ).bind(claims.organization_id, targetId),
+    env.DB.prepare(
+      "INSERT INTO audit_logs (id, organization_id, branch_id, actor_user_id, action, entity_type, entity_id, before_json, after_json, request_id) SELECT ?, ?, ?, ?, 'USER_PASSWORD_RESET', 'user', ?, NULL, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE organization_id = ? AND id = ? AND password_hash = ? AND password_change_required = 1)"
+    ).bind(requestId(), claims.organization_id, claims.branch_id || null, claims.sub, targetId,
+      JSON.stringify({ password_reset: true, password_change_required: true }), requestId(),
+      claims.organization_id, targetId, passwordHash)
+  ]);
+  if (Number(results?.[0]?.meta?.changes || 0) !== 1) return json({ error: "password_reset_conflict" }, 409);
+  return json({ data: { id: targetId, temporary_password: temporaryPassword, must_change_password: true } });
+}
+
 async function updateOrganizationUserStatus(request, env, claims) {
   const body = await request.json().catch(() => null);
   if (!body || typeof body.is_active !== "boolean") return json({ error: "invalid_user_status" }, 422);
@@ -1339,6 +1365,13 @@ export async function handleGarmentApi(request, env) {
     const auth = await authenticate(request, env, "garment:users:manage");
     if (auth.error) return auth.error;
     try { return await createOrganizationUser(request, env, auth.claims, auth.permissions); }
+    catch { return json({ error: "internal_error", request_id: requestId() }, 500); }
+  }
+  const userPasswordResetMatch = /^\/api\/v1\/garment\/users\/([^/]+)\/password-reset$/.exec(url.pathname);
+  if (userPasswordResetMatch && method === "POST") {
+    const auth = await authenticate(request, env, "garment:users:manage");
+    if (auth.error) return auth.error;
+    try { return await resetOrganizationUserPassword(env, auth.claims, userPasswordResetMatch[1]); }
     catch { return json({ error: "internal_error", request_id: requestId() }, 500); }
   }
   const userRolesMatch = /^\/api\/v1\/garment\/users\/([^/]+)\/roles$/.exec(url.pathname);
