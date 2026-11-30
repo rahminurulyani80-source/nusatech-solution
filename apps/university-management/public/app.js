@@ -90,7 +90,7 @@ function fillApplicantList(rows) {
 }
 async function loadWorkspace() {
   try {
-    const [campusData, structure, admissions, calendar, courses] = await Promise.all([api("/api/campuses"),api("/api/academic/structure"),api("/api/applicants"),api("/api/academic/calendar"),api("/api/courses")]);
+    const [campusData, structure, admissions, calendar, courses, offerings] = await Promise.all([api("/api/campuses"),api("/api/academic/structure"),api("/api/applicants"),api("/api/academic/calendar"),api("/api/courses"),api("/api/course-offerings")]);
     const campuses = campusData.items || [];
     fillSelect($("faculty-campus"),campuses,row=>row.code+" — "+row.name,"Pilih kampus");
     fillList($("campus-list"),campuses,row=>row.code+" — "+row.name);
@@ -107,6 +107,11 @@ async function loadWorkspace() {
     fillList($("year-list"),calendar.academicYears || [],row=>row.code+" · "+row.name+" ("+row.status+")");
     fillList($("semester-list"),calendar.semesters || [],row=>row.code+" · "+row.name+" ("+row.status+")");
     fillList($("course-list"),courses.items || [],row=>row.code+" · "+row.name+" · "+row.credit_units+" SKS");
+    fillSelect($("offering-campus"),campuses,row=>row.code+" — "+row.name,"Pilih kampus");
+    fillSelect($("offering-semester"),calendar.semesters || [],row=>row.code+" — "+row.name,"Pilih semester");
+    fillSelect($("offering-course"),courses.items || [],row=>row.code+" — "+row.name,"Pilih mata kuliah");
+    fillSelect($("session-offering"),offerings.items || [],row=>row.course_code+" — "+row.section_code,"Pilih penawaran kelas");
+    fillList($("offering-list"),offerings.items || [],row=>row.course_code+" — "+row.course_name+" · "+row.section_code+" · "+row.capacity+" kursi");
     workspaceMessage("Data struktur akademik berhasil dimuat.");
   } catch (error) { workspaceMessage("Tidak dapat memuat struktur: "+error.message,true); }
 }
@@ -189,6 +194,23 @@ $("program-form").addEventListener("submit",async event=>{
   form.defaultCredits=Number(form.defaultCredits);
   try { await api("/api/programs",{method:"POST",body:JSON.stringify(form)}); formElement.reset(); await loadWorkspace(); workspaceMessage("Program studi berhasil disimpan."); }
   catch(error){workspaceMessage("Gagal menyimpan program studi: "+error.message,true);}
+});
+$("offering-form").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const formElement=event.currentTarget;
+  const form=Object.fromEntries(new FormData(formElement));
+  form.capacity=Number(form.capacity);
+  try { await api("/api/course-offerings",{method:"POST",body:JSON.stringify(form)}); formElement.reset(); await loadWorkspace(); workspaceMessage("Penawaran kelas berhasil dibuat."); }
+  catch(error){workspaceMessage("Gagal membuat penawaran kelas: "+error.message,true);}
+});
+$("session-form").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const formElement=event.currentTarget;
+  const form=Object.fromEntries(new FormData(formElement));
+  form.startsAt=new Date(form.startsAt).toISOString();
+  form.endsAt=new Date(form.endsAt).toISOString();
+  try { await api("/api/class-sessions",{method:"POST",body:JSON.stringify(form)}); formElement.reset(); workspaceMessage("Jadwal pertemuan berhasil disimpan."); }
+  catch(error){workspaceMessage("Gagal menyimpan jadwal: "+error.message,true);}
 });
 $("year-form").addEventListener("submit",async event=>{
   event.preventDefault();
