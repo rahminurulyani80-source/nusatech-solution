@@ -80,6 +80,7 @@ test("self-hosted SQLite server completes authenticated procurement-to-shipment 
     assert.ok(Number(tables) >= 33, "migrations did not create the expected schema");
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM permissions").get().n, 29);
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM _garment_local_migrations").get().n, 8);
+    assert.ok(db.prepare("PRAGMA table_info(users)").all().some(column => column.name === "password_change_required"), "forced password change column was not migrated");
     assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
     db.close();
 
