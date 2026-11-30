@@ -1136,7 +1136,9 @@ export async function handleGarmentApi(request, env) {
     try { return await changeOrderStatus(request, env, auth.claims, orderStatus[1]); }
     catch { return json({ error: "internal_error", request_id: requestId() }, 500); }
   }
-  const routes = {\n    "/api/v1/garment/users": { GET: ["garment:users:manage", listOrganizationUsers] },\n    "/api/v1/garment/roles": { GET: ["garment:users:manage", listOrganizationRoles] },
+  const routes = {
+    "/api/v1/garment/users": { GET: ["garment:users:manage", listOrganizationUsers] },
+    "/api/v1/garment/roles": { GET: ["garment:users:manage", listOrganizationRoles] },
     "/api/v1/garment/buyers": { GET: ["garment:buyers:read", listBuyers], POST: ["garment:buyers:write", createBuyer] },
     "/api/v1/garment/materials": { GET: ["garment:materials:read", listMaterials], POST: ["garment:materials:write", saveMaterial] },
     "/api/v1/garment/warehouses": { GET: ["garment:warehouses:read", listWarehouses], POST: ["garment:warehouses:write", saveWarehouse] },
