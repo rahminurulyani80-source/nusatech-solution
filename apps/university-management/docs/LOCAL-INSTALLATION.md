@@ -1,0 +1,70 @@
+# Local installation — University Management
+
+## Requirements
+- Node.js 22.13 or later (the current runtime uses Node's built-in `node:sqlite` API).
+- A local filesystem directory with restricted access for the SQLite database.
+- No Cloudflare account, cloud database, paid service, or external runtime is required.
+
+## 1. Get the source
+
+From the repository root:
+
+```sh
+git clone https://github.com/rahminurulyani80-source/nusatech-solution.git
+cd nusatech-solution
+node --version
+```
+
+## 2. Initialize the local database
+
+Start the server once. It creates `var/university/university.sqlite`, applies ordered SQL migrations, and seeds permission definitions.
+
+```sh
+npm run start:university
+```
+
+The default listener is `127.0.0.1:8788`. Check `http://127.0.0.1:8788/api/health`, then stop the server with Ctrl+C. The default database path is `var/university/university.sqlite` under the repository root.
+
+To use another local data directory, set `UMS_DATA_DIR` consistently for both the server and bootstrap command.
+
+## 3. Create the first university administrator
+
+Set these environment variables in a private terminal. Do not put the password in shell history, scripts, or source control.
+
+```sh
+export UMS_ADMIN_INSTITUTION_CODE="UNIV01"
+export UMS_ADMIN_INSTITUTION_NAME="Nama Universitas"
+export UMS_ADMIN_EMAIL="admin@example.ac.id"
+export UMS_ADMIN_NAME="Administrator Universitas"
+read -s -p "Password administrator: " UMS_ADMIN_PASSWORD
+export UMS_ADMIN_PASSWORD
+printf '\\n'
+npm run bootstrap:university-admin
+unset UMS_ADMIN_PASSWORD
+```
+
+The password must be at least 14 characters. The bootstrap refuses to overwrite an existing institution. It creates the institution, administrator account, university-admin role, and grants the current seeded permissions.
+
+## 4. Run the application
+
+```sh
+npm run start:university
+```
+
+Open `http://127.0.0.1:8788/`. Sign in using the institution code, administrator email, and password. The login session uses an HttpOnly, SameSite=Strict cookie; logout requires a CSRF token.
+
+## 5. Run automated tests
+
+```sh
+npm run test:university
+```
+
+The test suite uses a temporary SQLite database and exercises schema constraints plus the local authentication/session lifecycle. The GitHub Actions workflow runs the same command on relevant changes.
+
+## Operational safety
+
+- Keep the listener on loopback. Do not expose port 8788 directly to the public internet.
+- Use institution-managed VPN/firewall and HTTPS reverse proxy only after a separate deployment/security review.
+- Restrict filesystem permissions on `var/university`; back up the database only when the application is stopped or using a verified SQLite backup procedure.
+- No backup/restore drill, password recovery delivery, full role/campus authorization, admission-to-graduation workflows, or production security review is claimed complete yet.
+- Do not enter real student, employee, financial, or confidential data until all acceptance gates in [REQUIREMENTS.md](REQUIREMENTS.md) have passed.
