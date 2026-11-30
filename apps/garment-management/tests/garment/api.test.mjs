@@ -40,6 +40,9 @@ function mockDb({ rows = [], batchChanges = 1, permissions = ["garment:buyers:re
               calls.push({ sql, values, operation: "all" });
               if (sql.includes("SELECT DISTINCT rp.permission_code") && !sql.includes("FROM role_permissions")) return { results: permissions.map(permission_code => ({ permission_code })) };
               if (sql.includes("SELECT permission_code FROM role_permissions")) return { results: firstRows.rolePermissions || [] };
+              if (sql.includes("SELECT id FROM roles WHERE organization_id = ? AND id IN")) return { results: firstRows.roleRows || [] };
+              if (sql.includes("SELECT DISTINCT rp.permission_code FROM role_permissions")) return { results: firstRows.requestedPermissions || [] };
+              if (sql.includes("SELECT role_id FROM user_roles WHERE organization_id = ? AND user_id = ? ORDER BY role_id")) return { results: firstRows.currentRoles || [] };
               if (sql.includes("FROM users u LEFT JOIN user_roles")) return { results: firstRows.users || [] };
               if (sql.includes("FROM roles r LEFT JOIN user_roles")) return { results: firstRows.roles || [] };
               if (sql.includes("SELECT id, code, name, email, phone")) return { results: rows };
@@ -50,6 +53,8 @@ function mockDb({ rows = [], batchChanges = 1, permissions = ["garment:buyers:re
               calls.push({ sql, values, operation: "first" });
               if (sql.includes("SELECT u.id, u.email, u.full_name, u.is_active, EXISTS")) return firstRows.targetUser || null;
               if (sql.includes("SELECT id, email, full_name, branch_id FROM users")) return firstRows.profileUser || null;
+              if (sql.includes("SELECT id, email, full_name, is_active FROM users WHERE organization_id")) return firstRows.roleTarget || null;
+              if (sql.includes("SELECT EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp")) return firstRows.currentAdmin || { can_manage_users: 0 };
               if (sql.includes("SELECT id FROM users WHERE organization_id = ? AND email = ? AND id <> ?")) return firstRows.duplicateProfileEmail || null;
               if (sql.includes("SELECT COUNT(DISTINCT u.id) AS total")) return firstRows.activeAdmins || { total: 2 };
               if (sql.includes("SELECT id FROM roles WHERE organization_id")) return firstRows.userRole || null;
@@ -963,6 +968,57 @@ test("organization user provisioning rejects role privilege escalation", async (
   const response = await handleGarmentApi(request("/api/v1/garment/users", {
     method: "POST", accessToken: await token(),
     body: { email: "admin2@example.test", full_name: "Second Admin", password: "Strong-Password-2026", role_id: "role-admin" }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).error, "role_assignment_forbidden");
+  assert.equal(db.calls.some(call => call.operation === "batch"), false);
+});
+
+test("organization user roles can be replaced only by permissions the actor already holds", async () => {
+  const db = mockDb({ permissions: ["garment:users:manage", "garment:buyers:read"], firstRows: {
+    roleTarget: { id: "user-2", email: "operator@example.test", full_name: "Operator", is_active: 1 },
+    roleRows: [{ id: "role-buyer" }],
+    requestedPermissions: [{ permission_code: "garment:buyers:read" }],
+    currentRoles: [{ role_id: "role-old" }],
+    currentAdmin: { can_manage_users: 0 }
+  } });
+  const response = await handleGarmentApi(request("/api/v1/garment/users/user-2/roles", {
+    method: "PATCH", accessToken: await token(), body: { role_ids: ["role-buyer"] }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).data, { id: "user-2", role_ids: ["role-buyer"] });
+  const batch = db.calls.find(call => call.operation === "batch");
+  assert.equal(batch.count, 3);
+  assert.match(batch.statements[0].sql, /COUNT\(DISTINCT u\.id\)/);
+  assert.match(batch.statements[1].sql, /WHERE changes\(\) > 0/);
+  assert.match(batch.statements[2].sql, /USER_ROLES_UPDATED/);
+});
+
+test("organization user role update refuses to remove the final active administrator", async () => {
+  const db = mockDb({ permissions: ["garment:users:manage"], firstRows: {
+    roleTarget: { id: "user-2", email: "admin@example.test", full_name: "Admin", is_active: 1 },
+    roleRows: [{ id: "role-operator" }],
+    requestedPermissions: [{ permission_code: "garment:buyers:read" }],
+    currentRoles: [{ role_id: "role-admin" }],
+    currentAdmin: { can_manage_users: 1 },
+    activeAdmins: { total: 1 }
+  } });
+  const response = await handleGarmentApi(request("/api/v1/garment/users/user-2/roles", {
+    method: "PATCH", accessToken: await token(), body: { role_ids: ["role-operator"] }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).error, "last_active_administrator");
+  assert.equal(db.calls.some(call => call.operation === "batch"), false);
+});
+
+test("organization user role assignment rejects privilege escalation", async () => {
+  const db = mockDb({ permissions: ["garment:users:manage"], firstRows: {
+    roleTarget: { id: "user-2", email: "operator@example.test", full_name: "Operator", is_active: 1 },
+    roleRows: [{ id: "role-admin" }],
+    requestedPermissions: [{ permission_code: "garment:buyers:read" }, { permission_code: "garment:users:manage" }]
+  } });
+  const response = await handleGarmentApi(request("/api/v1/garment/users/user-2/roles", {
+    method: "PATCH", accessToken: await token(), body: { role_ids: ["role-admin"] }
   }), { AUTH_SECRET: secret, DB: db });
   assert.equal(response.status, 403);
   assert.equal((await response.json()).error, "role_assignment_forbidden");
