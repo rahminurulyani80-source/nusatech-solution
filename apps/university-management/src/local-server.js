@@ -475,6 +475,22 @@ const server = createServer(async (req, res) => {
       audit(session,"class_session.created","class_session",id,{offeringId,sessionNumber,startsAt,endsAt,room,topic});
       return send(res,201,{item:{id,offeringId,sessionNumber,startsAt,endsAt,room,topic,status:"SCHEDULED"}});
     }
+    if (url.pathname === "/api/students" && req.method === "GET") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:students:read") && !hasPermission(session,"ums:students:manage")) return send(res,403,{error:"forbidden"});
+      const scope = campusIdsFor(session);
+      const clauses = ["s.institution_id=?"];
+      const args = [session.institution_id];
+      const status = cleanText(url.searchParams.get("status"),20).toUpperCase();
+      if (status) { clauses.push("s.status=?"); args.push(status); }
+      if (scope !== null) {
+        if (!scope.length) clauses.push("1=0");
+        else { clauses.push("s.campus_id IN ("+scope.map(()=>"?").join(",")+")"); args.push(...scope); }
+      }
+      const rows = db.prepare("SELECT s.id,s.campus_id,s.program_id,s.student_number,s.full_name,s.status,s.cohort_year,p.code AS program_code,p.name AS program_name FROM students s JOIN programs p ON p.institution_id=s.institution_id AND p.id=s.program_id WHERE "+clauses.join(" AND ")+" ORDER BY s.student_number LIMIT 500").all(...args);
+      return send(res,200,{items:rows});
+    }
     if (url.pathname === "/api/applicants" && req.method === "GET") {
       const session = sessionFor(req);
       if (!session) return send(res,401,{error:"unauthenticated"});
