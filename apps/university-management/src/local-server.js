@@ -122,6 +122,7 @@ const server = createServer(async (req, res) => {
       const sessionId = randomBytes(16).toString("hex");
       const expires = new Date(Date.now() + SESSION_HOURS * 3600 * 1000).toISOString();
       db.prepare("DELETE FROM auth_sessions WHERE expires_at<=?").run(new Date().toISOString());
+      db.prepare("DELETE FROM auth_sessions WHERE institution_id=? AND user_id=?").run(user.institution_id,user.id);
       db.prepare("INSERT INTO auth_sessions(id,institution_id,user_id,token_hash,csrf_hash,expires_at) VALUES(?,?,?,?,?,?)")
         .run(sessionId, user.institution_id, user.id, hash(token), hash(csrf), expires);
       db.prepare("UPDATE users SET last_login_at=CURRENT_TIMESTAMP WHERE institution_id=? AND id=?").run(user.institution_id,user.id);
@@ -131,6 +132,13 @@ const server = createServer(async (req, res) => {
         csrfToken:csrf,
         expiresAt:expires
       }, { "set-cookie":`ums_session=${encodeURIComponent(token)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_HOURS*3600}${req.socket.encrypted ? "; Secure" : ""}` });
+    }
+    if (url.pathname === "/api/auth/csrf" && req.method === "GET") {
+      const session = sessionFor(req);
+      if (!session) return send(res, 401, { error:"unauthenticated" });
+      const csrfToken = randomBytes(32).toString("base64url");
+      db.prepare("UPDATE auth_sessions SET csrf_hash=?,last_seen_at=CURRENT_TIMESTAMP WHERE id=?").run(hash(csrfToken),session.session_id);
+      return send(res, 200, { csrfToken });
     }
     if (url.pathname === "/api/auth/me" && req.method === "GET") {
       const session = sessionFor(req);
