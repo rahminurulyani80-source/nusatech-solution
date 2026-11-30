@@ -122,10 +122,70 @@ function fillUserList(rows) {
     list.append(li);
   }
 }
+async function loadStudentDetail(studentId) {
+  if (!studentId) return;
+  const canWrite = currentPermissions.includes("ums:students:write");
+  const [profileData, guardianData] = await Promise.all([
+    api("/api/students/" + encodeURIComponent(studentId) + "/profile"),
+    api("/api/students/" + encodeURIComponent(studentId) + "/guardians")
+  ]);
+  const p = profileData.profile || {};
+  $("profile-preferred-name").value = p.preferred_name || "";
+  $("profile-birth-date").value = p.birth_date || "";
+  $("profile-phone").value = p.phone || "";
+  $("profile-email").value = p.personal_email || "";
+  $("profile-address").value = p.address || "";
+  $("profile-emergency-name").value = p.emergency_contact_name || "";
+  $("profile-emergency-phone").value = p.emergency_contact_phone || "";
+  for (const id of ["profile-preferred-name","profile-birth-date","profile-phone","profile-email","profile-address","profile-emergency-name","profile-emergency-phone"]) $(id).disabled = !canWrite;
+  $("student-profile-form").querySelector("button").disabled = !canWrite;
+  $("guardian-form").hidden = !canWrite;
+  $("student-status-form").hidden = !canWrite;
+  fillGuardianList(guardianData.items || []);
+}
+function fillGuardianList(rows) {
+  const list = $("guardian-list");
+  list.replaceChildren();
+  if (!rows.length) {
+    const li = document.createElement("li");
+    li.textContent = "Belum ada data wali.";
+    li.className = "muted";
+    list.append(li);
+    return;
+  }
+  for (const guardian of rows) {
+    const li = document.createElement("li");
+    const label = document.createElement("span");
+    label.textContent = guardian.full_name + " · " + guardian.relationship + " · " + guardian.phone + (guardian.is_primary ? " · Wali utama" : "") + (guardian.is_active ? "" : " · Nonaktif");
+    li.append(label);
+    if (currentPermissions.includes("ums:students:write")) {
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "inline-action";
+      toggle.textContent = guardian.is_active ? "Nonaktifkan" : "Aktifkan";
+      toggle.addEventListener("click", async () => {
+        try {
+          await api("/api/guardians/" + encodeURIComponent(guardian.id) + "/status", {method:"PATCH",body:JSON.stringify({isActive:!guardian.is_active})});
+          await loadStudentDetail($("profile-student").value);
+          workspaceMessage("Status wali berhasil diperbarui.");
+        } catch (error) { workspaceMessage("Perubahan wali gagal: " + error.message, true); }
+      });
+      li.append(toggle);
+    }
+    list.append(li);
+  }
+}
 async function loadWorkspace() {
   try {
     const [campusData, structure, admissions, calendar, courses, offerings, students] = await Promise.all([api("/api/campuses"),api("/api/academic/structure"),api("/api/applicants"),api("/api/academic/calendar"),api("/api/courses"),api("/api/course-offerings"),api("/api/students")]);
     const campuses = campusData.items || [];
+    if (currentPermissions.includes("ums:students:read") || currentPermissions.includes("ums:students:write")) {
+      fillSelect($("profile-student"),students.items || [],row=>row.student_number+" — "+row.full_name,"Pilih mahasiswa");
+      $("student-profile-card").hidden = false;
+      if (currentPermissions.includes("ums:students:write")) $("student-profile-form").querySelector("button").disabled = false;
+    } else {
+      $("student-profile-card").hidden = true;
+    }
     if (currentPermissions.includes("ums:users:manage")) {
       const [roleData, userData] = await Promise.all([api("/api/roles"),api("/api/users")]);
       fillSelect($("user-role"),roleData.items || [],row=>row.code+" — "+row.name,"Pilih peran");
@@ -316,6 +376,46 @@ $("user-form").addEventListener("submit", async event => {
     await loadWorkspace();
     workspaceMessage("Akun pengguna berhasil dibuat. Sampaikan kata sandi awal melalui kanal aman.");
   } catch (error) { workspaceMessage("Pembuatan akun gagal: " + error.message, true); }
+});
+
+$("profile-student").addEventListener("change", async event => {
+  try { await loadStudentDetail(event.currentTarget.value); }
+  catch (error) { workspaceMessage("Profil mahasiswa gagal dimuat: " + error.message, true); }
+});
+$("student-profile-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const studentId = $("profile-student").value;
+  if (!studentId) return workspaceMessage("Pilih mahasiswa terlebih dahulu.", true);
+  const form = Object.fromEntries(new FormData(event.currentTarget));
+  try {
+    await api("/api/students/" + encodeURIComponent(studentId) + "/profile", {method:"PUT",body:JSON.stringify(form)});
+    await loadStudentDetail(studentId);
+    workspaceMessage("Profil mahasiswa berhasil disimpan.");
+  } catch (error) { workspaceMessage("Penyimpanan profil gagal: " + error.message, true); }
+});
+$("guardian-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const studentId = $("profile-student").value;
+  if (!studentId) return workspaceMessage("Pilih mahasiswa terlebih dahulu.", true);
+  const form = Object.fromEntries(new FormData(event.currentTarget));
+  form.isPrimary = $("guardian-primary").checked;
+  try {
+    await api("/api/students/" + encodeURIComponent(studentId) + "/guardians", {method:"POST",body:JSON.stringify(form)});
+    event.currentTarget.reset();
+    await loadStudentDetail(studentId);
+    workspaceMessage("Data wali berhasil ditambahkan.");
+  } catch (error) { workspaceMessage("Penambahan wali gagal: " + error.message, true); }
+});
+$("student-status-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const studentId = $("profile-student").value;
+  if (!studentId) return workspaceMessage("Pilih mahasiswa terlebih dahulu.", true);
+  const form = Object.fromEntries(new FormData(event.currentTarget));
+  try {
+    await api("/api/students/" + encodeURIComponent(studentId) + "/status", {method:"POST",body:JSON.stringify(form)});
+    event.currentTarget.reset();
+    workspaceMessage("Status mahasiswa berhasil diperbarui.");
+  } catch (error) { workspaceMessage("Perubahan status ditolak: " + error.message, true); }
 });
 
 loadSession().catch(()=>showLogin());
