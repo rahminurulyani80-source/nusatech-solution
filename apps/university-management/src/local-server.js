@@ -718,6 +718,108 @@ const server = createServer(async (req, res) => {
         throw error;
       }
     }
+    if (url.pathname === "/api/assessments" && req.method === "GET") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:grades:read") && !hasPermission(session,"ums:grades:write")) return send(res,403,{error:"forbidden"});
+      const offeringId = cleanText(url.searchParams.get("offeringId"),64);
+      if (!offeringId) return send(res,400,{error:"offering_required"});
+      const offering = db.prepare("SELECT id,campus_id FROM course_offerings WHERE institution_id=? AND id=?").get(session.institution_id,offeringId);
+      if (!offering) return send(res,404,{error:"offering_not_found"});
+      const scope = campusIdsFor(session);
+      if (scope !== null && (!offering.campus_id || !scope.includes(offering.campus_id))) return send(res,403,{error:"campus_scope_denied"});
+      const rows = db.prepare("SELECT id,offering_id,name,weight_percent,max_score,created_at FROM assessments WHERE institution_id=? AND offering_id=? ORDER BY created_at,id").all(session.institution_id,offeringId);
+      return send(res,200,{items:rows});
+    }
+    if (url.pathname === "/api/assessments" && req.method === "POST") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:grades:write")) return send(res,403,{error:"forbidden"});
+      const data = await readJson(req);
+      const offeringId = cleanText(data.offeringId,64);
+      const name = cleanText(data.name,120);
+      const weight = Number(data.weightPercent);
+      const maxScore = Number(data.maxScore);
+      if (!offeringId || !name || !Number.isFinite(weight) || weight<=0 || weight>100 || !Number.isFinite(maxScore) || maxScore<=0 || maxScore>1000000) return send(res,400,{error:"invalid_assessment"});
+      const offering = db.prepare("SELECT id,campus_id FROM course_offerings WHERE institution_id=? AND id=?").get(session.institution_id,offeringId);
+      if (!offering) return send(res,404,{error:"offering_not_found"});
+      const scope = campusIdsFor(session);
+      if (scope !== null && (!offering.campus_id || !scope.includes(offering.campus_id))) return send(res,403,{error:"campus_scope_denied"});
+      const totalWeight = db.prepare("SELECT COALESCE(SUM(weight_percent),0) AS total FROM assessments WHERE institution_id=? AND offering_id=?").get(session.institution_id,offeringId).total;
+      if (totalWeight + weight > 100.000001) return send(res,409,{error:"assessment_weight_exceeded"});
+      const id = randomUUID();
+      db.prepare("INSERT INTO assessments(id,institution_id,offering_id,name,weight_percent,max_score) VALUES(?,?,?,?,?,?)").run(id,session.institution_id,offeringId,name,weight,maxScore);
+      audit(session,"assessment.created","assessment",id,{offeringId,name,weightPercent:weight,maxScore});
+      return send(res,201,{item:{id,offeringId,name,weightPercent:weight,maxScore}});
+    }
+    if (url.pathname === "/api/grades" && req.method === "GET") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:grades:read") && !hasPermission(session,"ums:grades:write")) return send(res,403,{error:"forbidden"});
+      const offeringId = cleanText(url.searchParams.get("offeringId"),64);
+      const studentId = cleanText(url.searchParams.get("studentId"),64);
+      if (!offeringId) return send(res,400,{error:"offering_required"});
+      const offering = db.prepare("SELECT id,campus_id FROM course_offerings WHERE institution_id=? AND id=?").get(session.institution_id,offeringId);
+      if (!offering) return send(res,404,{error:"offering_not_found"});
+      const scope = campusIdsFor(session);
+      if (scope !== null && (!offering.campus_id || !scope.includes(offering.campus_id))) return send(res,403,{error:"campus_scope_denied"});
+      const clauses = ["g.institution_id=?","a.offering_id=?"];
+      const args = [session.institution_id,offeringId];
+      if (studentId) { clauses.push("g.student_id=?"); args.push(studentId); }
+      const rows = db.prepare("SELECT g.id,g.assessment_id,a.name AS assessment_name,g.student_id,s.student_number,COALESCE(app.full_name,u.full_name,'') AS full_name,g.score,a.max_score,a.weight_percent,g.status,g.updated_at FROM grades g JOIN assessments a ON a.institution_id=g.institution_id AND a.id=g.assessment_id JOIN students s ON s.institution_id=g.institution_id AND s.id=g.student_id LEFT JOIN applicants app ON app.institution_id=s.institution_id AND app.id=s.applicant_id LEFT JOIN users u ON u.institution_id=s.institution_id AND u.id=s.user_id WHERE "+clauses.join(" AND ")+" ORDER BY s.student_number,a.name").all(...args);
+      return send(res,200,{items:rows});
+    }
+    if (url.pathname === "/api/grades" && req.method === "POST") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:grades:write")) return send(res,403,{error:"forbidden"});
+      const data = await readJson(req);
+      const assessmentId = cleanText(data.assessmentId,64);
+      const studentId = cleanText(data.studentId,64);
+      const score = Number(data.score);
+      if (!assessmentId || !studentId || !Number.isFinite(score) || score<0) return send(res,400,{error:"invalid_grade"});
+      const assessment = db.prepare("SELECT a.id,a.offering_id,a.max_score,o.campus_id FROM assessments a JOIN course_offerings o ON o.institution_id=a.institution_id AND o.id=a.offering_id WHERE a.institution_id=? AND a.id=?").get(session.institution_id,assessmentId);
+      if (!assessment) return send(res,404,{error:"assessment_not_found"});
+      if (score>assessment.max_score) return send(res,400,{error:"score_exceeds_maximum"});
+      const scope = campusIdsFor(session);
+      if (scope !== null && (!assessment.campus_id || !scope.includes(assessment.campus_id))) return send(res,403,{error:"campus_scope_denied"});
+      const student = db.prepare("SELECT id,campus_id,status FROM students WHERE institution_id=? AND id=?").get(session.institution_id,studentId);
+      if (!student) return send(res,404,{error:"student_not_found"});
+      if (student.status!=="ACTIVE") return send(res,409,{error:"student_not_active"});
+      if (assessment.campus_id && student.campus_id!==assessment.campus_id) return send(res,409,{error:"student_campus_mismatch"});
+      if (!db.prepare("SELECT 1 FROM enrollments WHERE institution_id=? AND student_id=? AND offering_id=? AND status IN ('ENROLLED','COMPLETED')").get(session.institution_id,studentId,assessment.offering_id)) return send(res,409,{error:"student_not_enrolled"});
+      const existing = db.prepare("SELECT id,score,status FROM grades WHERE institution_id=? AND assessment_id=? AND student_id=?").get(session.institution_id,assessmentId,studentId);
+      if (existing && existing.status!=="DRAFT") return send(res,409,{error:"grade_not_editable"});
+      const id = existing?.id || randomUUID();
+      const before = existing ? {score:existing.score,status:existing.status} : null;
+      withTransaction(() => {
+        if (existing) db.prepare("UPDATE grades SET score=?,entered_by=?,updated_at=CURRENT_TIMESTAMP WHERE institution_id=? AND id=?").run(score,session.id,session.institution_id,id);
+        else db.prepare("INSERT INTO grades(id,institution_id,assessment_id,student_id,score,status,entered_by) VALUES(?,?,?,?,?,'DRAFT',?)").run(id,session.institution_id,assessmentId,studentId,score,session.id);
+        audit(session,existing ? "grade.updated" : "grade.entered","grade",id,{assessmentId,studentId,before,after:{score,status:"DRAFT"}});
+      });
+      return send(res,existing ? 200 : 201,{id,assessmentId,studentId,score,status:"DRAFT"});
+    }
+    const gradeTransition = url.pathname.match(/^\/api\/grades\/([^/]+)\/(submit|approve|lock)$/);
+    if (gradeTransition && req.method === "POST") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      const [,gradeId,action] = gradeTransition;
+      if (action==="submit" && !hasPermission(session,"ums:grades:write")) return send(res,403,{error:"forbidden"});
+      if ((action==="approve" || action==="lock") && !hasPermission(session,"ums:grades:approve")) return send(res,403,{error:"forbidden"});
+      const grade = db.prepare("SELECT g.id,g.status,g.score,g.student_id,a.offering_id,o.campus_id FROM grades g JOIN assessments a ON a.institution_id=g.institution_id AND a.id=g.assessment_id JOIN course_offerings o ON o.institution_id=a.institution_id AND o.id=a.offering_id WHERE g.institution_id=? AND g.id=?").get(session.institution_id,gradeId);
+      if (!grade) return send(res,404,{error:"grade_not_found"});
+      const scope = campusIdsFor(session);
+      if (scope !== null && (!grade.campus_id || !scope.includes(grade.campus_id))) return send(res,403,{error:"campus_scope_denied"});
+      const transitions = {submit:["DRAFT","SUBMITTED"],approve:["SUBMITTED","APPROVED"],lock:["APPROVED","LOCKED"]};
+      const [expected,next] = transitions[action];
+      if (grade.status!==expected) return send(res,409,{error:"invalid_grade_state"});
+      withTransaction(() => {
+        if (action==="approve") db.prepare("UPDATE grades SET status=?,approved_by=?,updated_at=CURRENT_TIMESTAMP WHERE institution_id=? AND id=? AND status=?").run(next,session.id,session.institution_id,gradeId,expected);
+        else db.prepare("UPDATE grades SET status=?,updated_at=CURRENT_TIMESTAMP WHERE institution_id=? AND id=? AND status=?").run(next,session.institution_id,gradeId,expected);
+        audit(session,"grade."+action,"grade",gradeId,{before:{status:expected,score:grade.score},after:{status:next,score:grade.score}});
+      });
+      return send(res,200,{id:gradeId,status:next});
+    }
     if (url.pathname === "/api/attendance" && req.method === "GET") {
       const session = sessionFor(req);
       if (!session) return send(res,401,{error:"unauthenticated"});
