@@ -160,6 +160,21 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
     assert.equal(applicantResponse.status,201);
     const applicant = (await applicantResponse.json()).item;
     assert.equal(applicant.status,"SUBMITTED");
+    const applicantDocumentUpload = await fetch(base + "/api/applicants/"+applicant.id+"/documents",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({documentType:"DIPLOMA",fileName:"diploma.pdf",mimeType:"application/pdf",contentBase64:Buffer.from("%PDF-1.4\\nTest PDF\\n").toString("base64")})
+    });
+    assert.equal(applicantDocumentUpload.status,201);
+    const applicantDocument = (await applicantDocumentUpload.json()).item;
+    const applicantDocuments = await fetch(base + "/api/applicants/"+applicant.id+"/documents",{headers:{cookie}});
+    assert.equal(applicantDocuments.status,200);
+    assert.equal((await applicantDocuments.json()).items.length,1);
+    const documentDownload = await fetch(base + "/api/applicant-documents/"+applicantDocument.id+"/download",{headers:{cookie}});
+    assert.equal(documentDownload.status,200);
+    assert.ok((await documentDownload.text()).startsWith("%PDF-1.4"));
+    const documentReview = await fetch(base + "/api/applicant-documents/"+applicantDocument.id+"/review",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({status:"ACCEPTED",note:"Document verified"})
+    });
+    assert.equal(documentReview.status,200);
     const applicants = await fetch(base + "/api/applicants",{headers:{cookie}});
     assert.equal(applicants.status,200);
     assert.equal((await applicants.json()).items.length,1);
