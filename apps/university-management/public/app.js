@@ -122,6 +122,31 @@ function fillUserList(rows) {
     list.append(li);
   }
 }
+async function loadDashboard() {
+  const summary = await api("/api/dashboard/summary");
+  $("dashboard-applicants").textContent = summary.pendingApplicants === null ? "—" : String(summary.pendingApplicants);
+  $("dashboard-students").textContent = summary.activeStudents === null ? "—" : String(summary.activeStudents);
+  $("dashboard-offerings").textContent = summary.openOfferings === null ? "—" : String(summary.openOfferings);
+  $("dashboard-invoices").textContent = summary.outstandingInvoices === null ? "—" : String(summary.outstandingInvoices);
+  $("dashboard-outstanding").textContent = summary.outstandingAmount === null ? "—" : new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(summary.outstandingAmount);
+}
+async function loadAuditLogs() {
+  const result = await api("/api/audit-logs?limit=30");
+  const list = $("audit-log-list");
+  list.replaceChildren();
+  if (!(result.items || []).length) {
+    const li = document.createElement("li");
+    li.textContent = "Belum ada aktivitas audit pada cakupan kampus ini.";
+    li.className = "muted";
+    list.append(li);
+    return;
+  }
+  for (const entry of result.items) {
+    const li = document.createElement("li");
+    li.textContent = new Date(entry.created_at + (entry.created_at.endsWith("Z") ? "" : "Z")).toLocaleString("id-ID") + " · " + (entry.actor_name || "Sistem") + " · " + entry.action + " · " + entry.entity_type;
+    list.append(li);
+  }
+}
 async function loadStudentDetail(studentId) {
   if (!studentId) return;
   const canWrite = currentPermissions.includes("ums:students:write");
@@ -179,6 +204,12 @@ async function loadWorkspace() {
   try {
     const [campusData, structure, admissions, calendar, courses, offerings, students] = await Promise.all([api("/api/campuses"),api("/api/academic/structure"),api("/api/applicants"),api("/api/academic/calendar"),api("/api/courses"),api("/api/course-offerings"),api("/api/students")]);
     const campuses = campusData.items || [];
+    const canSeeDashboard = currentPermissions.includes("ums:reports:read");
+    const canSeeAudit = currentPermissions.includes("ums:audit:read");
+    $("dashboard-card").hidden = !canSeeDashboard && !canSeeAudit;
+    if (canSeeDashboard) await loadDashboard();
+    if (canSeeAudit) await loadAuditLogs();
+    if (!canSeeAudit) $("audit-log-list").replaceChildren();
     if (currentPermissions.includes("ums:students:read") || currentPermissions.includes("ums:students:write")) {
       fillSelect($("profile-student"),students.items || [],row=>row.student_number+" — "+row.full_name,"Pilih mahasiswa");
       $("student-profile-card").hidden = false;
@@ -434,6 +465,14 @@ $("student-status-form").addEventListener("submit", async event => {
     event.currentTarget.reset();
     workspaceMessage("Status mahasiswa berhasil diperbarui.");
   } catch (error) { workspaceMessage("Perubahan status ditolak: " + error.message, true); }
+});
+
+$("dashboard-refresh").addEventListener("click", async () => {
+  try {
+    if (currentPermissions.includes("ums:reports:read")) await loadDashboard();
+    if (currentPermissions.includes("ums:audit:read")) await loadAuditLogs();
+    workspaceMessage("Ringkasan dan aktivitas audit berhasil diperbarui.");
+  } catch (error) { workspaceMessage("Pembaruan dashboard gagal: " + error.message, true); }
 });
 
 loadSession().catch(()=>showLogin());
