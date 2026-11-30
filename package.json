@@ -13,6 +13,6 @@
     "bootstrap:garment-admin": "node --experimental-sqlite apps/garment-management/scripts/bootstrap-garment-admin.mjs",
     "backup:garment-db": "node --experimental-sqlite apps/garment-management/scripts/backup-garment-db.mjs",
     "restore:garment-db": "node --experimental-sqlite apps/garment-management/scripts/restore-garment-db.mjs",
-    "test:garment:e2e": "node --test apps/garment-management/tests/garment/browser-e2e.test.mjs"
+    "test:garment:e2e": "node --test apps/garment-management/tests/garment/browser-e2e.browser.mjs"
   }
 }
