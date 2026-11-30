@@ -46,7 +46,7 @@ A committed source file or a passing syntax check alone does not satisfy DONE. I
 | 15 | Accounting Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
 | 16 | CRM Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
 | 17 | Cooperative Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
-| 18 | University Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
+| 18 | University Management | PROSES | [Application folder](../../apps/university-management/) · [Requirements](../../apps/university-management/docs/REQUIREMENTS.md) · [Architecture](../../apps/university-management/docs/ARCHITECTURE.md) · [Core migration](../../apps/university-management/migrations/0001_core.sql) · [Local runtime](../../apps/university-management/src/local-server.js) · [Schema test](../../apps/university-management/tests/schema.test.mjs) | Initial requirements, institution-scoped academic/finance schema, permission catalog, local SQLite runtime shell, responsive app foundation and schema smoke test source committed. Test execution and authentication/business APIs remain pending. Garment Management is paused at PROSES by owner priority change. |
 | 19 | School Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
 | 20 | Pesantren Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
 | 21 | Madrasah Management | BELUM MULAI | — | Belum ada bukti kelulusan seluruh gate DONE |
