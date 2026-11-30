@@ -70,8 +70,9 @@ test("self-hosted SQLite server migrates schema and serves authenticated API she
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ email: "admin@example.test", password: "CorrectHorseBatteryStaple2026!" })
     });
-    assert.equal(login.status, 200, "administrator login failed: " + await login.text());
-    const tokens = await login.json();
+    const loginBody = await login.json();
+    assert.equal(login.status, 200, "administrator login failed: " + JSON.stringify(loginBody));
+    const tokens = loginBody;
     assert.ok(tokens.access_token, "login did not issue an access token");
 
     const createBuyer = await fetch(base + "/api/v1/garment/buyers", {
@@ -79,8 +80,9 @@ test("self-hosted SQLite server migrates schema and serves authenticated API she
       headers: { "content-type": "application/json", authorization: "Bearer " + tokens.access_token },
       body: JSON.stringify({ code: "BUY-001", name: "Test Buyer", email: "buyer@example.test", phone: "08123456789" })
     });
-    assert.equal(createBuyer.status, 201, "authenticated buyer creation failed: " + await createBuyer.text());
-    const buyer = await createBuyer.json();
+    const buyerBody = await createBuyer.json();
+    assert.equal(createBuyer.status, 201, "authenticated buyer creation failed: " + JSON.stringify(buyerBody));
+    const buyer = buyerBody;
     assert.equal(buyer.data.code, "BUY-001");
 
     const buyerList = await fetch(base + "/api/v1/garment/buyers", {
