@@ -116,27 +116,31 @@ $("logout-button").addEventListener("click", async () => {
 });
 $("campus-form").addEventListener("submit",async event=>{
   event.preventDefault();
-  const form=Object.fromEntries(new FormData(event.currentTarget));
-  try { await api("/api/campuses",{method:"POST",body:JSON.stringify(form)}); event.currentTarget.reset(); await loadWorkspace(); workspaceMessage("Kampus berhasil disimpan."); }
+  const formElement=event.currentTarget;
+  const form=Object.fromEntries(new FormData(formElement));
+  try { await api("/api/campuses",{method:"POST",body:JSON.stringify(form)}); formElement.reset(); await loadWorkspace(); workspaceMessage("Kampus berhasil disimpan."); }
   catch(error){workspaceMessage("Gagal menyimpan kampus: "+error.message,true);}
 });
 $("faculty-form").addEventListener("submit",async event=>{
   event.preventDefault();
-  const form=Object.fromEntries(new FormData(event.currentTarget));
-  try { await api("/api/faculties",{method:"POST",body:JSON.stringify(form)}); event.currentTarget.reset(); await loadWorkspace(); workspaceMessage("Fakultas berhasil disimpan."); }
+  const formElement=event.currentTarget;
+  const form=Object.fromEntries(new FormData(formElement));
+  try { await api("/api/faculties",{method:"POST",body:JSON.stringify(form)}); formElement.reset(); await loadWorkspace(); workspaceMessage("Fakultas berhasil disimpan."); }
   catch(error){workspaceMessage("Gagal menyimpan fakultas: "+error.message,true);}
 });
 $("department-form").addEventListener("submit",async event=>{
   event.preventDefault();
-  const form=Object.fromEntries(new FormData(event.currentTarget));
-  try { await api("/api/departments",{method:"POST",body:JSON.stringify(form)}); event.currentTarget.reset(); await loadWorkspace(); workspaceMessage("Departemen berhasil disimpan."); }
+  const formElement=event.currentTarget;
+  const form=Object.fromEntries(new FormData(formElement));
+  try { await api("/api/departments",{method:"POST",body:JSON.stringify(form)}); formElement.reset(); await loadWorkspace(); workspaceMessage("Departemen berhasil disimpan."); }
   catch(error){workspaceMessage("Gagal menyimpan departemen: "+error.message,true);}
 });
 $("program-form").addEventListener("submit",async event=>{
   event.preventDefault();
-  const form=Object.fromEntries(new FormData(event.currentTarget));
+  const formElement=event.currentTarget;
+  const form=Object.fromEntries(new FormData(formElement));
   form.defaultCredits=Number(form.defaultCredits);
-  try { await api("/api/programs",{method:"POST",body:JSON.stringify(form)}); event.currentTarget.reset(); await loadWorkspace(); workspaceMessage("Program studi berhasil disimpan."); }
+  try { await api("/api/programs",{method:"POST",body:JSON.stringify(form)}); formElement.reset(); await loadWorkspace(); workspaceMessage("Program studi berhasil disimpan."); }
   catch(error){workspaceMessage("Gagal menyimpan program studi: "+error.message,true);}
 });
 fetch("/api/health",{headers:{accept:"application/json"}})
