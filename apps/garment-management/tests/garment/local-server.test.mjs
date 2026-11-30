@@ -79,7 +79,7 @@ test("self-hosted SQLite server completes authenticated procurement-to-shipment 
     const tables = db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").get().n;
     assert.ok(Number(tables) >= 33, "migrations did not create the expected schema");
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM permissions").get().n, 29);
-    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM _garment_local_migrations").get().n, 7);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM _garment_local_migrations").get().n, 8);
     assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
     db.close();
 
