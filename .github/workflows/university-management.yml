@@ -1,0 +1,25 @@
+name: University Management
+
+on:
+  push:
+    paths:
+      - "apps/university-management/**"
+      - "package.json"
+      - ".github/workflows/university-management.yml"
+  pull_request:
+    paths:
+      - "apps/university-management/**"
+      - "package.json"
+      - ".github/workflows/university-management.yml"
+  workflow_dispatch:
+
+jobs:
+  schema-and-runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify schema, permission seed and migration smoke test
+        run: npm run test:university
