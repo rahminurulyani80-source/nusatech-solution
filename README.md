@@ -44,7 +44,7 @@ Open `http://127.0.0.1:8787/garment/`. The first run creates the SQLite database
 
 ### Current acceptance boundary
 
-The self-hosted server, schema initialization, frontend serving, first-admin bootstrap, login, and authenticated Buyer create/list path have been added to automated integration coverage. Latest CI evidence must be checked before each release. This is **not yet declared ready for live company operations**: complete browser E2E across every workflow, full user/role administration, independent security/accessibility review, fresh-install verification on a clean machine, and backup/restore drill remain mandatory. Do not enter real business data until those gates pass.
+The self-hosted server, schema initialization, frontend serving, first-admin bootstrap, login, and authenticated Buyer create/list path have been added to automated integration coverage. Latest CI evidence must be checked before each release. This is **not yet declared ready for live company operations**: complete browser E2E across every workflow, full user/role administration, independent security/accessibility review, fresh-install verification on the owner's clean machine, and an operational backup/restore drill on the owner's hardware remain mandatory. The built-in Node SQLite API currently emits an experimental warning and must be reviewed/replaced with a stable driver before production use. Do not enter real business data until those gates pass.
 
 ## Deployment
 
