@@ -27,8 +27,8 @@ const dbPath = resolve(process.env.GARMENT_DATA_DIR || "./var/garment", "garment
 const db = new DatabaseSync(dbPath);
 db.exec("PRAGMA foreign_keys = ON");
 const orgId = randomUUID();
-const userId = crypto.randomUUID();
-const roleId = crypto.randomUUID();
+const userId = randomUUID();
+const roleId = randomUUID();
 try {
   db.exec("BEGIN IMMEDIATE");
   db.prepare("INSERT INTO organizations(id,name,code) VALUES(?,?,?)").run(orgId, orgName.trim(), orgCode);
