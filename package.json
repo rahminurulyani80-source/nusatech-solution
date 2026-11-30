@@ -15,6 +15,7 @@
     "restore:garment-db": "node --experimental-sqlite apps/garment-management/scripts/restore-garment-db.mjs",
     "test:garment:e2e": "node --test apps/garment-management/tests/garment/browser-e2e.browser.mjs",
     "start:university": "node --experimental-sqlite apps/university-management/src/local-server.js",
-    "test:university": "node --experimental-sqlite --test apps/university-management/tests/*.test.mjs"
+    "test:university": "node --experimental-sqlite --test apps/university-management/tests/*.test.mjs",
+    "bootstrap:university-admin": "node --experimental-sqlite apps/university-management/scripts/bootstrap-admin.mjs"
   }
 }
