@@ -176,6 +176,7 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
     const student = (await enrollment.json()).student;
     assert.match(student.studentNumber,/^STU-[0-9]{4}-[A-F0-9]+$/);
     const studentList = await fetch(base + "/api/students",{headers:{cookie}});
+    if (studentList.status !== 200) throw new Error("Student list failed with HTTP " + studentList.status + "; server stderr: " + stderr);
     assert.equal(studentList.status,200);
     assert.equal((await studentList.json()).items.length,1);
     const duplicateEnrollment = await fetch(base + "/api/applicants/"+applicant.id+"/enroll",{
