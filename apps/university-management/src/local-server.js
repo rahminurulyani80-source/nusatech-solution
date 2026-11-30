@@ -96,7 +96,7 @@ const audit = (session, action, entityType, entityId, after) => {
     .run(randomUUID(),session.institution_id,session.campus_id,session.id,action,entityType,entityId,JSON.stringify(after));
 };
 const cleanText = (value, max=120) => typeof value === "string" ? value.trim().slice(0,max) : "";
-const validDate = value => typeof value === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value+"T00:00:00Z").toISOString().slice(0,10) === value;
+const validDate = value => typeof value === "string" && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value+"T00:00:00Z").toISOString().slice(0,10) === value;
 
 const server = createServer(async (req, res) => {
   try {
@@ -194,7 +194,7 @@ const server = createServer(async (req, res) => {
       const name = cleanText(data.name,120);
       const startsOn = cleanText(data.startsOn,10);
       const endsOn = cleanText(data.endsOn,10);
-      if (!/^[A-Z0-9_-]{2,24}$/.test(code) || !name || !/^\d{4}-\d{2}-\d{2}$/.test(startsOn) || !/^\d{4}-\d{2}-\d{2}$/.test(endsOn) || endsOn<startsOn) return send(res,400,{error:"invalid_academic_year"});
+      if (!/^[A-Z0-9_-]{2,24}$/.test(code) || !name || !validDate(startsOn) || !validDate(endsOn) || endsOn<startsOn) return send(res,400,{error:"invalid_academic_year"});
       const id = randomUUID();
       try {
         db.prepare("INSERT INTO academic_years(id,institution_id,code,name,starts_on,ends_on) VALUES(?,?,?,?,?,?)").run(id,session.institution_id,code,name,startsOn,endsOn);
@@ -215,7 +215,6 @@ const server = createServer(async (req, res) => {
       const registrationOpensOn = cleanText(data.registrationOpensOn,10) || null;
       const registrationClosesOn = cleanText(data.registrationClosesOn,10) || null;
       const year = db.prepare("SELECT starts_on,ends_on FROM academic_years WHERE institution_id=? AND id=?").get(session.institution_id,academicYearId);
-      const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value);
       if (!year || !/^[A-Z0-9_-]{2,24}$/.test(code) || !name || !validDate(startsOn) || !validDate(endsOn) || startsOn<year.starts_on || endsOn>year.ends_on || endsOn<startsOn || (registrationOpensOn && !validDate(registrationOpensOn)) || (registrationClosesOn && !validDate(registrationClosesOn)) || (registrationOpensOn && registrationClosesOn && registrationClosesOn<registrationOpensOn)) return send(res,400,{error:"invalid_semester"});
       const id = randomUUID();
       try {
