@@ -25,7 +25,7 @@ async function api(path,{method="GET",body,auth=true}={}){
  const headers={"content-type":"application/json"};if(auth&&state.access)headers.authorization="Bearer "+state.access;
  const response=await fetch(path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),credentials:"same-origin"});
  const data=await response.json().catch(()=>({error:"invalid_server_response"}));
- if(response.status===401&&auth&&state.refresh){await renew();return api(path,{method,body,auth});}
+ if(response.status===401&&auth&&state.refresh&&path!=="/api/v1/auth/password/change"){await renew();return api(path,{method,body,auth});}
  if(!response.ok)throw new Error(data.error||"Permintaan gagal ("+response.status+")");
  return data;
 }
@@ -33,6 +33,21 @@ async function renew(){
  const old=state.refresh;if(!old)throw new Error("Sesi berakhir. Silakan masuk kembali.");
  const result=await api("/api/v1/auth/refresh",{method:"POST",body:{refresh_token:old},auth:false});
  state.access=result.access_token;state.refresh=result.refresh_token;sessionStorage.setItem("garment_refresh",state.refresh);
+}
+async function enforcePasswordChange(){
+ if(!state.user?.password_change_required)return true;
+ const current_password=prompt("Akun ini wajib mengganti password sementara. Masukkan password sementara:");
+ if(current_password===null)return false;
+ const new_password=prompt("Buat password baru minimal 12 karakter:");
+ if(new_password===null)return false;
+ const confirmation=prompt("Ulangi password baru:");
+ if(confirmation===null)return false;
+ if(new_password!==confirmation){showError("dataError","Konfirmasi password tidak sama.");return false;}
+ try{
+  const result=await api("/api/v1/auth/password/change",{method:"POST",body:{current_password,new_password}});
+  setLoggedIn(result);
+  return true;
+ }catch(err){showError("dataError",err.message);return false;}
 }
 function setLoggedIn(result){
  state.access=result.access_token;state.refresh=result.refresh_token;state.user=result.user;
@@ -43,12 +58,12 @@ function setLoggedIn(result){
 async function loadSession(){
  const saved=sessionStorage.getItem("garment_refresh");if(!saved)return;
  state.refresh=saved;
- try{const result=await api("/api/v1/auth/refresh",{method:"POST",body:{refresh_token:saved},auth:false});setLoggedIn(result);await loadTab();}
+ try{const result=await api("/api/v1/auth/refresh",{method:"POST",body:{refresh_token:saved},auth:false});setLoggedIn(result);if(await enforcePasswordChange())await loadTab();}
  catch{sessionStorage.removeItem("garment_refresh");state.refresh="";}
 }
 $("loginForm").addEventListener("submit",async(e)=>{
  e.preventDefault();clearError("loginError");$("loginButton").disabled=true;
- try{const result=await api("/api/v1/auth/login",{method:"POST",body:{email:$("email").value,password:$("password").value},auth:false});setLoggedIn(result);$("password").value="";await loadTab();}
+ try{const result=await api("/api/v1/auth/login",{method:"POST",body:{email:$("email").value,password:$("password").value},auth:false});setLoggedIn(result);$("password").value="";if(await enforcePasswordChange())await loadTab();}
  catch(err){showError("loginError",err.message==="invalid_credentials"?"Email atau password tidak valid.":err.message);}
  finally{$("loginButton").disabled=false;}
 });
@@ -59,7 +74,7 @@ async function loadTab(){
  try{
   const result=await api(cfg.path);const rows=result.data||[];
   if(state.tab==="buyers")state.buyers=rows;if(state.tab==="styles")state.styles=rows;if(state.tab==="suppliers")state.suppliers=rows;if(state.tab==="materials")state.materials=rows;if(state.tab==="warehouses")state.warehouses=rows;if(state.tab==="inventory")state.inventory=rows;if(state.tab==="production")state.production=rows;if(state.tab==="qc")state.qc=rows;if(state.tab==="packing")state.packing=rows;if(state.tab==="shipments")state.shipments=rows;if(state.tab==="procurement")state.procurement=rows;if(state.tab==="boms")state.boms=rows;if(state.tab==="users"){state.users=rows;const roleResult=await api("/api/v1/garment/roles");state.roles=roleResult.data||[];}if(state.tab==="roles")state.roles=rows;if(state.tab==="movements")state.movements=rows;if(state.tab==="finishedGoods")state.finishedGoods=rows;
-  $("tableBody").innerHTML=rows.length?rows.map(row=>"<tr>"+cfg.columns.map(c=>"<td>"+escapeHtml(state.tab==="users"&&c[0]==="is_active"?(Number(row.is_active)===1?"Aktif":"Nonaktif"):(row[c[0]]??"—"))+"</td>").join("")+(state.tab==="orders"?"<td><button type='button' class='secondary' data-order-detail='"+escapeHtml(row.id)+"'>Detail</button></td>":state.tab==="inventory"?"<td><button type='button' class='secondary' data-inventory-issue='"+escapeHtml(row.lot_id)+"' data-stock='"+escapeHtml(row.quantity_on_hand)+"'>Keluarkan</button></td>":state.tab==="production"?"<td>"+(row.status==="PLANNED"?"<button type='button' class='secondary' data-production-status='IN_PROGRESS' data-id='"+escapeHtml(row.id)+"'>Mulai</button>":row.status==="IN_PROGRESS"?"<button type='button' class='secondary' data-production-status='COMPLETED' data-id='"+escapeHtml(row.id)+"'>Selesai</button>":"—")+"</td>":state.tab==="packing"?"<td><button type='button' class='secondary' data-carton='"+escapeHtml(row.id)+"'>Tambah Karton</button> "+(row.status==="OPEN"?"<button type='button' class='secondary' data-pack='"+escapeHtml(row.id)+"'>Selesaikan</button>":"—")+"</td>":state.tab==="shipments"?"<td>"+(row.status==="READY"?"<button type='button' class='secondary' data-shipment-status='SHIPPED' data-id='"+escapeHtml(row.id)+"'>Kirim</button>":row.status==="SHIPPED"?"<button type='button' class='secondary' data-shipment-status='DELIVERED' data-id='"+escapeHtml(row.id)+"'>Diterima</button>":"—")+"</td>":state.tab==="users"?"<td><button type=\"button\" class=\"secondary\" data-user-profile=\""+escapeHtml(row.id)+"\" data-email=\""+escapeHtml(row.email)+"\" data-name=\""+escapeHtml(row.full_name)+"\">Edit Profil</button> <button type=\"button\" class=\"secondary\" data-user-roles=\""+escapeHtml(row.id)+"\" data-role-codes=\""+escapeHtml(row.role_codes||"")+"\">Edit Peran</button> <button type=\"button\" class=\"secondary\" data-user-status=\""+escapeHtml(row.id)+"\" data-active=\""+escapeHtml(row.is_active)+"\">"+(Number(row.is_active)===1?"Nonaktifkan":"Aktifkan")+"</button></td>":state.tab==="movements"||state.tab==="finishedGoods"||state.tab==="roles"?"<td>—</td>":state.tab==="procurement"?"<td>"+(row.status==="DRAFT"?"<button type='button' class='secondary' data-procurement-approve='"+escapeHtml(row.id)+"'>Setujui PO</button>":"—")+"</td>":state.tab==="boms"?"<td>"+(row.status==="DRAFT"?"<button type='button' class='secondary' data-bom-activate='"+escapeHtml(row.id)+"'>Aktifkan</button>":"—")+"</td>":state.tab==="qc"?"<td>"+(["HOLD","FAIL"].includes(row.result)?"<button type='button' class='secondary' data-qc-resolve='"+escapeHtml(row.id)+"'>Rework Lulus</button>":"—")+"</td>":"<td><button type='button' class='secondary' data-edit-record='"+escapeHtml(row.id)+"'>Ubah</button> "+(["buyers","styles"].includes(state.tab)&&row.is_active!==0?"<button type='button' class='secondary' data-archive-record='"+escapeHtml(row.id)+"'>Arsipkan</button>":"")+"</td>")+"</tr>").join(""):'<tr><td colspan="'+(cfg.columns.length+1)+'" class="muted">Belum ada data.</td></tr>';
+  $("tableBody").innerHTML=rows.length?rows.map(row=>"<tr>"+cfg.columns.map(c=>"<td>"+escapeHtml(state.tab==="users"&&c[0]==="is_active"?(Number(row.is_active)===1?"Aktif":"Nonaktif"):(row[c[0]]??"—"))+"</td>").join("")+(state.tab==="orders"?"<td><button type='button' class='secondary' data-order-detail='"+escapeHtml(row.id)+"'>Detail</button></td>":state.tab==="inventory"?"<td><button type='button' class='secondary' data-inventory-issue='"+escapeHtml(row.lot_id)+"' data-stock='"+escapeHtml(row.quantity_on_hand)+"'>Keluarkan</button></td>":state.tab==="production"?"<td>"+(row.status==="PLANNED"?"<button type='button' class='secondary' data-production-status='IN_PROGRESS' data-id='"+escapeHtml(row.id)+"'>Mulai</button>":row.status==="IN_PROGRESS"?"<button type='button' class='secondary' data-production-status='COMPLETED' data-id='"+escapeHtml(row.id)+"'>Selesai</button>":"—")+"</td>":state.tab==="packing"?"<td><button type='button' class='secondary' data-carton='"+escapeHtml(row.id)+"'>Tambah Karton</button> "+(row.status==="OPEN"?"<button type='button' class='secondary' data-pack='"+escapeHtml(row.id)+"'>Selesaikan</button>":"—")+"</td>":state.tab==="shipments"?"<td>"+(row.status==="READY"?"<button type='button' class='secondary' data-shipment-status='SHIPPED' data-id='"+escapeHtml(row.id)+"'>Kirim</button>":row.status==="SHIPPED"?"<button type='button' class='secondary' data-shipment-status='DELIVERED' data-id='"+escapeHtml(row.id)+"'>Diterima</button>":"—")+"</td>":state.tab==="users"?"<td><button type=\"button\" class=\"secondary\" data-user-profile=\""+escapeHtml(row.id)+"\" data-email=\""+escapeHtml(row.email)+"\" data-name=\""+escapeHtml(row.full_name)+"\">Edit Profil</button> <button type=\"button\" class=\"secondary\" data-user-roles=\""+escapeHtml(row.id)+"\" data-role-codes=\""+escapeHtml(row.role_codes||"")+"\">Edit Peran</button> <button type=\"button\" class=\"secondary\" data-user-password-reset=\""+escapeHtml(row.id)+"\">Reset Password</button> <button type=\"button\" class=\"secondary\" data-user-status=\""+escapeHtml(row.id)+"\" data-active=\""+escapeHtml(row.is_active)+"\">"+(Number(row.is_active)===1?"Nonaktifkan":"Aktifkan")+"</button></td>":state.tab==="movements"||state.tab==="finishedGoods"||state.tab==="roles"?"<td>—</td>":state.tab==="procurement"?"<td>"+(row.status==="DRAFT"?"<button type='button' class='secondary' data-procurement-approve='"+escapeHtml(row.id)+"'>Setujui PO</button>":"—")+"</td>":state.tab==="boms"?"<td>"+(row.status==="DRAFT"?"<button type='button' class='secondary' data-bom-activate='"+escapeHtml(row.id)+"'>Aktifkan</button>":"—")+"</td>":state.tab==="qc"?"<td>"+(["HOLD","FAIL"].includes(row.result)?"<button type='button' class='secondary' data-qc-resolve='"+escapeHtml(row.id)+"'>Rework Lulus</button>":"—")+"</td>":"<td><button type='button' class='secondary' data-edit-record='"+escapeHtml(row.id)+"'>Ubah</button> "+(["buyers","styles"].includes(state.tab)&&row.is_active!==0?"<button type='button' class='secondary' data-archive-record='"+escapeHtml(row.id)+"'>Arsipkan</button>":"")+"</td>")+"</tr>").join(""):'<tr><td colspan="'+(cfg.columns.length+1)+'" class="muted">Belum ada data.</td></tr>';
  }catch(err){$("tableBody").innerHTML="";showError("dataError",err.message);}
 }
 function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -110,6 +125,16 @@ $("tableBody").addEventListener("click",event=>{
   const selected=codes.map(code=>available.find(role=>role.code.toUpperCase()===code));
   if(!codes.length||selected.some(role=>!role)){showError("dataError","Kode peran tidak valid. Periksa daftar peran.");return;}
   api("/api/v1/garment/users/"+encodeURIComponent(userRoles.dataset.userRoles)+"/roles",{method:"PATCH",body:{role_ids:selected.map(role=>role.id)}}).then(loadTab).catch(err=>showError("dataError",err.message));
+  return;
+ }
+ const userPasswordReset=event.target.closest("[data-user-password-reset]");
+ if(userPasswordReset){
+  if(!confirm("Reset password pengguna ini? Semua sesi aktifnya akan dicabut dan ia wajib mengganti password saat login berikutnya."))return;
+  api("/api/v1/garment/users/"+encodeURIComponent(userPasswordReset.dataset.userPasswordReset)+"/password-reset",{method:"POST"}).then(result=>{
+   const temporary=result.data?.temporary_password;
+   if(temporary)alert("PASSWORD SEMENTARA (hanya ditampilkan sekali):\\n\\n"+temporary+"\\n\\nSampaikan melalui saluran aman. Pengguna wajib menggantinya saat login.");
+   loadTab();
+  }).catch(err=>showError("dataError",err.message));
   return;
  }
  const userStatus=event.target.closest("[data-user-status]");
