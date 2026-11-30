@@ -15,6 +15,7 @@ Updated: 2026-11-30
 - [x] Admission application submission, scoped listing, acceptance/rejection decision, and accepted-applicant conversion to student.
 - [x] Academic year/semester creation and validation, course catalog, and prerequisite relationship APIs.
 - [x] Course offering creation/listing and class-session scheduling with initial room/lecturer overlap checks.
+- [x] Student listing and course registration/add-drop APIs with prerequisite, registration-window, capacity and timetable validation.
 - [x] Audit entries for campus/academic structure and admission mutations.
 - [x] Responsive local sign-in and initial administration/admissions UI.
 - [x] Automated test source for schema, auth/session lifecycle, tenant boundary, admissions, and backup/restore.
@@ -35,7 +36,7 @@ Updated: 2026-11-30
 - [ ] Student profile maintenance, guardian records, status transitions and student portal.
 - [ ] Curriculum management, lecturer/staff records, prerequisite completion enforcement and cycle prevention.
 - [ ] Full timetable management, lecturer assignment UI, and comprehensive capacity/schedule conflict tests.
-- [ ] Course registration/add-drop with registration window, prerequisites, capacity and timetable validation.
+- [ ] Student self-service registration, approval policies, waitlists, and broader concurrency/edge-case tests for registration.
 - [ ] Class sessions and attendance recording/correction.
 - [ ] Assessment, grade submission, approval/locking, correction history and transcript calculation.
 - [ ] Fee structures, invoice lines, payment allocation, outstanding balance, refund/reversal and reconciliation.
