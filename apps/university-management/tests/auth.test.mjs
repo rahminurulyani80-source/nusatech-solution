@@ -415,6 +415,10 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
     const viewerCookie = viewerLogin.headers.get("set-cookie").split(";")[0];
     const viewerStudents = await fetch(base + "/api/students",{headers:{cookie:viewerCookie}});
     assert.equal(viewerStudents.status,200);
+    const viewerDashboard = await fetch(base + "/api/dashboard/summary",{headers:{cookie:viewerCookie}});
+    assert.equal(viewerDashboard.status,403);
+    const viewerAudit = await fetch(base + "/api/audit-logs",{headers:{cookie:viewerCookie}});
+    assert.equal(viewerAudit.status,403);
     const assignLecturer = await fetch(base + "/api/course-offerings/"+offering.id+"/lecturer",{
       method:"PATCH",headers:csrfHeaders,body:JSON.stringify({lecturerUserId:createdUser.id})
     });
@@ -444,6 +448,17 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
     const me = await fetch(base + "/api/auth/me",{headers:{cookie}});
     assert.equal(me.status,200);
     assert.equal((await me.json()).user.email,"admin@testu.local");
+    const dashboard = await fetch(base + "/api/dashboard/summary",{headers:{cookie}});
+    assert.equal(dashboard.status,200);
+    const dashboardData = await dashboard.json();
+    assert.equal(typeof dashboardData.pendingApplicants,"number");
+    assert.equal(typeof dashboardData.activeStudents,"number");
+    assert.equal(typeof dashboardData.openOfferings,"number");
+    assert.equal(typeof dashboardData.outstandingInvoices,"number");
+    assert.equal(typeof dashboardData.outstandingAmount,"number");
+    const auditLogs = await fetch(base + "/api/audit-logs?limit=10",{headers:{cookie}});
+    assert.equal(auditLogs.status,200);
+    assert.ok((await auditLogs.json()).items.length>0);
 
     const rejectedLogout = await fetch(base + "/api/auth/logout",{method:"POST",headers:{cookie,"content-type":"application/json"}});
     assert.equal(rejectedLogout.status,403);
