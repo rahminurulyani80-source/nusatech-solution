@@ -3,27 +3,27 @@ name: Garment API tests
 on:
   push:
     paths:
-      - "src/garment-api.js"
-      - "src/garment-auth.js"
-      - "src/index.js"
-      - "src/local-server.js"
-      - "scripts/bootstrap-garment-admin.mjs"
-      - "scripts/backup-garment-db.mjs"
-      - "scripts/restore-garment-db.mjs"
+      - "apps/garment-management/src/garment-api.js"
+      - "apps/garment-management/src/garment-auth.js"
+      - "apps/garment-management/src/index.js"
+      - "apps/garment-management/src/local-server.js"
+      - "apps/garment-management/scripts/bootstrap-garment-admin.mjs"
+      - "apps/garment-management/scripts/backup-garment-db.mjs"
+      - "apps/garment-management/scripts/restore-garment-db.mjs"
       - "apps/garment-management/migrations/**"
       - "apps/garment-management/seeders/**"
       - "public/garment/**"
-      - "scripts/hash-garment-password.mjs"
+      - "apps/garment-management/scripts/hash-garment-password.mjs"
       - "package.json"
-      - "tests/garment/api.test.mjs"
-      - "tests/garment/auth.test.mjs"
-      - "tests/garment/local-server.test.mjs"
-      - "tests/garment/frontend_smoke.py"
+      - "apps/garment-management/tests/garment/api.test.mjs"
+      - "apps/garment-management/tests/garment/auth.test.mjs"
+      - "apps/garment-management/tests/garment/local-server.test.mjs"
+      - "apps/garment-management/tests/garment/frontend_smoke.py"
       - ".github/workflows/garment-api.yml"
   pull_request:
     paths:
-      - "src/garment-api.js"
-      - "tests/garment/api.test.mjs"
+      - "apps/garment-management/src/garment-api.js"
+      - "apps/garment-management/tests/garment/api.test.mjs"
       - ".github/workflows/garment-api.yml"
   workflow_dispatch:
 
@@ -39,7 +39,7 @@ jobs:
         with:
           node-version: "22"
       - name: Check JavaScript syntax
-        run: node --check src/garment-auth.js && node --check src/garment-api.js && node --check src/index.js && node --check src/local-server.js && node --check scripts/hash-garment-password.mjs && node --check scripts/bootstrap-garment-admin.mjs && node --check scripts/backup-garment-db.mjs && node --check scripts/restore-garment-db.mjs
+        run: node --check apps/garment-management/src/garment-auth.js && node --check apps/garment-management/src/garment-api.js && node --check apps/garment-management/src/index.js && node --check apps/garment-management/src/local-server.js && node --check apps/garment-management/scripts/hash-garment-password.mjs && node --check apps/garment-management/scripts/bootstrap-garment-admin.mjs && node --check apps/garment-management/scripts/backup-garment-db.mjs && node --check apps/garment-management/scripts/restore-garment-db.mjs
       - name: Run API and authentication tests
         run: npm run test:garment
       - name: Run self-hosted SQLite integration test

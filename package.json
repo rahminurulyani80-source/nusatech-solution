@@ -6,12 +6,12 @@
     "node": ">=22.13"
   },
   "scripts": {
-    "test:garment": "node --test tests/garment/*.test.mjs",
-    "test:garment:schema": "python tests/garment/schema_smoke.py",
-    "start:garment": "node --experimental-sqlite src/local-server.js",
-    "test:garment:local": "node --experimental-sqlite --test tests/garment/local-server.test.mjs",
-    "bootstrap:garment-admin": "node --experimental-sqlite scripts/bootstrap-garment-admin.mjs",
-    "backup:garment-db": "node --experimental-sqlite scripts/backup-garment-db.mjs",
-    "restore:garment-db": "node --experimental-sqlite scripts/restore-garment-db.mjs"
+    "test:garment": "node --test apps/garment-management/tests/garment/*.test.mjs",
+    "test:garment:schema": "python apps/garment-management/tests/garment/schema_smoke.py",
+    "start:garment": "node --experimental-sqlite apps/garment-management/src/local-server.js",
+    "test:garment:local": "node --experimental-sqlite --test apps/garment-management/tests/garment/local-server.test.mjs",
+    "bootstrap:garment-admin": "node --experimental-sqlite apps/garment-management/scripts/bootstrap-garment-admin.mjs",
+    "backup:garment-db": "node --experimental-sqlite apps/garment-management/scripts/backup-garment-db.mjs",
+    "restore:garment-db": "node --experimental-sqlite apps/garment-management/scripts/restore-garment-db.mjs"
   }
 }

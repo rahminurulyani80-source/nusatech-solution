@@ -4,14 +4,14 @@ on:
   push:
     paths:
       - "apps/garment-management/migrations/**"
-      - "tests/garment/**"
-      - "public/garment/**"
+      - "apps/garment-management/tests/garment/**"
+      - "apps/garment-management/public/garment/**"
       - ".github/workflows/garment-schema.yml"
   pull_request:
     paths:
       - "apps/garment-management/migrations/**"
-      - "tests/garment/**"
-      - "public/garment/**"
+      - "apps/garment-management/tests/garment/**"
+      - "apps/garment-management/public/garment/**"
       - ".github/workflows/garment-schema.yml"
   workflow_dispatch:
 
@@ -29,8 +29,8 @@ jobs:
         with:
           python-version: "3.12"
       - name: Validate database migrations and tenant constraints
-        run: python tests/garment/schema_smoke.py
+        run: python apps/garment-management/tests/garment/schema_smoke.py
       - name: Validate frontend JavaScript syntax
-        run: node --check public/garment/app.js
+        run: node --check apps/garment-management/public/garment/app.js
       - name: Validate frontend structure and API wiring
-        run: python tests/garment/frontend_smoke.py
+        run: python apps/garment-management/tests/garment/frontend_smoke.py

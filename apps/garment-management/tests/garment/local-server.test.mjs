@@ -18,7 +18,7 @@ async function freePort() {
 test("local server refuses to start without a sufficiently long AUTH_SECRET", async () => {
   const dataDir = await mkdtemp(join(tmpdir(), "garment-no-secret-"));
   try {
-    const result = spawnSync(process.execPath, ["--experimental-sqlite", "src/local-server.js"], {
+    const result = spawnSync(process.execPath, ["--experimental-sqlite", "apps/garment-management/src/local-server.js"], {
       cwd: process.cwd(),
       encoding: "utf8",
       timeout: 10000,
@@ -38,7 +38,7 @@ test("self-hosted SQLite server completes authenticated procurement-to-shipment 
   const dataDir = await mkdtemp(join(tmpdir(), "garment-local-"));
   const port = await freePort();
   const secret = "local-test-secret-" + "x".repeat(40);
-  const child = spawn(process.execPath, ["--experimental-sqlite", "src/local-server.js"], {
+  const child = spawn(process.execPath, ["--experimental-sqlite", "apps/garment-management/src/local-server.js"], {
     cwd: process.cwd(),
     env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", AUTH_SECRET: secret, GARMENT_DATA_DIR: dataDir },
     stdio: ["ignore", "pipe", "pipe"]
@@ -84,7 +84,7 @@ test("self-hosted SQLite server completes authenticated procurement-to-shipment 
     db.close();
 
     const bootstrap = spawnSync(process.execPath, [
-      "--experimental-sqlite", "scripts/bootstrap-garment-admin.mjs",
+      "--experimental-sqlite", "apps/garment-management/scripts/bootstrap-garment-admin.mjs",
       "TESTORG", "Test Organization", "admin@example.test", "Test Administrator"
     ], {
       cwd: process.cwd(),
@@ -232,7 +232,7 @@ test("self-hosted SQLite server completes authenticated procurement-to-shipment 
     liveDb.close();
 
     const backupDir = join(dataDir, "backup-output");
-    const backupResult = spawnSync(process.execPath, ["--experimental-sqlite", "scripts/backup-garment-db.mjs", backupDir], {
+    const backupResult = spawnSync(process.execPath, ["--experimental-sqlite", "apps/garment-management/scripts/backup-garment-db.mjs", backupDir], {
       cwd: process.cwd(), encoding: "utf8", env: { ...process.env, GARMENT_DATA_DIR: dataDir }
     });
     assert.equal(backupResult.status, 0, "database backup failed: " + backupResult.stderr);
@@ -240,7 +240,7 @@ test("self-hosted SQLite server completes authenticated procurement-to-shipment 
     assert.ok(backupPath.endsWith(".sqlite"), "backup utility did not return a SQLite snapshot");
 
     const restoreDir = join(dataDir, "restore-output");
-    const restoreResult = spawnSync(process.execPath, ["--experimental-sqlite", "scripts/restore-garment-db.mjs", backupPath, restoreDir], {
+    const restoreResult = spawnSync(process.execPath, ["--experimental-sqlite", "apps/garment-management/scripts/restore-garment-db.mjs", backupPath, restoreDir], {
       cwd: process.cwd(), encoding: "utf8", env: { ...process.env, GARMENT_DATA_DIR: dataDir }
     });
     assert.equal(restoreResult.status, 0, "database restore failed: " + restoreResult.stderr);

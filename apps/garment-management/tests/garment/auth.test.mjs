@@ -163,7 +163,7 @@ test("five failed logins lock the email/IP key for fifteen minutes", async () =>
 
 test("password provisioning utility emits a valid PBKDF2 hash from stdin", async () => {
   const password = "Utility-test-password-2026!";
-  const result = spawnSync(process.execPath, ["scripts/hash-garment-password.mjs"], {
+  const result = spawnSync(process.execPath, ["apps/garment-management/scripts/hash-garment-password.mjs"], {
     input: password, encoding: "utf8"
   });
   assert.equal(result.status, 0, result.stderr);

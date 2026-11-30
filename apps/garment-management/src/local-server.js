@@ -1,11 +1,13 @@
 import { createServer } from "node:http";
 import { readFile, mkdir } from "node:fs/promises";
-import { resolve, extname, sep } from "node:path";
+import { resolve, extname, sep, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import worker from "./index.js";
 
-const ROOT = process.cwd();
-const DATA_DIR = resolve(ROOT, process.env.GARMENT_DATA_DIR || "./var/garment");
+const APP_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const REPO_ROOT = resolve(APP_ROOT, "../..");
+const DATA_DIR = resolve(process.env.GARMENT_DATA_DIR || resolve(REPO_ROOT, "var/garment"));
 const DB_PATH = resolve(DATA_DIR, "garment.sqlite");
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || "127.0.0.1";
@@ -20,7 +22,7 @@ if (AUTH_SECRET.length < 32) {
 const sqlite = new DatabaseSync(DB_PATH);
 sqlite.exec("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
 sqlite.exec("CREATE TABLE IF NOT EXISTS _garment_local_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
-const migrationDir = resolve(ROOT, "apps/garment-management/migrations");
+const migrationDir = resolve(APP_ROOT, "migrations");
 const migrations = [
   "0001_initial.sql", "0002_auth_sessions.sql", "0003_style_archive.sql",
   "0004_warehouse_lifecycle.sql", "0005_production_qc_packing_shipment.sql",
@@ -40,7 +42,7 @@ for (const name of migrations) {
     throw new Error("Migration " + name + " failed: " + error.message);
   }
 }
-sqlite.exec(await readFile(resolve(ROOT, "apps/garment-management/seeders/0001_permissions.sql"), "utf8"));
+sqlite.exec(await readFile(resolve(APP_ROOT, "seeders/0001_permissions.sql"), "utf8"));
 
 function d1Statement(sql) {
   let params = [];
@@ -81,8 +83,8 @@ const ASSETS = {
     if (pathname === "/") pathname = "/garment/";
     if (pathname === "/garment") pathname = "/garment/";
     const relative = (pathname.endsWith("/") ? pathname + "index.html" : pathname).replace(/^\/+/, "");
-    const file = resolve(ROOT, "public", relative);
-    if (!file.startsWith(resolve(ROOT, "public") + sep)) return new Response("Not found", { status: 404 });
+    const file = resolve(APP_ROOT, "public", relative);
+    if (!file.startsWith(resolve(APP_ROOT, "public") + sep)) return new Response("Not found", { status: 404 });
     try {
       const body = await readFile(file);
       return new Response(body, { headers: { "content-type": MIME[extname(file)] || "application/octet-stream" } });

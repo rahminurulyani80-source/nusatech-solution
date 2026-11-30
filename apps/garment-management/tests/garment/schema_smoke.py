@@ -3,7 +3,7 @@ import sqlite3
 
 ROOT = Path(__file__).resolve().parents[2]
 MIGRATIONS = [
-    ROOT / "apps/garment-management/migrations/0001_initial.sql",
+    ROOT / "migrations/0001_initial.sql",
     ROOT / "apps/garment-management/migrations/0002_auth_sessions.sql",
     ROOT / "apps/garment-management/migrations/0003_style_archive.sql",
     ROOT / "apps/garment-management/migrations/0004_warehouse_lifecycle.sql",
@@ -11,7 +11,7 @@ MIGRATIONS = [
     ROOT / "apps/garment-management/migrations/0006_procurement_bom.sql",
     ROOT / "apps/garment-management/migrations/0007_finished_goods_inventory.sql",
 ]
-SEEDER = ROOT / "apps/garment-management/seeders/0001_permissions.sql"
+SEEDER = ROOT / "seeders/0001_permissions.sql"
 
 db = sqlite3.connect(":memory:")
 db.execute("PRAGMA foreign_keys = ON")

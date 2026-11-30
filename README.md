@@ -10,9 +10,9 @@ Responsive company website and workspace UI preview.
 ## Project files
 - `public/index.html` — company landing page.
 - `public/app.html` — original workspace preview.\n- `public/operations.html` — functional browser-local prototype for Retail POS, restaurant orders, garment production, inventory, and CSV export.
-- `src/index.js` — Cloudflare Worker API/static asset router.
-- `src/garment-api.js` and `src/garment-auth.js` — initial Garment API and authentication implementation.
-- `public/garment/` — initial responsive Garment login, buyer/style/order UI.
+- `apps/garment-management/src/index.js` — Cloudflare Worker API/static asset router.
+- `apps/garment-management/src/garment-api.js` and `apps/garment-management/src/garment-auth.js` — initial Garment API and authentication implementation.
+- `apps/garment-management/public/garment/` — initial responsive Garment login, buyer/style/order UI.
 - `wrangler.toml` — Worker and static asset configuration.
 - `index.html` — root-level preview retained for repository browsing.
 
@@ -23,11 +23,11 @@ Open `/operations.html` from the deployed site. The current browser-local protot
 
 Garment Management is being developed for local/on-premises operation first, per owner instruction. **Do not provision Cloudflare D1, deploy to Cloudflare, or use another cloud service for this application.** Source code, schema, seeders, install scripts, documentation, and test evidence are maintained in this GitHub repository.
 
-- Frontend: `public/garment/` — Buyer, Style, Supplier, Material, Warehouse, Procurement, BOM, Inventory, Orders, Production, QC, Packing, and Shipment screens.
+- Frontend: `apps/garment-management/public/garment/` — Buyer, Style, Supplier, Material, Warehouse, Procurement, BOM, Inventory, Orders, Production, QC, Packing, and Shipment screens.
 - Backend: tenant-scoped APIs, role/permission checks, audit records, procurement/receiving, BOM, production, QC, finished-goods, packing, and shipment workflow.
-- Local runtime: `src/local-server.js` — Node.js HTTP server with an on-disk SQLite database; no Cloudflare dependency.
+- Local runtime: `apps/garment-management/src/local-server.js` — Node.js HTTP server with an on-disk SQLite database; no Cloudflare dependency.
 - Schema: seven ordered migrations and permission seeder under `apps/garment-management/`.
-- First administrator: `scripts/bootstrap-garment-admin.mjs`.
+- First administrator: `apps/garment-management/scripts/bootstrap-garment-admin.mjs`.
 - Local installation: [Self-hosted setup guide](docs/garment-self-hosted.md).
 - Operational process: [Garment workflow guide](docs/garment-workflows.md).
 
