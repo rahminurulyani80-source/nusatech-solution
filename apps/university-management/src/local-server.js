@@ -718,6 +718,148 @@ const server = createServer(async (req, res) => {
         throw error;
       }
     }
+    if (url.pathname === "/api/roles" && req.method === "GET") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:users:manage")) return send(res,403,{error:"forbidden"});
+      const roles = db.prepare("SELECT id,code,name FROM roles WHERE institution_id=? ORDER BY code").all(session.institution_id);
+      const items = roles.map(role=>({...role,permissions:db.prepare("SELECT permission_code FROM role_permissions WHERE institution_id=? AND role_id=? ORDER BY permission_code").all(session.institution_id,role.id).map(x=>x.permission_code)}));
+      return send(res,200,{items,availablePermissions:db.prepare("SELECT code,description FROM permissions ORDER BY code").all()});
+    }
+    if (url.pathname === "/api/roles" && req.method === "POST") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:users:manage")) return send(res,403,{error:"forbidden"});
+      const data = await readJson(req);
+      const code = cleanText(data.code,32).toUpperCase();
+      const name = cleanText(data.name,120);
+      const requested = Array.isArray(data.permissions) ? [...new Set(data.permissions.map(x=>cleanText(x,64)))] : [];
+      if (!/^[A-Z0-9_-]{2,32}$/.test(code) || !name || !requested.length || requested.length>100 || requested.some(x=>!x)) return send(res,400,{error:"invalid_role"});
+      const known = db.prepare("SELECT code FROM permissions WHERE code IN ("+requested.map(()=>"?").join(",")+")").all(...requested).map(x=>x.code);
+      if (known.length!==requested.length) return send(res,400,{error:"unknown_permission"});
+      const ownPermissions = new Set(permissionsFor(session.institution_id,session.id));
+      if (!ownPermissions.has("ums:institution:manage") && requested.some(x=>!ownPermissions.has(x))) return send(res,403,{error:"permission_escalation_denied"});
+      const id = randomUUID();
+      try {
+        withTransaction(() => {
+          db.prepare("INSERT INTO roles(id,institution_id,code,name) VALUES(?,?,?,?)").run(id,session.institution_id,code,name);
+          for (const permission of requested) db.prepare("INSERT INTO role_permissions(institution_id,role_id,permission_code) VALUES(?,?,?)").run(session.institution_id,id,permission);
+          audit(session,"role.created","role",id,{code,name,permissions:requested});
+        });
+      } catch(error) {
+        if (String(error.message).includes("UNIQUE")) return send(res,409,{error:"role_code_exists"});
+        throw error;
+      }
+      return send(res,201,{item:{id,code,name,permissions:requested}});
+    }
+    const rolePermissionsMatch = url.pathname.match(/^\/api\/roles\/([^/]+)\/permissions$/);
+    if (rolePermissionsMatch && req.method === "PUT") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:users:manage")) return send(res,403,{error:"forbidden"});
+      const roleId = decodeURIComponent(rolePermissionsMatch[1]);
+      const data = await readJson(req);
+      const requested = Array.isArray(data.permissions) ? [...new Set(data.permissions.map(x=>cleanText(x,64)))] : [];
+      if (!requested.length || requested.length>100 || requested.some(x=>!x)) return send(res,400,{error:"invalid_permissions"});
+      const role = db.prepare("SELECT id,code FROM roles WHERE institution_id=? AND id=?").get(session.institution_id,roleId);
+      if (!role) return send(res,404,{error:"role_not_found"});
+      if (role.code==="UNIVERSITY_ADMIN") return send(res,409,{error:"protected_role"});
+      const known = db.prepare("SELECT code FROM permissions WHERE code IN ("+requested.map(()=>"?").join(",")+")").all(...requested).map(x=>x.code);
+      if (known.length!==requested.length) return send(res,400,{error:"unknown_permission"});
+      const ownPermissions = new Set(permissionsFor(session.institution_id,session.id));
+      if (!ownPermissions.has("ums:institution:manage") && requested.some(x=>!ownPermissions.has(x))) return send(res,403,{error:"permission_escalation_denied"});
+      withTransaction(() => {
+        db.prepare("DELETE FROM role_permissions WHERE institution_id=? AND role_id=?").run(session.institution_id,roleId);
+        for (const permission of requested) db.prepare("INSERT INTO role_permissions(institution_id,role_id,permission_code) VALUES(?,?,?)").run(session.institution_id,roleId,permission);
+        audit(session,"role.permissions_updated","role",roleId,{permissions:requested});
+      });
+      return send(res,200,{id:roleId,permissions:requested});
+    }
+    if (url.pathname === "/api/users" && req.method === "GET") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:users:manage")) return send(res,403,{error:"forbidden"});
+      const scope = campusIdsFor(session);
+      const clauses = ["u.institution_id=?"];
+      const args = [session.institution_id];
+      if (scope !== null) {
+        if (!scope.length) clauses.push("1=0");
+        else {
+          const placeholders = scope.map(()=>"?").join(",");
+          clauses.push("(u.campus_id IN ("+placeholders+") OR EXISTS (SELECT 1 FROM user_campus_scopes cs WHERE cs.institution_id=u.institution_id AND cs.user_id=u.id AND cs.campus_id IN ("+placeholders+")))");
+          args.push(...scope,...scope);
+        }
+      }
+      const rows = db.prepare("SELECT u.id,u.email,u.full_name,u.campus_id,u.status,u.must_change_password,u.created_at FROM users u WHERE "+clauses.join(" AND ")+" ORDER BY u.full_name LIMIT 500").all(...args);
+      const items = rows.map(user=>({...user,roles:db.prepare("SELECT r.id,r.code,r.name FROM user_roles ur JOIN roles r ON r.institution_id=ur.institution_id AND r.id=ur.role_id WHERE ur.institution_id=? AND ur.user_id=? ORDER BY r.code").all(session.institution_id,user.id),campusIds:db.prepare("SELECT campus_id FROM user_campus_scopes WHERE institution_id=? AND user_id=? ORDER BY campus_id").all(session.institution_id,user.id).map(x=>x.campus_id)}));
+      return send(res,200,{items});
+    }
+    if (url.pathname === "/api/users" && req.method === "POST") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:users:manage")) return send(res,403,{error:"forbidden"});
+      const data = await readJson(req);
+      const email = cleanText(data.email,180).toLowerCase();
+      const fullName = cleanText(data.fullName,160);
+      const password = typeof data.password==="string" ? data.password : "";
+      const roleIds = Array.isArray(data.roleIds) ? [...new Set(data.roleIds.map(x=>cleanText(x,64)))] : [];
+      const campusIds = Array.isArray(data.campusIds) ? [...new Set(data.campusIds.map(x=>cleanText(x,64)))] : [];
+      const campusId = cleanText(data.campusId,64) || campusIds[0] || null;
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !fullName || password.length<14 || password.length>256 || !roleIds.length || roleIds.length>20 || roleIds.some(x=>!x) || campusIds.length>100 || campusIds.some(x=>!x)) return send(res,400,{error:"invalid_user"});
+      const requestedCampuses = [...new Set([...campusIds,...(campusId ? [campusId] : [])])];
+      const scope = campusIdsFor(session);
+      if (scope !== null && (!requestedCampuses.length || requestedCampuses.some(id=>!scope.includes(id)))) return send(res,403,{error:"campus_scope_denied"});
+      if (requestedCampuses.length) {
+        const validCampuses = db.prepare("SELECT id FROM campuses WHERE institution_id=? AND id IN ("+requestedCampuses.map(()=>"?").join(",")+")").all(session.institution_id,...requestedCampuses).length;
+        if (validCampuses!==requestedCampuses.length) return send(res,400,{error:"invalid_campus"});
+      }
+      const roleRows = db.prepare("SELECT id FROM roles WHERE institution_id=? AND id IN ("+roleIds.map(()=>"?").join(",")+")").all(session.institution_id,...roleIds);
+      if (roleRows.length!==roleIds.length) return send(res,400,{error:"invalid_role"});
+      const ownPermissions = new Set(permissionsFor(session.institution_id,session.id));
+      if (!ownPermissions.has("ums:institution:manage")) {
+        const assignedPermissions = db.prepare("SELECT DISTINCT rp.permission_code FROM role_permissions rp WHERE rp.institution_id=? AND rp.role_id IN ("+roleIds.map(()=>"?").join(",")+")").all(session.institution_id,...roleIds).map(x=>x.permission_code);
+        if (assignedPermissions.some(x=>!ownPermissions.has(x))) return send(res,403,{error:"permission_escalation_denied"});
+      }
+      const salt = randomBytes(16).toString("hex");
+      const passwordHash = "scrypt$"+salt+"$"+scryptSync(password,salt,64).toString("hex");
+      const id = randomUUID();
+      try {
+        withTransaction(() => {
+          db.prepare("INSERT INTO users(id,institution_id,campus_id,email,full_name,password_hash,status) VALUES(?,?,?,?,?,?,'ACTIVE')").run(id,session.institution_id,campusId,email,fullName,passwordHash);
+          for (const roleId of roleIds) db.prepare("INSERT INTO user_roles(institution_id,user_id,role_id) VALUES(?,?,?)").run(session.institution_id,id,roleId);
+          for (const campus of requestedCampuses) db.prepare("INSERT INTO user_campus_scopes(institution_id,user_id,campus_id) VALUES(?,?,?)").run(session.institution_id,id,campus);
+          audit(session,"user.created","user",id,{email,fullName,roleIds,campusIds:requestedCampuses});
+        });
+      } catch(error) {
+        if (String(error.message).includes("UNIQUE")) return send(res,409,{error:"user_email_exists"});
+        throw error;
+      }
+      return send(res,201,{item:{id,email,fullName,campusId,status:"ACTIVE",roleIds,campusIds:requestedCampuses}});
+    }
+    const userStatusMatch = url.pathname.match(/^\/api\/users\/([^/]+)\/status$/);
+    if (userStatusMatch && req.method === "PATCH") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:users:manage")) return send(res,403,{error:"forbidden"});
+      const userId = decodeURIComponent(userStatusMatch[1]);
+      const data = await readJson(req);
+      const status = cleanText(data.status,16).toUpperCase();
+      if (!["ACTIVE","DISABLED","LOCKED"].includes(status)) return send(res,400,{error:"invalid_user_status"});
+      if (userId===session.id && status!=="ACTIVE") return send(res,409,{error:"cannot_disable_current_user"});
+      const target = db.prepare("SELECT id,status,campus_id FROM users WHERE institution_id=? AND id=?").get(session.institution_id,userId);
+      if (!target) return send(res,404,{error:"user_not_found"});
+      const scope = campusIdsFor(session);
+      if (scope !== null) {
+        const targetCampuses = db.prepare("SELECT campus_id FROM user_campus_scopes WHERE institution_id=? AND user_id=? UNION SELECT campus_id FROM users WHERE institution_id=? AND id=? AND campus_id IS NOT NULL").all(session.institution_id,userId,session.institution_id,userId).map(x=>x.campus_id);
+        if (!targetCampuses.length || targetCampuses.some(id=>!scope.includes(id))) return send(res,403,{error:"campus_scope_denied"});
+      }
+      withTransaction(() => {
+        db.prepare("UPDATE users SET status=?,auth_version=auth_version+1 WHERE institution_id=? AND id=?").run(status,session.institution_id,userId);
+        db.prepare("DELETE FROM auth_sessions WHERE institution_id=? AND user_id=?").run(session.institution_id,userId);
+        audit(session,"user.status_changed","user",userId,{before:target.status,after:status});
+      });
+      return send(res,200,{id:userId,status});
+    }
     if (url.pathname === "/api/transcripts" && req.method === "GET") {
       const session = sessionFor(req);
       if (!session) return send(res,401,{error:"unauthenticated"});
