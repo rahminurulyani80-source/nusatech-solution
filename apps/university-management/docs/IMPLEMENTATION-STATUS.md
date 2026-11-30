@@ -17,7 +17,7 @@ Updated: 2026-11-30
 - [x] Admission application submission, scoped listing, acceptance/rejection decision, and accepted-applicant conversion to student.
 - [x] Private applicant document upload with MIME/signature/size validation, generated storage keys outside public web root, scoped metadata/download, review status and audit.
 - [x] Academic year/semester creation and validation, course catalog, and prerequisite relationship APIs.
-- [x] Course offering creation/listing and class-session scheduling with initial room/lecturer overlap checks.
+- [x] Course offering creation/listing, scoped lecturer assignment and class-session scheduling with room/lecturer overlap checks.
 - [x] Course prerequisite completion enforcement and recursive cycle prevention.
 - [x] Scoped class attendance listing, recording and correction; active enrollment, campus scope and cancelled-session checks; audit entries for record/correction.
 - [x] Assessment creation with transactional 100% weight cap; grade entry, submission, approval and locking with campus checks and audit history.
@@ -32,11 +32,11 @@ Updated: 2026-11-30
 
 ## Latest automated verification — 2026-11-30
 
-- Commit: `f30326a264bcc1c1750f73fda070b478a45a5789`.
-- GitHub Actions run: https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46433073948 — completed / success.
+- Commit: `938b5c08cccdd0dff4e8efba3d636a47a4eb905b`.
+- GitHub Actions run: https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46433347551 — completed / success.
 - Job: `schema-and-runtime`; command: `npm run test:university`.
 - Runner: GitHub-hosted Ubuntu 26.04, Node.js 22.23.5.
-- Test result: 4 passed, 0 failed. Coverage includes institution-scoped auth/session/CSRF, admissions decision and applicant-to-student conversion, student listing, prerequisite enforcement and registration, attendance listing/recording/correction, assessment weight-cap enforcement, grade submission/approval/locking, fee structures, invoice/payment allocation, reversal and balance recalculation, weighted transcript, graduation clearance/eligibility/approval, fresh first-administrator bootstrap, scoped user/role creation, permission boundary, disabled-user session revocation, private applicant document upload/download/review, student profile/guardian/status workflows, prerequisite cycle prevention, backup/restore integrity, and core schema migration.
+- Test result: 4 passed, 0 failed. Coverage includes institution-scoped auth/session/CSRF, admissions decision and applicant-to-student conversion, student listing, prerequisite enforcement and registration, attendance listing/recording/correction, assessment weight-cap enforcement, grade submission/approval/locking, fee structures, invoice/payment allocation, reversal and balance recalculation, weighted transcript, graduation clearance/eligibility/approval, fresh first-administrator bootstrap, scoped user/role creation, permission boundary, disabled-user session revocation, private applicant document upload/download/review, student profile/guardian/status workflows, prerequisite cycle prevention, lecturer assignment/timetable conflict, backup/restore integrity, and core schema migration.
 - Fixes included a synchronous SQLite transaction helper using `BEGIN IMMEDIATE` / `COMMIT` / `ROLLBACK`, correction of the student-list name projection, and correction of prerequisite-test fixture ordering.
 - This is a green baseline test run, not completion of the full MVP or independent acceptance.
 
@@ -56,7 +56,8 @@ Updated: 2026-11-30
 - [ ] Student profile maintenance, guardian records, status transitions and student portal.
 - [x] Prerequisite completion enforcement and recursive cycle prevention.
 - [ ] Full curriculum management and lecturer/staff records/assignment UI.
-- [ ] Full timetable management, lecturer assignment UI, and comprehensive capacity/schedule conflict tests.
+- [x] Scoped lecturer assignment API and lecturer/room timetable conflict checks with integration coverage.
+- [ ] Lecturer assignment UI and comprehensive capacity/schedule concurrency tests.
 - [ ] Student self-service registration, approval policies, waitlists, and broader concurrency/edge-case tests for registration.
 - [x] Initial class-session scheduling and scoped attendance recording/correction. Full lecturer attendance workflow, attendance policies and browser E2E remain pending.
 - [x] Initial assessment creation, grade entry/submission/approval/locking, transactional weight cap and audit history. Post-lock correction workflow and transcript calculation remain pending.
