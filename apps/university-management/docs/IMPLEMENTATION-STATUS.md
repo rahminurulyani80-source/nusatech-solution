@@ -14,6 +14,7 @@ Updated: 2026-11-30
 - [x] HttpOnly/SameSite session cookie, session replacement on new login, CSRF-protected logout, and basic in-memory login throttling.
 - [x] Permission-checked campus and academic structure APIs for campuses, faculties, departments, and study programs.
 - [x] Admission application submission, scoped listing, acceptance/rejection decision, and accepted-applicant conversion to student.
+- [x] Private applicant document upload with MIME/signature/size validation, generated storage keys outside public web root, scoped metadata/download, review status and audit.
 - [x] Academic year/semester creation and validation, course catalog, and prerequisite relationship APIs.
 - [x] Course offering creation/listing and class-session scheduling with initial room/lecturer overlap checks.
 - [x] Scoped class attendance listing, recording and correction; active enrollment, campus scope and cancelled-session checks; audit entries for record/correction.
@@ -29,11 +30,11 @@ Updated: 2026-11-30
 
 ## Latest automated verification — 2026-11-30
 
-- Commit: `935372f6ba8c6cfa159511d087115b098aacdf95`.
-- GitHub Actions run: https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46432165920 — completed / success.
+- Commit: `567165a9edb7ce1e35bcaaeb3ce8086d01119bb2`.
+- GitHub Actions run: https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46432490257 — completed / success.
 - Job: `schema-and-runtime`; command: `npm run test:university`.
 - Runner: GitHub-hosted Ubuntu 26.04, Node.js 22.23.5.
-- Test result: 4 passed, 0 failed. Coverage includes institution-scoped auth/session/CSRF, admissions decision and applicant-to-student conversion, student listing, prerequisite enforcement and registration, attendance listing/recording/correction, assessment weight-cap enforcement, grade submission/approval/locking, fee structures, invoice/payment allocation, reversal and balance recalculation, weighted transcript, graduation clearance/eligibility/approval, fresh first-administrator bootstrap, scoped user/role creation, permission boundary, disabled-user session revocation, backup/restore integrity, and core schema migration.
+- Test result: 4 passed, 0 failed. Coverage includes institution-scoped auth/session/CSRF, admissions decision and applicant-to-student conversion, student listing, prerequisite enforcement and registration, attendance listing/recording/correction, assessment weight-cap enforcement, grade submission/approval/locking, fee structures, invoice/payment allocation, reversal and balance recalculation, weighted transcript, graduation clearance/eligibility/approval, fresh first-administrator bootstrap, scoped user/role creation, permission boundary, disabled-user session revocation, private applicant document upload/download/review, backup/restore integrity, and core schema migration.
 - Fixes included a synchronous SQLite transaction helper using `BEGIN IMMEDIATE` / `COMMIT` / `ROLLBACK`, correction of the student-list name projection, and correction of prerequisite-test fixture ordering.
 - This is a green baseline test run, not completion of the full MVP or independent acceptance.
 
@@ -48,7 +49,8 @@ Updated: 2026-11-30
 
 - [x] Initial institution-scoped user/role/permission/campus-grant administration APIs, permission-escalation checks and session revocation.
 - [ ] Administration UI, role lifecycle refinements and independent proof of campus/tenant enforcement across every business endpoint.
-- [ ] Applicant document upload, private file storage, checklist review and decision history.
+- [x] Private applicant document upload/download with generated storage keys, MIME/signature/size validation, scoped access and audit-backed review status.
+- [ ] Configurable document checklist rules and complete admission decision history UI.
 - [ ] Student profile maintenance, guardian records, status transitions and student portal.
 - [ ] Curriculum management, lecturer/staff records, prerequisite completion enforcement and cycle prevention.
 - [ ] Full timetable management, lecturer assignment UI, and comprehensive capacity/schedule conflict tests.
