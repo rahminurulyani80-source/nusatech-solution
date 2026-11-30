@@ -379,7 +379,7 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
     });
     assert.equal(duplicateCampus.status,409);
     const roleResponse = await fetch(base + "/api/roles",{
-      method:"POST",headers:csrfHeaders,body:JSON.stringify({code:"CAMPUS_VIEWER",name:"Campus Viewer",permissions:["ums:students:read"]})
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({code:"CAMPUS_VIEWER",name:"Campus Viewer",permissions:["ums:students:read","ums:attendance:read"]})
     });
     assert.equal(roleResponse.status,201);
     const role = (await roleResponse.json()).item;
@@ -400,6 +400,22 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
     const viewerCookie = viewerLogin.headers.get("set-cookie").split(";")[0];
     const viewerStudents = await fetch(base + "/api/students",{headers:{cookie:viewerCookie}});
     assert.equal(viewerStudents.status,200);
+    const assignLecturer = await fetch(base + "/api/course-offerings/"+offering.id+"/lecturer",{
+      method:"PATCH",headers:csrfHeaders,body:JSON.stringify({lecturerUserId:createdUser.id})
+    });
+    assert.equal(assignLecturer.status,200);
+    const assignSecondLecturer = await fetch(base + "/api/course-offerings/"+secondOffering.id+"/lecturer",{
+      method:"PATCH",headers:csrfHeaders,body:JSON.stringify({lecturerUserId:createdUser.id})
+    });
+    assert.equal(assignSecondLecturer.status,200);
+    const lecturerSessions = await fetch(base + "/api/class-sessions?offeringId="+encodeURIComponent(offering.id),{headers:{cookie:viewerCookie}});
+    assert.equal(lecturerSessions.status,200);
+    assert.equal((await lecturerSessions.json()).items.length,1);
+    const lecturerConflict = await fetch(base + "/api/class-sessions",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({offeringId:secondOffering.id,startsAt:today+"T23:00:00+07:00",endsAt:today+"T23:30:00+07:00",room:"R202"})
+    });
+    assert.equal(lecturerConflict.status,409);
+    assert.equal((await lecturerConflict.json()).error,"timetable_conflict");
     const viewerForbidden = await fetch(base + "/api/campuses",{
       method:"POST",headers:{"content-type":"application/json","x-csrf-token":viewerPayload.csrfToken,cookie:viewerCookie},body:JSON.stringify({code:"NOPE",name:"No Permission"})
     });
