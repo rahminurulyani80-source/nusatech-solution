@@ -326,6 +326,14 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
     const eligibility = await fetch(base + "/api/graduation/"+student.id+"/eligibility",{headers:{cookie}});
     assert.equal(eligibility.status,200);
     assert.equal((await eligibility.json()).eligible,true);
+    const studentLeave = await fetch(base + "/api/students/"+student.id+"/status",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({status:"LEAVE",reason:"Approved academic leave"})
+    });
+    assert.equal(studentLeave.status,200);
+    const studentReturn = await fetch(base + "/api/students/"+student.id+"/status",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({status:"ACTIVE",reason:"Returned from leave"})
+    });
+    assert.equal(studentReturn.status,200);
     const dropped = await fetch(base + "/api/course-registrations/"+registration.id+"/drop",{
       method:"POST",headers:csrfHeaders,body:"{}"
     });
@@ -338,6 +346,23 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
     const graduatedStudents = await fetch(base + "/api/students?status=GRADUATED",{headers:{cookie}});
     assert.equal(graduatedStudents.status,200);
     assert.equal((await graduatedStudents.json()).items.length,1);
+    const profileUpdate = await fetch(base + "/api/students/"+student.id+"/profile",{
+      method:"PUT",headers:csrfHeaders,body:JSON.stringify({preferredName:"Test Student",birthDate:yearCode+"-01-01",phone:"+628123456789",personalEmail:"student@example.test",address:"Test Address",emergencyContactName:"Test Guardian",emergencyContactPhone:"+628123456780"})
+    });
+    assert.equal(profileUpdate.status,201);
+    const profileRead = await fetch(base + "/api/students/"+student.id+"/profile",{headers:{cookie}});
+    assert.equal((await profileRead.json()).profile.preferred_name,"Test Student");
+    const guardianResponse = await fetch(base + "/api/students/"+student.id+"/guardians",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({fullName:"Primary Guardian",relationship:"MOTHER",phone:"+628123456780",email:"guardian@example.test",isPrimary:true})
+    });
+    assert.equal(guardianResponse.status,201);
+    const guardian = (await guardianResponse.json()).item;
+    const guardians = await fetch(base + "/api/students/"+student.id+"/guardians",{headers:{cookie}});
+    assert.equal((await guardians.json()).items.length,1);
+    const guardianDeactivate = await fetch(base + "/api/guardians/"+guardian.id+"/status",{
+      method:"PATCH",headers:csrfHeaders,body:JSON.stringify({isActive:false})
+    });
+    assert.equal(guardianDeactivate.status,200);
     const structure = await fetch(base + "/api/academic/structure",{headers:{cookie}});
     assert.equal(structure.status,200);
     const structureData = await structure.json();
