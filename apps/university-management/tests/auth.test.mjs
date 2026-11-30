@@ -103,6 +103,30 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
       method:"POST",headers:csrfHeaders,body:JSON.stringify({departmentId:department.id,code:"CS-BSC",name:"Computer Science",degreeLevel:"BACHELOR",defaultCredits:144})
     });
     assert.equal(programResponse.status,201);
+    const program = (await programResponse.json()).item;
+    const applicantResponse = await fetch(base + "/api/applicants",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({campusId:campus.id,programId:program.id,fullName:"Test Applicant",email:"applicant@example.test",phone:"08123456789"})
+    });
+    assert.equal(applicantResponse.status,201);
+    const applicant = (await applicantResponse.json()).item;
+    assert.equal(applicant.status,"SUBMITTED");
+    const applicants = await fetch(base + "/api/applicants",{headers:{cookie}});
+    assert.equal(applicants.status,200);
+    assert.equal((await applicants.json()).items.length,1);
+    const decision = await fetch(base + "/api/applicants/"+applicant.id+"/decision",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({decision:"ACCEPTED",note:"All admission requirements verified"})
+    });
+    assert.equal(decision.status,200);
+    const enrollment = await fetch(base + "/api/applicants/"+applicant.id+"/enroll",{
+      method:"POST",headers:csrfHeaders,body:"{}"
+    });
+    assert.equal(enrollment.status,201);
+    const student = (await enrollment.json()).student;
+    assert.match(student.studentNumber,/^STU-\\d{4}-[A-F0-9]+$/);
+    const duplicateEnrollment = await fetch(base + "/api/applicants/"+applicant.id+"/enroll",{
+      method:"POST",headers:csrfHeaders,body:"{}"
+    });
+    assert.equal(duplicateEnrollment.status,409);
     const structure = await fetch(base + "/api/academic/structure",{headers:{cookie}});
     assert.equal(structure.status,200);
     const structureData = await structure.json();
