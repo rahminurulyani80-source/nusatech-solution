@@ -214,14 +214,16 @@ const server = createServer(async (req, res) => {
       const endsOn = cleanText(data.endsOn,10);
       const registrationOpensOn = cleanText(data.registrationOpensOn,10) || null;
       const registrationClosesOn = cleanText(data.registrationClosesOn,10) || null;
+      const status = cleanText(data.status,16).toUpperCase() || "PLANNED";
+      const allowedStatuses = ["PLANNED","REGISTRATION","ACTIVE","GRADING","CLOSED"];
       const year = db.prepare("SELECT starts_on,ends_on FROM academic_years WHERE institution_id=? AND id=?").get(session.institution_id,academicYearId);
-      if (!year || !/^[A-Z0-9_-]{2,24}$/.test(code) || !name || !validDate(startsOn) || !validDate(endsOn) || startsOn<year.starts_on || endsOn>year.ends_on || endsOn<startsOn || (registrationOpensOn && !validDate(registrationOpensOn)) || (registrationClosesOn && !validDate(registrationClosesOn)) || (registrationOpensOn && registrationClosesOn && registrationClosesOn<registrationOpensOn)) return send(res,400,{error:"invalid_semester"});
+      if (!year || !/^[A-Z0-9_-]{2,24}$/.test(code) || !name || !validDate(startsOn) || !validDate(endsOn) || startsOn<year.starts_on || endsOn>year.ends_on || endsOn<startsOn || !allowedStatuses.includes(status) || (registrationOpensOn && !validDate(registrationOpensOn)) || (registrationClosesOn && !validDate(registrationClosesOn)) || (registrationOpensOn && registrationClosesOn && registrationClosesOn<registrationOpensOn)) return send(res,400,{error:"invalid_semester"});
       const id = randomUUID();
       try {
-        db.prepare("INSERT INTO semesters(id,institution_id,academic_year_id,code,name,starts_on,ends_on,registration_opens_on,registration_closes_on) VALUES(?,?,?,?,?,?,?,?,?)")
-          .run(id,session.institution_id,academicYearId,code,name,startsOn,endsOn,registrationOpensOn,registrationClosesOn);
-        audit(session,"semester.created","semester",id,{academicYearId,code,name,startsOn,endsOn,registrationOpensOn,registrationClosesOn});
-        return send(res,201,{item:{id,academicYearId,code,name,startsOn,endsOn,registrationOpensOn,registrationClosesOn,status:"PLANNED"}});
+        db.prepare("INSERT INTO semesters(id,institution_id,academic_year_id,code,name,starts_on,ends_on,registration_opens_on,registration_closes_on,status) VALUES(?,?,?,?,?,?,?,?,?,?)")
+          .run(id,session.institution_id,academicYearId,code,name,startsOn,endsOn,registrationOpensOn,registrationClosesOn,status);
+        audit(session,"semester.created","semester",id,{academicYearId,code,name,startsOn,endsOn,registrationOpensOn,registrationClosesOn,status});
+        return send(res,201,{item:{id,academicYearId,code,name,startsOn,endsOn,registrationOpensOn,registrationClosesOn,status}});
       } catch(error) { if(String(error.message).includes("UNIQUE")) return send(res,409,{error:"semester_code_exists"}); throw error; }
     }
     if (url.pathname === "/api/courses" && req.method === "GET") {
