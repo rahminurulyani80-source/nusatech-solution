@@ -77,7 +77,9 @@ test("Garment browser E2E: administrator login, module navigation, buyer creatio
       ["Packing", "Packing"],
       ["Shipment", "Shipment"],
       ["Pembelian", "Pembelian Bahan Baku"],
-      ["BOM", "Bill of Materials"]
+      ["BOM", "Bill of Materials"],
+      ["Pengguna", "Pengguna"],
+      ["Peran", "Peran & Hak Akses"]
     ]) {
       await page.getByRole("button", { name: label, exact: true }).click();
       await page.getByRole("heading", { name: heading, exact: true }).waitFor();

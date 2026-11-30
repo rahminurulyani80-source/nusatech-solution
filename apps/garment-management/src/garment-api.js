@@ -24,6 +24,23 @@ function requestId() {
   return crypto.randomUUID();
 }
 
+async function listOrganizationUsers(request, env, claims) {
+  const url = new URL(request.url);
+  const requestedLimit = Number(url.searchParams.get("limit") || 100);
+  const limit = Number.isSafeInteger(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 200) : 100;
+  const result = await env.DB.prepare(
+    "SELECT u.id, u.email, u.full_name, u.branch_id, u.is_active, u.last_login_at, u.created_at, GROUP_CONCAT(DISTINCT r.code) AS role_codes, GROUP_CONCAT(DISTINCT r.name) AS role_names FROM users u LEFT JOIN user_roles ur ON ur.organization_id = u.organization_id AND ur.user_id = u.id LEFT JOIN roles r ON r.organization_id = ur.organization_id AND r.id = ur.role_id WHERE u.organization_id = ? GROUP BY u.id ORDER BY u.full_name LIMIT ?"
+  ).bind(claims.organization_id, limit).all();
+  return json({ data: result.results || [] });
+}
+
+async function listOrganizationRoles(request, env, claims) {
+  const result = await env.DB.prepare(
+    "SELECT r.id, r.code, r.name, r.is_system, COUNT(DISTINCT ur.user_id) AS user_count, GROUP_CONCAT(DISTINCT rp.permission_code) AS permission_codes FROM roles r LEFT JOIN user_roles ur ON ur.organization_id = r.organization_id AND ur.role_id = r.id LEFT JOIN role_permissions rp ON rp.organization_id = r.organization_id AND rp.role_id = r.id WHERE r.organization_id = ? GROUP BY r.id ORDER BY r.is_system DESC, r.name"
+  ).bind(claims.organization_id).all();
+  return json({ data: result.results || [] });
+}
+
 async function listBuyers(request, env, claims) {
   const url = new URL(request.url);
   const requestedLimit = Number(url.searchParams.get("limit") || 50);
@@ -1119,7 +1136,7 @@ export async function handleGarmentApi(request, env) {
     try { return await changeOrderStatus(request, env, auth.claims, orderStatus[1]); }
     catch { return json({ error: "internal_error", request_id: requestId() }, 500); }
   }
-  const routes = {
+  const routes = {\n    "/api/v1/garment/users": { GET: ["garment:users:manage", listOrganizationUsers] },\n    "/api/v1/garment/roles": { GET: ["garment:users:manage", listOrganizationRoles] },
     "/api/v1/garment/buyers": { GET: ["garment:buyers:read", listBuyers], POST: ["garment:buyers:write", createBuyer] },
     "/api/v1/garment/materials": { GET: ["garment:materials:read", listMaterials], POST: ["garment:materials:write", saveMaterial] },
     "/api/v1/garment/warehouses": { GET: ["garment:warehouses:read", listWarehouses], POST: ["garment:warehouses:write", saveWarehouse] },

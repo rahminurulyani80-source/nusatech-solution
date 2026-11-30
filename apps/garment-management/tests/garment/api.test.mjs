@@ -39,6 +39,8 @@ function mockDb({ rows = [], batchChanges = 1, permissions = ["garment:buyers:re
             async all() {
               calls.push({ sql, values, operation: "all" });
               if (sql.includes("SELECT DISTINCT rp.permission_code")) return { results: permissions.map(permission_code => ({ permission_code })) };
+              if (sql.includes("FROM users u LEFT JOIN user_roles")) return { results: firstRows.users || [] };
+              if (sql.includes("FROM roles r LEFT JOIN user_roles")) return { results: firstRows.roles || [] };
               if (sql.includes("SELECT id, code, name, email, phone")) return { results: rows };
               if (sql.includes("SELECT l.id,COALESCE(SUM(m.quantity_delta),0) AS available")) return { results: firstRows.finishedLots || [] };
               return { results: [] };
@@ -888,4 +890,37 @@ test("finished goods balance query is tenant-scoped", async () => {
  const query=db.calls.find(call=>call.sql?.includes("FROM finished_goods_lots l JOIN styles"));
  assert.ok(query);
  assert.equal(query.values[0],"org-1");
+});
+
+test("organization user administration list is permission-gated and tenant-scoped", async () => {
+  const db = mockDb({ permissions: ["garment:users:manage"], firstRows: {
+    users: [{ id: "user-1", email: "admin@example.test", full_name: "Org Admin", is_active: 1, role_codes: "ORG_ADMIN", role_names: "Organization Administrator" }]
+  } });
+  const response = await handleGarmentApi(request("/api/v1/garment/users", { accessToken: await token() }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).data[0].email, "admin@example.test");
+  const query = db.calls.find(call => call.operation === "all" && call.sql.includes("FROM users u LEFT JOIN user_roles"));
+  assert.deepEqual(query.values, ["org-1", 100]);
+  assert.match(query.sql, /WHERE u\.organization_id = \?/);
+});
+
+test("organization role administration list returns permission catalog only for current tenant", async () => {
+  const db = mockDb({ permissions: ["garment:users:manage"], firstRows: {
+    roles: [{ id: "role-1", code: "ORG_ADMIN", name: "Organization Administrator", is_system: 1, user_count: 1, permission_codes: "garment:users:manage" }]
+  } });
+  const response = await handleGarmentApi(request("/api/v1/garment/roles", { accessToken: await token() }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).data[0].code, "ORG_ADMIN");
+  const query = db.calls.find(call => call.operation === "all" && call.sql.includes("FROM roles r LEFT JOIN user_roles"));
+  assert.deepEqual(query.values, ["org-1"]);
+  assert.match(query.sql, /WHERE r\.organization_id = \?/);
+});
+
+test("user and role administration endpoints deny users without manage permission", async () => {
+  for (const path of ["/api/v1/garment/users", "/api/v1/garment/roles"]) {
+    const response = await handleGarmentApi(request(path, { accessToken: await token() }), {
+      AUTH_SECRET: secret, DB: mockDb({ permissions: ["garment:buyers:read"] })
+    });
+    assert.equal(response.status, 403, path + " must require garment:users:manage");
+  }
 });

@@ -62,6 +62,8 @@ assert "data-tab=\"packing\"" in html and "/api/v1/garment/packing/batches" in s
 assert "data-tab=\"shipments\"" in html and "/api/v1/garment/shipments" in script, "Shipment workflow UI wiring missing"
 assert "data-tab=\"procurement\"" in html and "/api/v1/garment/procurement/purchase-orders" in script, "Supplier procurement UI wiring missing"
 assert "data-tab=\"boms\"" in html and "/api/v1/garment/boms" in script and "data-bom-activate" in script, "Style BOM UI wiring missing"
+assert "data-tab=\"users\"" in html and "/api/v1/garment/users" in script, "Organization user administration view is missing"
+assert "data-tab=\"roles\"" in html and "/api/v1/garment/roles" in script, "Organization role/permission view is missing"
 assert "purchase_order_line_id" in script and "quantity_per_unit" in script, "Procurement receipt and BOM component forms missing"
 assert "size_distribution" in script and "ex_factory_date" in script, "Customer order size breakdown and ex-factory fields missing"
 assert "recordId" in script and "method=\"PATCH\"" in script, "Buyer/style update API wiring is missing"
