@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { webcrypto } from "node:crypto";
+import { webcrypto, randomUUID } from "node:crypto";
 import { stdin, stdout, stderr } from "node:process";
 import { resolve } from "node:path";
 
@@ -26,7 +26,7 @@ const passwordHash = "pbkdf2-sha256$310000$" + b64(salt) + "$" + b64(derived);
 const dbPath = resolve(process.env.GARMENT_DATA_DIR || "./var/garment", "garment.sqlite");
 const db = new DatabaseSync(dbPath);
 db.exec("PRAGMA foreign_keys = ON");
-const orgId = crypto.randomUUID();
+const orgId = randomUUID();
 const userId = crypto.randomUUID();
 const roleId = crypto.randomUUID();
 try {
