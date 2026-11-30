@@ -95,7 +95,7 @@ async function loadPermissions(db, organizationId, userId) {
 
 async function loadActiveUser(db, organizationId, userId) {
   return db.prepare(
-    "SELECT u.id, u.organization_id, u.branch_id, u.email, u.full_name, u.password_hash, u.password_change_required, u.is_active, u.locked_until, o.is_active AS organization_active FROM users u JOIN organizations o ON o.id = u.organization_id WHERE u.organization_id = ? AND u.id = ? LIMIT 1"
+    "SELECT u.id, u.organization_id, u.branch_id, u.email, u.full_name, u.password_hash, u.password_change_required, u.auth_token_version, u.is_active, u.locked_until, o.is_active AS organization_active FROM users u JOIN organizations o ON o.id = u.organization_id WHERE u.organization_id = ? AND u.id = ? LIMIT 1"
   ).bind(organizationId, userId).first();
 }
 
@@ -103,7 +103,7 @@ async function issueAccessToken(env, user) {
   const now = Math.floor(Date.now() / 1000);
   return signAccessToken({
     sub: user.id, organization_id: user.organization_id, branch_id: user.branch_id || null,
-    iat: now, exp: now + ACCESS_TTL_SECONDS
+    iat: now, exp: now + ACCESS_TTL_SECONDS, ver: Number(user.auth_token_version || 0)
   }, env.AUTH_SECRET);
 }
 
@@ -152,6 +152,7 @@ export async function authenticate(request, env, permission) {
   if (!user || user.is_active !== 1 || user.organization_active !== 1) {
     return { error: json({ error: "unauthorized" }, 401) };
   }
+  if (Number(claims.ver ?? 0) !== Number(user.auth_token_version || 0)) return { error: json({ error: "unauthorized" }, 401) };
   if (Number(user.password_change_required || 0) === 1 &&
       new URL(request.url).pathname !== "/api/v1/auth/password/change") {
     return { error: json({ error: "password_change_required" }, 403) };
@@ -201,7 +202,7 @@ export async function refresh(request, env) {
   }
   const hash = await sha256(body.refresh_token);
   const session = await env.DB.prepare(
-    "SELECT s.id, s.organization_id, s.user_id, s.expires_at, s.revoked_at, u.id AS active_user_id, u.branch_id, u.email, u.full_name, u.password_change_required, u.is_active, o.is_active AS organization_active FROM auth_sessions s JOIN users u ON u.organization_id = s.organization_id AND u.id = s.user_id JOIN organizations o ON o.id = u.organization_id WHERE s.refresh_token_hash = ? LIMIT 1"
+    "SELECT s.id, s.organization_id, s.user_id, s.expires_at, s.revoked_at, u.id AS active_user_id, u.branch_id, u.email, u.full_name, u.password_change_required, u.auth_token_version, u.is_active, o.is_active AS organization_active FROM auth_sessions s JOIN users u ON u.organization_id = s.organization_id AND u.id = s.user_id JOIN organizations o ON o.id = u.organization_id WHERE s.refresh_token_hash = ? LIMIT 1"
   ).bind(hash).first();
   if (!session || session.revoked_at || session.expires_at <= new Date().toISOString() ||
       session.is_active !== 1 || session.organization_active !== 1) {
@@ -246,14 +247,14 @@ export async function changePassword(request, env) {
   const passwordHash = await hashPassword(body.new_password);
   const results = await env.DB.batch([
     env.DB.prepare(
-      "UPDATE users SET password_hash = ?, password_change_required = 0, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE organization_id = ? AND id = ? AND is_active = 1"
+      "UPDATE users SET password_hash = ?, password_change_required = 0, auth_token_version = auth_token_version + 1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE organization_id = ? AND id = ? AND is_active = 1"
     ).bind(passwordHash, claims.organization_id, claims.sub),
     env.DB.prepare(
       "UPDATE auth_sessions SET revoked_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE organization_id = ? AND user_id = ? AND revoked_at IS NULL"
     ).bind(claims.organization_id, claims.sub)
   ]);
   if (Number(results?.[0]?.meta?.changes || 0) !== 1) return json({ error: "password_change_conflict" }, 409);
-  const updatedUser = { ...user, password_hash: passwordHash, password_change_required: 0 };
+  const updatedUser = { ...user, password_hash: passwordHash, password_change_required: 0, auth_token_version: Number(user.auth_token_version || 0) + 1 };
   return json(await issueTokens(env.DB, env, updatedUser));
 }
 
