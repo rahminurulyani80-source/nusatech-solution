@@ -3,7 +3,7 @@ import { readFile, mkdir, readdir } from "node:fs/promises";
 import { resolve, extname, sep, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = resolve(ROOT, "../..");
@@ -82,7 +82,21 @@ const csrfValid = (session, req) => {
   const supplied = req.headers["x-csrf-token"];
   return typeof supplied === "string" && timingSafeEqual(Buffer.from(hash(supplied)), Buffer.from(session.csrf_hash));
 };
-const server = createServer(async (req, res) => {
+const permissionSet = session => new Set(permissionsFor(session.institution_id,session.id));
+const hasPermission = (session, code) => permissionSet(session).has(code);
+const campusIdsFor = session => {
+  if (hasPermission(session,"ums:institution:manage")) return null;
+  const ids = new Set();
+  if (session.campus_id) ids.add(session.campus_id);
+  for (const row of db.prepare("SELECT campus_id FROM user_campus_scopes WHERE institution_id=? AND user_id=?").all(session.institution_id,session.id)) ids.add(row.campus_id);
+  return [...ids];
+};
+const audit = (session, action, entityType, entityId, after) => {
+  db.prepare("INSERT INTO audit_logs(id,institution_id,campus_id,actor_user_id,action,entity_type,entity_id,after_json) VALUES(?,?,?,?,?,?,?,?)")
+    .run(randomUUID(),session.institution_id,session.campus_id,session.id,action,entityType,entityId,JSON.stringify(after));
+};
+const cleanText = (value, max=120) => typeof value === "string" ? value.trim().slice(0,max) : "";
+\nconst server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://localhost");
     if (url.pathname === "/api/health" && req.method === "GET") {
@@ -155,6 +169,122 @@ const server = createServer(async (req, res) => {
       if (!csrfValid(session, req)) return send(res, 403, { error:"csrf_failed" });
       db.prepare("DELETE FROM auth_sessions WHERE id=?").run(session.session_id);
       return send(res, 200, { ok:true }, { "set-cookie":"ums_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0" });
+    }
+    if (url.pathname.startsWith("/api/") && url.pathname !== "/api/auth/login" && req.method !== "GET") {
+      const session = sessionFor(req);
+      if (!session) return send(res, 401, { error:"unauthenticated" });
+      if (!csrfValid(session, req)) return send(res, 403, { error:"csrf_failed" });
+    }
+    if (url.pathname === "/api/campuses" && req.method === "GET") {
+      const session = sessionFor(req);
+      if (!session) return send(res, 401, { error:"unauthenticated" });
+      if (!hasPermission(session,"ums:institution:manage") && !hasPermission(session,"ums:students:read")) return send(res, 403, { error:"forbidden" });
+      const scope = campusIdsFor(session);
+      const rows = scope === null
+        ? db.prepare("SELECT id,code,name,address,is_active FROM campuses WHERE institution_id=? ORDER BY code").all(session.institution_id)
+        : scope.length
+          ? db.prepare("SELECT id,code,name,address,is_active FROM campuses WHERE institution_id=? AND id IN ("+scope.map(()=>"?").join(",")+") ORDER BY code").all(session.institution_id,...scope)
+          : [];
+      return send(res,200,{items:rows});
+    }
+    if (url.pathname === "/api/campuses" && req.method === "POST") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:institution:manage")) return send(res,403,{error:"forbidden"});
+      const data = await readJson(req);
+      const code = cleanText(data.code,24).toUpperCase();
+      const name = cleanText(data.name,160);
+      const address = cleanText(data.address,500) || null;
+      if (!/^[A-Z0-9_-]{2,24}$/.test(code) || !name) return send(res,400,{error:"invalid_campus"});
+      const id = randomUUID();
+      try {
+        db.prepare("INSERT INTO campuses(id,institution_id,code,name,address) VALUES(?,?,?,?,?)").run(id,session.institution_id,code,name,address);
+        audit(session,"campus.created","campus",id,{code,name,address});
+        return send(res,201,{item:{id,code,name,address,is_active:1}});
+      } catch (error) {
+        if (String(error.message).includes("UNIQUE")) return send(res,409,{error:"campus_code_exists"});
+        throw error;
+      }
+    }
+    if (url.pathname === "/api/academic/structure" && req.method === "GET") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:academic-structure:manage") && !hasPermission(session,"ums:students:read")) return send(res,403,{error:"forbidden"});
+      const scope = campusIdsFor(session);
+      const faculties = scope === null
+        ? db.prepare("SELECT id,campus_id,code,name,is_active FROM faculties WHERE institution_id=? ORDER BY code").all(session.institution_id)
+        : scope.length
+          ? db.prepare("SELECT id,campus_id,code,name,is_active FROM faculties WHERE institution_id=? AND (campus_id IS NULL OR campus_id IN ("+scope.map(()=>"?").join(",")+")) ORDER BY code").all(session.institution_id,...scope)
+          : [];
+      const departments = db.prepare("SELECT id,faculty_id,code,name FROM departments WHERE institution_id=? ORDER BY code").all(session.institution_id);
+      const programs = db.prepare("SELECT id,department_id,code,name,degree_level,default_credits FROM programs WHERE institution_id=? ORDER BY code").all(session.institution_id);
+      return send(res,200,{faculties,departments,programs});
+    }
+    if (url.pathname === "/api/faculties" && req.method === "POST") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:academic-structure:manage")) return send(res,403,{error:"forbidden"});
+      const data = await readJson(req);
+      const code = cleanText(data.code,24).toUpperCase();
+      const name = cleanText(data.name,160);
+      const campusId = cleanText(data.campusId,64) || null;
+      if (!/^[A-Z0-9_-]{2,24}$/.test(code) || !name) return send(res,400,{error:"invalid_faculty"});
+      if (campusId && !campusIdsFor(session)?.includes(campusId)) return send(res,403,{error:"campus_scope_denied"});
+      if (!campusId && campusIdsFor(session) !== null) return send(res,403,{error:"campus_scope_required"});
+      const id = randomUUID();
+      try {
+        db.prepare("INSERT INTO faculties(id,institution_id,campus_id,code,name) VALUES(?,?,?,?,?)").run(id,session.institution_id,campusId,code,name);
+        audit(session,"faculty.created","faculty",id,{campusId,code,name});
+        return send(res,201,{item:{id,campusId,code,name,is_active:1}});
+      } catch (error) {
+        if (String(error.message).includes("UNIQUE")) return send(res,409,{error:"faculty_code_exists"});
+        throw error;
+      }
+    }
+    if (url.pathname === "/api/departments" && req.method === "POST") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:academic-structure:manage")) return send(res,403,{error:"forbidden"});
+      const data = await readJson(req);
+      const facultyId = cleanText(data.facultyId,64);
+      const code = cleanText(data.code,24).toUpperCase();
+      const name = cleanText(data.name,160);
+      const faculty = db.prepare("SELECT id,campus_id FROM faculties WHERE institution_id=? AND id=?").get(session.institution_id,facultyId);
+      if (!faculty || !/^[A-Z0-9_-]{2,24}$/.test(code) || !name) return send(res,400,{error:"invalid_department"});
+      if (faculty.campus_id && !campusIdsFor(session)?.includes(faculty.campus_id)) return send(res,403,{error:"campus_scope_denied"});
+      const id = randomUUID();
+      try {
+        db.prepare("INSERT INTO departments(id,institution_id,faculty_id,code,name) VALUES(?,?,?,?,?)").run(id,session.institution_id,facultyId,code,name);
+        audit(session,"department.created","department",id,{facultyId,code,name});
+        return send(res,201,{item:{id,facultyId,code,name}});
+      } catch (error) {
+        if (String(error.message).includes("UNIQUE")) return send(res,409,{error:"department_code_exists"});
+        throw error;
+      }
+    }
+    if (url.pathname === "/api/programs" && req.method === "POST") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:academic-structure:manage")) return send(res,403,{error:"forbidden"});
+      const data = await readJson(req);
+      const departmentId = cleanText(data.departmentId,64);
+      const code = cleanText(data.code,24).toUpperCase();
+      const name = cleanText(data.name,160);
+      const degreeLevel = cleanText(data.degreeLevel,24).toUpperCase();
+      const credits = Number(data.defaultCredits || 144);
+      const validDegrees = ["DIPLOMA","BACHELOR","MASTER","DOCTORAL","PROFESSIONAL"];
+      const department = db.prepare("SELECT d.id,f.campus_id FROM departments d JOIN faculties f ON f.institution_id=d.institution_id AND f.id=d.faculty_id WHERE d.institution_id=? AND d.id=?").get(session.institution_id,departmentId);
+      if (!department || !/^[A-Z0-9_-]{2,24}$/.test(code) || !name || !validDegrees.includes(degreeLevel) || !Number.isInteger(credits) || credits<1 || credits>300) return send(res,400,{error:"invalid_program"});
+      if (department.campus_id && !campusIdsFor(session)?.includes(department.campus_id)) return send(res,403,{error:"campus_scope_denied"});
+      const id = randomUUID();
+      try {
+        db.prepare("INSERT INTO programs(id,institution_id,department_id,code,name,degree_level,default_credits) VALUES(?,?,?,?,?,?,?)").run(id,session.institution_id,departmentId,code,name,degreeLevel,credits);
+        audit(session,"program.created","program",id,{departmentId,code,name,degreeLevel,credits});
+        return send(res,201,{item:{id,departmentId,code,name,degreeLevel,defaultCredits:credits}});
+      } catch (error) {
+        if (String(error.message).includes("UNIQUE")) return send(res,409,{error:"program_code_exists"});
+        throw error;
+      }
     }
     if (url.pathname.startsWith("/api/")) {
       return send(res, 501, { error:"api_not_implemented" });
