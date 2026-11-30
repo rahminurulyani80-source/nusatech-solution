@@ -103,8 +103,10 @@ function mockDb({ rows = [], batchChanges = 1, permissions = ["garment:buyers:re
               if (sql.includes("SELECT o.id, o.po_number")) return firstRows.orderDetail || null;
               if (sql.includes("FROM users u JOIN organizations")) return {
                 id: "user-1", organization_id: "org-1", branch_id: null,
-                email: "admin@example.test", full_name: "Test Admin", is_active: 1,
-                organization_active: 1, locked_until: null
+                email: "admin@example.test", full_name: "Test Admin", password_hash: firstRows.authUser?.password_hash || "test-hash",
+                password_change_required: firstRows.authUser?.password_change_required || 0,
+                is_active: 1, organization_active: 1, locked_until: null,
+                ...firstRows.authUser
               };
               return null;
             },
@@ -132,6 +134,17 @@ test("health endpoint is public and reports API status", async () => {
   const response = await handleGarmentApi(request("/api/v1/health"), {});
   assert.equal(response.status, 200);
   assert.equal((await response.json()).status, "ok");
+});
+
+test("users with a required password change cannot access business APIs", async () => {
+  const db = mockDb({ permissions: ["garment:buyers:read"], firstRows: {
+    authUser: { password_change_required: 1 }
+  } });
+  const response = await handleGarmentApi(request("/api/v1/garment/buyers", {
+    accessToken: await token()
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).error, "password_change_required");
 });
 
 test("protected endpoint rejects missing token", async () => {
