@@ -39,6 +39,8 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
   const password = "University-Test-Password-2026!";
   const passwordHash = "scrypt$" + salt + "$" + scryptSync(password, salt, 64).toString("hex");
   db.prepare("INSERT INTO institutions(id,code,name) VALUES(?,?,?)").run(institutionId,"TESTU","Test University");
+  db.prepare("INSERT INTO institutions(id,code,name) VALUES(?,?,?)").run("other-institution","OTHER","Other University");
+  db.prepare("INSERT INTO campuses(id,institution_id,code,name) VALUES(?,?,?,?)").run("other-campus","other-institution","OTHER1","Other Campus");
   db.prepare("INSERT INTO users(id,institution_id,email,full_name,password_hash) VALUES(?,?,?,?,?)").run(userId,institutionId,"admin@testu.local","Test Admin",passwordHash);
   db.prepare("INSERT INTO roles(id,institution_id,code,name) VALUES(?,?,?,?)").run(roleId,institutionId,"ADMIN","Administrator");
   db.prepare("INSERT INTO role_permissions(institution_id,role_id,permission_code) SELECT ?,?,code FROM permissions").run(institutionId,roleId);
@@ -85,6 +87,8 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
     });
     assert.equal(campusResponse.status,201);
     const campus = (await campusResponse.json()).item;
+    const crossTenantFaculty = await fetch(base + "/api/faculties",{method:"POST",headers:csrfHeaders,body:JSON.stringify({campusId:"other-campus",code:"BAD",name:"Cross Tenant"})});
+    assert.equal(crossTenantFaculty.status,400);
     const facultyResponse = await fetch(base + "/api/faculties",{
       method:"POST",headers:csrfHeaders,body:JSON.stringify({campusId:campus.id,code:"SCI",name:"Faculty of Science"})
     });
