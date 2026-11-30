@@ -87,3 +87,12 @@ Roles below are responsibility labels, not independent employees or parallel age
 - This is a test addition only. Its new assertions are **pending a fresh GitHub Actions run**; do not count them as passed until CI logs show the updated commit succeeded.
 - Prior verified baseline remains API/auth 76/76 and local workflow 1/1 in run [46327933426](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46327933426); schema/frontend run [46327933429](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46327933429) succeeded. The prior logs include the experimental `node:sqlite` warning.
 - No browser E2E or owner-machine installation was executed in this run. Garment remains PROSES.
+
+
+## Follow-up execution — 30 November 2026 (local authentication negative paths)
+- Added a second real-local-HTTP authentication regression: a wrong administrator password must return HTTP 401 with `invalid_credentials` before the valid login flow proceeds.
+- Source commit: `381ec240be52dd0606cdfb7673cb2213917b0b99`.
+- The previous local-server test commit `dfd2469f4e8b577a6046baaa6bcbf79b3e7e9b1c` also asserts anonymous and malformed Bearer requests are rejected with HTTP 401.
+- These two latest local HTTP test changes have been committed but have **not yet been verified by a fresh CI run**. Do not add them to the passed-test count until Actions executes the updated source.
+- No browser E2E, owner-machine install, or live operational acceptance was performed in this execution. The last verified baseline remains run 46327933426 (76/76 API/auth + local integration 1/1) and schema/frontend run 46327933429.
+- Garment remains PROSES. University remains BELUM MULAI. No cloud or Cloudflare was used.
