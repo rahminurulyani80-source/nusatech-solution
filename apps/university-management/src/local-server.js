@@ -176,6 +176,92 @@ const server = createServer(async (req, res) => {
       if (!session) return send(res, 401, { error:"unauthenticated" });
       if (!csrfValid(session, req)) return send(res, 403, { error:"csrf_failed" });
     }
+    if (url.pathname === "/api/applicants" && req.method === "GET") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:admissions:read") && !hasPermission(session,"ums:admissions:write")) return send(res,403,{error:"forbidden"});
+      const scope = campusIdsFor(session);
+      const status = cleanText(url.searchParams.get("status"),24).toUpperCase();
+      const clauses = ["a.institution_id=?"];
+      const args = [session.institution_id];
+      if (status) { clauses.push("a.status=?"); args.push(status); }
+      if (scope !== null) {
+        if (!scope.length) clauses.push("a.campus_id IS NULL");
+        else { clauses.push("(a.campus_id IS NULL OR a.campus_id IN ("+scope.map(()=>"?").join(",")+"))"); args.push(...scope); }
+      }
+      const rows = db.prepare("SELECT a.id,a.application_number,a.full_name,a.email,a.phone,a.status,a.submitted_at,a.decision_at,a.decision_note,a.campus_id,a.program_id,p.code AS program_code,p.name AS program_name FROM applicants a JOIN programs p ON p.institution_id=a.institution_id AND p.id=a.program_id WHERE "+clauses.join(" AND ")+" ORDER BY a.created_at DESC LIMIT 250").all(...args);
+      return send(res,200,{items:rows});
+    }
+    if (url.pathname === "/api/applicants" && req.method === "POST") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:admissions:write")) return send(res,403,{error:"forbidden"});
+      const data = await readJson(req);
+      const fullName = cleanText(data.fullName,160);
+      const email = cleanText(data.email,190).toLowerCase();
+      const phone = cleanText(data.phone,40) || null;
+      const programId = cleanText(data.programId,64);
+      const intakeSemesterId = cleanText(data.intakeSemesterId,64) || null;
+      const campusId = cleanText(data.campusId,64) || session.campus_id || null;
+      const scope = campusIdsFor(session);
+      if (!fullName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !programId || !campusId) return send(res,400,{error:"invalid_applicant"});
+      if (scope !== null && !scope.includes(campusId)) return send(res,403,{error:"campus_scope_denied"});
+      if (!db.prepare("SELECT 1 FROM campuses WHERE institution_id=? AND id=?").get(session.institution_id,campusId)) return send(res,400,{error:"invalid_campus"});
+      const program = db.prepare("SELECT p.id,f.campus_id AS program_campus_id FROM programs p JOIN departments d ON d.institution_id=p.institution_id AND d.id=p.department_id JOIN faculties f ON f.institution_id=d.institution_id AND f.id=d.faculty_id WHERE p.institution_id=? AND p.id=?").get(session.institution_id,programId);
+      if (!program || (program.program_campus_id && program.program_campus_id !== campusId)) return send(res,400,{error:"invalid_program"});
+      if (intakeSemesterId && !db.prepare("SELECT 1 FROM semesters WHERE institution_id=? AND id=?").get(session.institution_id,intakeSemesterId)) return send(res,400,{error:"invalid_semester"});
+      const id = randomUUID();
+      const applicationNumber = "ADM-"+new Date().getFullYear()+"-"+randomBytes(4).toString("hex").toUpperCase();
+      db.prepare("INSERT INTO applicants(id,institution_id,campus_id,application_number,full_name,email,phone,program_id,intake_semester_id,status,submitted_at) VALUES(?,?,?,?,?,?,?,?,?,'SUBMITTED',CURRENT_TIMESTAMP)")
+        .run(id,session.institution_id,campusId,applicationNumber,fullName,email,phone,programId,intakeSemesterId);
+      audit(session,"applicant.submitted","applicant",id,{applicationNumber,campusId,programId,status:"SUBMITTED"});
+      return send(res,201,{item:{id,applicationNumber,fullName,email,phone,campusId,programId,intakeSemesterId,status:"SUBMITTED"}});
+    }
+    const decisionMatch = url.pathname.match(/^\/api\/applicants\/([^/]+)\/decision$/);
+    if (decisionMatch && req.method === "POST") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:admissions:write")) return send(res,403,{error:"forbidden"});
+      const applicantId = decodeURIComponent(decisionMatch[1]);
+      const data = await readJson(req);
+      const decision = cleanText(data.decision,16).toUpperCase();
+      const note = cleanText(data.note,1000);
+      if (!["ACCEPTED","REJECTED"].includes(decision) || (decision==="REJECTED" && !note)) return send(res,400,{error:"invalid_decision"});
+      const applicant = db.prepare("SELECT id,campus_id,status FROM applicants WHERE institution_id=? AND id=?").get(session.institution_id,applicantId);
+      if (!applicant) return send(res,404,{error:"applicant_not_found"});
+      const scope = campusIdsFor(session);
+      if (scope !== null && (!applicant.campus_id || !scope.includes(applicant.campus_id))) return send(res,403,{error:"campus_scope_denied"});
+      if (!["SUBMITTED","UNDER_REVIEW"].includes(applicant.status)) return send(res,409,{error:"invalid_admission_state"});
+      db.prepare("UPDATE applicants SET status=?,decision_at=CURRENT_TIMESTAMP,decision_by=?,decision_note=? WHERE institution_id=? AND id=?")
+        .run(decision,session.id,note || null,session.institution_id,applicantId);
+      audit(session,"applicant.decision","applicant",applicantId,{decision,note});
+      return send(res,200,{id:applicantId,status:decision});
+    }
+    const enrollMatch = url.pathname.match(/^\/api\/applicants\/([^/]+)\/enroll$/);
+    if (enrollMatch && req.method === "POST") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:admissions:write")) return send(res,403,{error:"forbidden"});
+      const applicantId = decodeURIComponent(enrollMatch[1]);
+      const applicant = db.prepare("SELECT * FROM applicants WHERE institution_id=? AND id=?").get(session.institution_id,applicantId);
+      if (!applicant) return send(res,404,{error:"applicant_not_found"});
+      const scope = campusIdsFor(session);
+      if (scope !== null && (!applicant.campus_id || !scope.includes(applicant.campus_id))) return send(res,403,{error:"campus_scope_denied"});
+      if (applicant.status !== "ACCEPTED") return send(res,409,{error:"applicant_not_accepted"});
+      const studentId = randomUUID();
+      const year = new Date().getFullYear();
+      const studentNumber = "STU-"+year+"-"+randomBytes(5).toString("hex").toUpperCase();
+      const admittedOn = new Date().toISOString().slice(0,10);
+      const tx = db.transaction(() => {
+        db.prepare("INSERT INTO students(id,institution_id,campus_id,program_id,student_number,applicant_id,cohort_year,status,admitted_on) VALUES(?,?,?,?,?,?,?,'ACTIVE',?)")
+          .run(studentId,session.institution_id,applicant.campus_id,applicant.program_id,studentNumber,applicantId,year,admittedOn);
+        db.prepare("UPDATE applicants SET status='ENROLLED' WHERE institution_id=? AND id=?").run(session.institution_id,applicantId);
+        audit(session,"applicant.enrolled","student",studentId,{applicantId,studentNumber});
+      });
+      try { tx(); }
+      catch (error) { if (String(error.message).includes("UNIQUE")) return send(res,409,{error:"applicant_already_enrolled"}); throw error; }
+      return send(res,201,{student:{id:studentId,studentNumber,fullName:applicant.full_name,programId:applicant.program_id,status:"ACTIVE"}});
+    }
     if (url.pathname === "/api/campuses" && req.method === "GET") {
       const session = sessionFor(req);
       if (!session) return send(res, 401, { error:"unauthenticated" });
