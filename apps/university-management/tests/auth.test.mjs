@@ -38,7 +38,7 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
   const salt = randomBytes(16).toString("hex");
   const password = "University-Test-Password-2026!";
   const today = new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Jakarta"}).format(new Date());
-  const year = today.slice(0,4);
+  const yearCode = today.slice(0,4);
   const passwordHash = "scrypt$" + salt + "$" + scryptSync(password, salt, 64).toString("hex");
   db.prepare("INSERT INTO institutions(id,code,name) VALUES(?,?,?)").run(institutionId,"TESTU","Test University");
   db.prepare("INSERT INTO institutions(id,code,name) VALUES(?,?,?)").run("other-institution","OTHER","Other University");
@@ -111,12 +111,12 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
     });
     assert.equal(invalidYear.status,400);
     const yearResponse = await fetch(base + "/api/academic-years",{
-      method:"POST",headers:csrfHeaders,body:JSON.stringify({code:year,name:"Academic Year "+year,startsOn:year+"-01-01",endsOn:year+"-12-31"})
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({code:yearCode,name:"Academic Year "+yearCode,startsOn:yearCode+"-01-01",endsOn:yearCode+"-12-31"})
     });
     assert.equal(yearResponse.status,201);
-    const year = (await yearResponse.json()).item;
+    const academicYear = (await yearResponse.json()).item;
     const semesterResponse = await fetch(base + "/api/semesters",{
-      method:"POST",headers:csrfHeaders,body:JSON.stringify({academicYearId:year.id,code:"ODD",name:"Odd Semester",startsOn:year+"-01-01",endsOn:year+"-12-31",registrationOpensOn:year+"-01-01",registrationClosesOn:year+"-12-31",status:"REGISTRATION"})
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({academicYearId:academicYear.id,code:"ODD",name:"Odd Semester",startsOn:yearCode+"-01-01",endsOn:yearCode+"-12-31",registrationOpensOn:yearCode+"-01-01",registrationClosesOn:yearCode+"-12-31",status:"REGISTRATION"})
     });
     assert.equal(semesterResponse.status,201);
     const courseResponse = await fetch(base + "/api/courses",{
