@@ -171,6 +171,7 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
     const enrollment = await fetch(base + "/api/applicants/"+applicant.id+"/enroll",{
       method:"POST",headers:csrfHeaders,body:"{}"
     });
+    if (enrollment.status !== 201) throw new Error("Applicant enrollment failed with HTTP " + enrollment.status + "; server stderr: " + stderr);
     assert.equal(enrollment.status,201);
     const student = (await enrollment.json()).student;
     assert.match(student.studentNumber,/^STU-[0-9]{4}-[A-F0-9]+$/);
