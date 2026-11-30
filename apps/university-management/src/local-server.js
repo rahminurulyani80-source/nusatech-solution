@@ -179,7 +179,7 @@ const server = createServer(async (req, res) => {
     if (url.pathname === "/api/campuses" && req.method === "GET") {
       const session = sessionFor(req);
       if (!session) return send(res, 401, { error:"unauthenticated" });
-      if (!hasPermission(session,"ums:institution:manage") && !hasPermission(session,"ums:students:read")) return send(res, 403, { error:"forbidden" });
+      if (!hasPermission(session,"ums:institution:manage") && !hasPermission(session,"ums:academic-structure:manage") && !hasPermission(session,"ums:students:read")) return send(res, 403, { error:"forbidden" });
       const scope = campusIdsFor(session);
       const rows = scope === null
         ? db.prepare("SELECT id,code,name,address,is_active FROM campuses WHERE institution_id=? ORDER BY code").all(session.institution_id)
