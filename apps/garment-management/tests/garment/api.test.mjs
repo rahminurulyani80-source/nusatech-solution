@@ -49,6 +49,8 @@ function mockDb({ rows = [], batchChanges = 1, permissions = ["garment:buyers:re
             async first() {
               calls.push({ sql, values, operation: "first" });
               if (sql.includes("SELECT u.id, u.email, u.full_name, u.is_active, EXISTS")) return firstRows.targetUser || null;
+              if (sql.includes("SELECT id, email, full_name, branch_id FROM users")) return firstRows.profileUser || null;
+              if (sql.includes("SELECT id FROM users WHERE organization_id = ? AND email = ? AND id <> ?")) return firstRows.duplicateProfileEmail || null;
               if (sql.includes("SELECT COUNT(DISTINCT u.id) AS total")) return firstRows.activeAdmins || { total: 2 };
               if (sql.includes("SELECT id FROM roles WHERE organization_id")) return firstRows.userRole || null;
               if (sql.includes("SELECT id FROM users WHERE organization_id = ? AND email = ?")) return firstRows.duplicateUser || null;
@@ -964,6 +966,41 @@ test("organization user provisioning rejects role privilege escalation", async (
   }), { AUTH_SECRET: secret, DB: db });
   assert.equal(response.status, 403);
   assert.equal((await response.json()).error, "role_assignment_forbidden");
+  assert.equal(db.calls.some(call => call.operation === "batch"), false);
+});
+
+test("organization user profile update validates tenant branch and records before/after audit", async () => {
+  const db = mockDb({ permissions: ["garment:users:manage"], firstRows: {
+    profileUser: { id: "user-2", email: "old@example.test", full_name: "Old Name", branch_id: null },
+    branch: { id: "branch-1" }
+  } });
+  const response = await handleGarmentApi(request("/api/v1/garment/users/user-2", {
+    method: "PATCH", accessToken: await token(),
+    body: { email: "NEW@example.test", full_name: "New Name", branch_id: "branch-1" }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).data, {
+    id: "user-2", email: "new@example.test", full_name: "New Name", branch_id: "branch-1"
+  });
+  const batch = db.calls.find(call => call.operation === "batch");
+  assert.equal(batch.count, 2);
+  assert.match(batch.statements[0].sql, /WHERE organization_id = \? AND id = \?/);
+  assert.match(batch.statements[1].sql, /USER_PROFILE_UPDATED/);
+  assert.match(batch.statements[1].sql, /changes\(\) = 1/);
+  assert.deepEqual(batch.statements[0].values.slice(0, 5), ["new@example.test", "New Name", "branch-1", "org-1", "user-2"]);
+});
+
+test("organization user profile update rejects duplicate email without writing", async () => {
+  const db = mockDb({ permissions: ["garment:users:manage"], firstRows: {
+    profileUser: { id: "user-2", email: "old@example.test", full_name: "Old Name", branch_id: null },
+    duplicateProfileEmail: { id: "user-3" }
+  } });
+  const response = await handleGarmentApi(request("/api/v1/garment/users/user-2", {
+    method: "PATCH", accessToken: await token(),
+    body: { email: "taken@example.test", full_name: "New Name" }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).error, "email_already_exists");
   assert.equal(db.calls.some(call => call.operation === "batch"), false);
 });
 
