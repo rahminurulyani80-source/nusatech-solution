@@ -93,6 +93,45 @@ async function createOrganizationUser(request, env, claims, actorPermissions) {
   return json({ data: { id: userId, email, full_name: body.full_name.trim(), role_id: body.role_id, is_active: true } }, 201);
 }
 
+async function updateOrganizationUserProfile(request, env, claims, targetId) {
+  const body = await request.json().catch(() => null);
+  if (!body || !validEmail(body.email) || !validText(body.full_name, 160) ||
+      (body.branch_id != null && typeof body.branch_id !== "string")) {
+    return json({ error: "invalid_user_profile", message: "Nama dan email wajib valid." }, 422);
+  }
+  const email = body.email.trim().toLowerCase();
+  const fullName = body.full_name.trim();
+  const before = await env.DB.prepare(
+    "SELECT id, email, full_name, branch_id FROM users WHERE organization_id = ? AND id = ? LIMIT 1"
+  ).bind(claims.organization_id, targetId).first();
+  if (!before) return json({ error: "user_not_found" }, 404);
+  if (email !== before.email.toLowerCase()) {
+    const duplicate = await env.DB.prepare(
+      "SELECT id FROM users WHERE organization_id = ? AND email = ? AND id <> ? LIMIT 1"
+    ).bind(claims.organization_id, email, targetId).first();
+    if (duplicate) return json({ error: "email_already_exists" }, 409);
+  }
+  const branchId = body.branch_id || null;
+  if (branchId) {
+    const branch = await env.DB.prepare(
+      "SELECT id FROM branches WHERE organization_id = ? AND id = ? AND is_active = 1 LIMIT 1"
+    ).bind(claims.organization_id, branchId).first();
+    if (!branch) return json({ error: "branch_not_found" }, 404);
+  }
+  const results = await env.DB.batch([
+    env.DB.prepare(
+      "UPDATE users SET email = ?, full_name = ?, branch_id = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE organization_id = ? AND id = ?"
+    ).bind(email, fullName, branchId, claims.organization_id, targetId),
+    env.DB.prepare(
+      "INSERT INTO audit_logs (id, organization_id, branch_id, actor_user_id, action, entity_type, entity_id, before_json, after_json, request_id) SELECT ?, ?, ?, ?, 'USER_PROFILE_UPDATED', 'user', ?, ?, ?, ? WHERE changes() = 1"
+    ).bind(requestId(), claims.organization_id, claims.branch_id || null, claims.sub, targetId,
+      JSON.stringify({ email: before.email, full_name: before.full_name, branch_id: before.branch_id }),
+      JSON.stringify({ email, full_name: fullName, branch_id: branchId }), requestId())
+  ]);
+  if (Number(results?.[0]?.meta?.changes || 0) !== 1) return json({ error: "user_update_conflict" }, 409);
+  return json({ data: { id: targetId, email, full_name: fullName, branch_id: branchId } });
+}
+
 async function updateOrganizationUserStatus(request, env, claims) {
   const body = await request.json().catch(() => null);
   if (!body || typeof body.is_active !== "boolean") return json({ error: "invalid_user_status" }, 422);
@@ -1233,6 +1272,13 @@ export async function handleGarmentApi(request, env) {
     const auth = await authenticate(request, env, "garment:users:manage");
     if (auth.error) return auth.error;
     try { return await createOrganizationUser(request, env, auth.claims, auth.permissions); }
+    catch { return json({ error: "internal_error", request_id: requestId() }, 500); }
+  }
+  const userProfileMatch = /^\/api\/v1\/garment\/users\/([^/]+)$/.exec(url.pathname);
+  if (userProfileMatch && method === "PATCH") {
+    const auth = await authenticate(request, env, "garment:users:manage");
+    if (auth.error) return auth.error;
+    try { return await updateOrganizationUserProfile(request, env, auth.claims, userProfileMatch[1]); }
     catch { return json({ error: "internal_error", request_id: requestId() }, 500); }
   }
   const userStatusMatch = /^\/api\/v1\/garment\/users\/([^/]+)\/status$/.exec(url.pathname);
