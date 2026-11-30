@@ -974,6 +974,26 @@ test("organization user provisioning rejects role privilege escalation", async (
   assert.equal(db.calls.some(call => call.operation === "batch"), false);
 });
 
+test("organization admin password reset returns one-time temporary password and revokes sessions", async () => {
+  const db = mockDb({ permissions: ["garment:users:manage"], firstRows: {
+    roleTarget: { id: "user-2", email: "operator@example.test", full_name: "Operator", is_active: 1 }
+  } });
+  const response = await handleGarmentApi(request("/api/v1/garment/users/user-2/password-reset", {
+    method: "POST", accessToken: await token()
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.data.id, "user-2");
+  assert.equal(payload.data.must_change_password, true);
+  assert.match(payload.data.temporary_password, /^[a-f0-9]{48}$/);
+  const batch = db.calls.find(call => call.operation === "batch");
+  assert.equal(batch.count, 3);
+  assert.match(batch.statements[0].sql, /password_change_required = 1/);
+  assert.match(batch.statements[1].sql, /UPDATE auth_sessions SET revoked_at/);
+  assert.match(batch.statements[2].sql, /USER_PASSWORD_RESET/);
+  assert.equal(batch.statements[2].values[5].includes(payload.data.temporary_password), false);
+});
+
 test("organization user roles can be replaced only by permissions the actor already holds", async () => {
   const db = mockDb({ permissions: ["garment:users:manage", "garment:buyers:read"], firstRows: {
     roleTarget: { id: "user-2", email: "operator@example.test", full_name: "Operator", is_active: 1 },
