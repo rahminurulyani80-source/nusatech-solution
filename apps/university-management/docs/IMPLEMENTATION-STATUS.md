@@ -22,17 +22,17 @@ Updated: 2026-11-30
 - [x] Student listing and course registration/add-drop APIs with prerequisite, registration-window, capacity and timetable validation.
 - [x] Audit entries for campus/academic structure and admission mutations.
 - [x] Responsive local sign-in and initial administration/admissions UI.
-- [x] Automated test source for schema, auth/session lifecycle, tenant boundary, admissions, student conversion/listing, prerequisite-gated registration, attendance record/correction, assessment weight limits, grade approval/locking, fee structures, invoice/payment allocation, reversal and balance recalculation, weighted transcript, graduation clearance/eligibility/approval, and backup/restore.
+- [x] Automated test source for schema, auth/session lifecycle, tenant boundary, admissions, student conversion/listing, prerequisite-gated registration, attendance record/correction, assessment weight limits, grade approval/locking, fee structures, invoice/payment allocation, reversal and balance recalculation, weighted transcript, graduation clearance/eligibility/approval, fresh first-admin bootstrap, and backup/restore.
 - [x] Local database backup and restore scripts with integrity checks and pre-restore safety copy.
 - [x] Local installation and operating guide; local database paths excluded from Git.
 
 ## Latest automated verification — 2026-11-30
 
-- Commit: `33aaf5e87e7f46e45b9b317cab2cd0f2c528c5e1`.
-- GitHub Actions run: https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46431536193 — completed / success.
+- Commit: `4e8031fa196b7e93172ed16980a876c3d62c4c84`.
+- GitHub Actions run: https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46431833159 — completed / success.
 - Job: `schema-and-runtime`; command: `npm run test:university`.
 - Runner: GitHub-hosted Ubuntu 26.04, Node.js 22.23.5.
-- Test result: 3 passed, 0 failed. Coverage includes institution-scoped auth/session/CSRF, admissions decision and applicant-to-student conversion, student listing, prerequisite enforcement and registration, attendance listing/recording/correction, assessment weight-cap enforcement, grade submission/approval/locking, fee structures, invoice/payment allocation, reversal and balance recalculation, weighted transcript, graduation clearance/eligibility/approval, backup/restore integrity, and core schema migration.
+- Test result: 4 passed, 0 failed. Coverage includes institution-scoped auth/session/CSRF, admissions decision and applicant-to-student conversion, student listing, prerequisite enforcement and registration, attendance listing/recording/correction, assessment weight-cap enforcement, grade submission/approval/locking, fee structures, invoice/payment allocation, reversal and balance recalculation, weighted transcript, graduation clearance/eligibility/approval, fresh first-administrator bootstrap, backup/restore integrity, and core schema migration.
 - Fixes included a synchronous SQLite transaction helper using `BEGIN IMMEDIATE` / `COMMIT` / `ROLLBACK`, correction of the student-list name projection, and correction of prerequisite-test fixture ordering.
 - This is a green baseline test run, not completion of the full MVP or independent acceptance.
 
