@@ -175,3 +175,27 @@ Roles below are responsibility labels, not independent employees or parallel age
 - Additional hardening: successful password changes now create a `USER_PASSWORD_CHANGED` audit event containing only the before/after forced-change flags (never either password or its hash). Auth implementation commit `8ff33056d723cc89906ad824527c61cc2c2983d8`; regression assertion `3f4fc575752690959b238691bfd8c20252d50640`.
 - Final documentation refresh: self-hosted/authentication guides now document migrations 0001–0009, forced password-change behavior, and immediate token-version invalidation; the Garment README reflects that the user/role/password features are implemented but still awaiting verification. Commits: auth guide `f629de2c34620b66c5c1586bd52f2d4824c4b75e`, install guide `50e4d60449cffac6d159218f734b849743dc22d4`, README `4abfd62e9c1b67440a32f49c4e18346cd3aab54a`.
 - Latest repository commit was confirmed as `4abfd62e9c1b67440a32f49c4e18346cd3aab54a`. Combined CI status and the available commit-workflow lookup returned no checks/runs for that commit. The GitHub clone attempt from the execution container still fails DNS resolution for `github.com`; therefore no claim is made that the complete Node suites ran or passed.
+
+
+## Project manager continuation — current repository audit (30 November 2026)
+
+### Verified source state
+- Repository default branch latest commit before this note: `fc322d0dd6b0f24a3eb9fa282aa1f0de167caa0e`.
+- Current local runtime and integration test sequence now register/assert **9 migrations**, including `password_change_required` and `auth_token_version`. Earlier sections in this report that mention 7 or 8 migrations describe historical snapshots and are superseded by this state.
+- User administration source includes tenant-scoped profile update (`PATCH /api/v1/garment/users/:id`), role replacement (`PATCH /roles`), password reset (`POST /password-reset`), and active-status changes (`PATCH /status`). The UI renders Edit Profil, Edit Peran, Reset Password, and Aktifkan/Nonaktifkan actions.
+- API regression tests are present for profile update/audit, duplicate email rejection, branch preservation/validation, role permission escalation, last-active-admin protection, password reset, forced password change, and token/session invalidation. Presence of tests is not proof that they have executed successfully.
+- Browser E2E source currently logs in, visits the available module screens, creates a Buyer, checks logout, and verifies protected API rejection. It does **not** yet exercise the complete procurement-to-shipment workflow in the browser or all user administration actions.
+
+### Latest verification boundary
+- Checked combined commit status and the connector's commit-associated workflow lookup for `fc322d0dd6b0f24a3eb9fa282aa1f0de167caa0e`: no status entries or workflow runs were returned. This lookup is not proof that GitHub Actions never ran; it means no current run evidence was available through this check.
+- Static JS parsing and focused in-memory SQLite checks described above remain the available recent verification. Full Node API/auth suite, real local SQLite integration suite, and browser E2E against the latest user-management commits remain **PENDING**.
+- Do not count test files as passed tests. Do not declare Garment DONE until fresh CI logs and clean-install/restore evidence are reviewed.
+
+### Next execution order
+1. Obtain fresh CI execution evidence for API/auth, local SQLite integration, schema/frontend, and browser E2E. If Actions is unavailable from this session, record that limitation and do not claim a pass.
+2. Extend browser E2E to create/edit/deactivate a user, replace roles, reset a password, force password change, and verify stale-token rejection.
+3. Review remaining Garment requirements against actual UI/API behavior: branch/organization setup, production operation/shift/output records, QC defect/rework traceability, finishing, packing list, shipment documents, invoice/payment status, dashboards/CSV exports, pagination/search, audit coverage, and branch-scoped access. Implement and test missing MVP scope rather than marking unsupported items complete.
+4. Review authentication/session, CSRF, rate limiting, tenant/branch isolation, concurrency/idempotency, inventory ledger reconciliation, accessibility, and stable SQLite driver/runtime choice.
+5. Complete clean-clone install plus backup/restore drill on a clean target machine; record evidence without using cloud services.
+
+**Status remains Garment Management: PROSES. University Management: BELUM MULAI. No cloud/Cloudflare or production data was used.**
