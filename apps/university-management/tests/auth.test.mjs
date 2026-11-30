@@ -220,6 +220,11 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
     });
     assert.equal(assessmentResponse.status,201);
     const assessment = (await assessmentResponse.json()).item;
+    const excessiveAssessment = await fetch(base + "/api/assessments",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({offeringId:offering.id,name:"Final",weightPercent:70,maxScore:100})
+    });
+    assert.equal(excessiveAssessment.status,409);
+    assert.equal((await excessiveAssessment.json()).error,"assessment_weight_exceeded");
     const gradeResponse = await fetch(base + "/api/grades",{
       method:"POST",headers:csrfHeaders,body:JSON.stringify({assessmentId:assessment.id,studentId:student.id,score:88})
     });
