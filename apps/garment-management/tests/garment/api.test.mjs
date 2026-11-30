@@ -161,9 +161,10 @@ test("forced password change verifies the temporary password, rotates sessions, 
   assert.ok(payload.access_token);
   assert.equal(payload.user.password_change_required, false);
   const batch = db.calls.find(call => call.operation === "batch");
-  assert.equal(batch.count, 2);
+  assert.equal(batch.count, 3);
   assert.match(batch.statements[0].sql, /password_change_required = 0/);
   assert.match(batch.statements[1].sql, /UPDATE auth_sessions SET revoked_at/);
+  assert.match(batch.statements[2].sql, /USER_PASSWORD_CHANGED/);
 });
 
 test("access tokens from before a password reset are rejected by token version", async () => {
