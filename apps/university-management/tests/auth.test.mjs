@@ -21,7 +21,7 @@ async function freePort() {
 }
 
 test("local auth supports institution-scoped login, session check and CSRF-protected logout", async () => {
-  const temp = await mkdtemp(resolve(tmpdir(), "ums-auth-"));
+  const temp = await mkdtemp(resolve(tmpdir(), "ums-auth-XXXXXX"));
   const port = await freePort();
   const dbPath = resolve(temp, "university.sqlite");
   const db = new DatabaseSync(dbPath);
