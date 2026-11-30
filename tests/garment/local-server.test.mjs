@@ -15,7 +15,7 @@ async function freePort() {
   return port;
 }
 
-test("self-hosted SQLite server migrates schema and serves authenticated API shell", async () => {
+test("self-hosted SQLite server completes authenticated procurement-to-shipment workflow", async () => {
   const dataDir = await mkdtemp(join(tmpdir(), "garment-local-"));
   const port = await freePort();
   const secret = "local-test-secret-" + "x".repeat(40);
