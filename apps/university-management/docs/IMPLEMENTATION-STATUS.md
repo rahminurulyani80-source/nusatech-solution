@@ -11,6 +11,7 @@ Updated: 2026-11-30
 - [x] Local Node.js + SQLite server and health endpoint.
 - [x] Scrypt password verification and first university administrator bootstrap.
 - [x] Institution-scoped user/role APIs: role creation and permission assignment with escalation checks, user creation with role/campus grants, status changes and session revocation.
+- [x] Student profile maintenance, guardian contact records, primary guardian handling and audited student status transitions.
 - [x] HttpOnly/SameSite session cookie, session replacement on new login, CSRF-protected logout, and basic in-memory login throttling.
 - [x] Permission-checked campus and academic structure APIs for campuses, faculties, departments, and study programs.
 - [x] Admission application submission, scoped listing, acceptance/rejection decision, and accepted-applicant conversion to student.
@@ -30,11 +31,11 @@ Updated: 2026-11-30
 
 ## Latest automated verification — 2026-11-30
 
-- Commit: `567165a9edb7ce1e35bcaaeb3ce8086d01119bb2`.
-- GitHub Actions run: https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46432490257 — completed / success.
+- Commit: `e6f6684f00af67e8ffce7f01e2e5b4a70e7553a7`.
+- GitHub Actions run: https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46432825761 — completed / success.
 - Job: `schema-and-runtime`; command: `npm run test:university`.
 - Runner: GitHub-hosted Ubuntu 26.04, Node.js 22.23.5.
-- Test result: 4 passed, 0 failed. Coverage includes institution-scoped auth/session/CSRF, admissions decision and applicant-to-student conversion, student listing, prerequisite enforcement and registration, attendance listing/recording/correction, assessment weight-cap enforcement, grade submission/approval/locking, fee structures, invoice/payment allocation, reversal and balance recalculation, weighted transcript, graduation clearance/eligibility/approval, fresh first-administrator bootstrap, scoped user/role creation, permission boundary, disabled-user session revocation, private applicant document upload/download/review, backup/restore integrity, and core schema migration.
+- Test result: 4 passed, 0 failed. Coverage includes institution-scoped auth/session/CSRF, admissions decision and applicant-to-student conversion, student listing, prerequisite enforcement and registration, attendance listing/recording/correction, assessment weight-cap enforcement, grade submission/approval/locking, fee structures, invoice/payment allocation, reversal and balance recalculation, weighted transcript, graduation clearance/eligibility/approval, fresh first-administrator bootstrap, scoped user/role creation, permission boundary, disabled-user session revocation, private applicant document upload/download/review, student profile/guardian/status workflows, backup/restore integrity, and core schema migration.
 - Fixes included a synchronous SQLite transaction helper using `BEGIN IMMEDIATE` / `COMMIT` / `ROLLBACK`, correction of the student-list name projection, and correction of prerequisite-test fixture ordering.
 - This is a green baseline test run, not completion of the full MVP or independent acceptance.
 
