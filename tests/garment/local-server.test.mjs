@@ -45,6 +45,17 @@ test("self-hosted SQLite server completes authenticated procurement-to-shipment 
     assert.equal(page.status, 200);
     assert.match(await page.text(), /Garment Management/);
 
+    // Protected business endpoints must reject anonymous and malformed bearer requests.
+    const anonymousBuyers = await fetch(base + "/api/v1/garment/buyers");
+    assert.equal(anonymousBuyers.status, 401, "anonymous request must not read organization data");
+    const anonymousBody = await anonymousBuyers.json();
+    assert.ok(anonymousBody.error, "anonymous rejection should return a structured error");
+
+    const malformedBearer = await fetch(base + "/api/v1/garment/buyers", {
+      headers: { authorization: "Bearer not-a-valid-token" }
+    });
+    assert.equal(malformedBearer.status, 401, "malformed bearer token must not read organization data");
+
     const db = new DatabaseSync(join(dataDir, "garment.sqlite"));
     const tables = db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").get().n;
     assert.ok(Number(tables) >= 33, "migrations did not create the expected schema");
