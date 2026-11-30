@@ -6,13 +6,13 @@ Updated: 2026-11-30
 
 - [x] Local-first application layout under `apps/university-management/`.
 - [x] Initial relational schema with institution-scoped composite foreign keys for core academic and financial entities.
-- [x] Ordered migrations: core schema, authentication sessions/campus grants, and admission document metadata.
+- [x] Ordered migrations: core schema, authentication sessions/campus grants, admission document metadata, student profiles/guardians, and persistent login throttling.
 - [x] Deterministic permission seeder.
 - [x] Local Node.js + SQLite server and health endpoint.
 - [x] Scrypt password verification and first university administrator bootstrap.
 - [x] Institution-scoped user/role APIs: role creation and permission assignment with escalation checks, user creation with role/campus grants, status changes and session revocation.
 - [x] Student profile maintenance, guardian contact records, primary guardian handling and audited student status transitions.
-- [x] HttpOnly/SameSite session cookie, session replacement on new login, CSRF-protected logout, and basic in-memory login throttling.
+- [x] HttpOnly/SameSite session cookie, session replacement on new login, CSRF-protected logout, and database-backed persistent login throttling (15-minute lock after five failures).
 - [x] Permission-checked campus and academic structure APIs for campuses, faculties, departments, and study programs.
 - [x] Admission application submission, scoped listing, acceptance/rejection decision, and accepted-applicant conversion to student.
 - [x] Private applicant document upload with MIME/signature/size validation, generated storage keys outside public web root, scoped metadata/download, review status and audit.
@@ -30,7 +30,13 @@ Updated: 2026-11-30
 - [x] Local database backup and restore scripts with integrity checks and pre-restore safety copy.
 - [x] Local installation and operating guide; local database paths excluded from Git.
 
-## Latest automated verification — 2026-11-30
+## Latest automated verification — 2026-12-01
+
+- Commit: `3a4c790caa0b431d272902c486b5bb77cc12efe5`.
+- GitHub Actions run: https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46500784845 — completed / success.
+- Added persistent database-backed login throttling and an automated test proving five failed attempts trigger HTTP 429 with a 15-minute retry window.
+
+## Previous automated verification — 2026-11-30
 
 - Commit: `938b5c08cccdd0dff4e8efba3d636a47a4eb905b`.
 - GitHub Actions run: https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46433347551 — completed / success.
@@ -64,7 +70,8 @@ Updated: 2026-11-30
 - [x] Fee structures, invoice lines, payment allocation, outstanding balance and audited payment reversal. Refund workflow and bank/payment reconciliation remain pending.
 - [x] Initial graduation clearance tracking, eligibility checks (completed credits, final grades, outstanding balance and clearances) and audited graduation approval. Configurable graduation policies and browser E2E remain pending.
 - [ ] Dashboards, scoped CSV/PDF exports, operational logs and backup retention automation.
-- [ ] Password recovery workflow, stronger persistent rate limiting, session revocation controls and further hardening.
+- [ ] Password recovery workflow, administrator session management UI, session revocation controls and further hardening.
+- [x] Persistent database-backed login rate limiting; five failed attempts trigger a 15-minute lock and return HTTP 429.
 
 ## Release decision
 
