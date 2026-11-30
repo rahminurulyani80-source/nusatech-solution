@@ -11,7 +11,7 @@ export AUTH_SECRET="$(openssl rand -base64 48)"
 npm run start:garment
 ```
 
-On first startup, `src/local-server.js` creates the on-disk SQLite database, applies migrations 0001–0007 in order, records each applied migration, and seeds `0001_permissions.sql`. The default database path is `var/garment/garment.sqlite`; set `GARMENT_DATA_DIR` to use another protected local directory. See [self-hosted installation](garment-self-hosted.md) for secure first-administrator bootstrap and persistence instructions.
+On first startup, `apps/garment-management/src/local-server.js` creates the on-disk SQLite database, applies migrations 0001–0007 in order, records each applied migration, and seeds `0001_permissions.sql`. The default database path is `var/garment/garment.sqlite`; set `GARMENT_DATA_DIR` to use another protected local directory. See [self-hosted installation](SELF-HOSTED-INSTALLATION.md) for secure first-administrator bootstrap and persistence instructions.
 
 No D1 database, Cloudflare account, or cloud binding is required or authorized for the current delivery phase.
 

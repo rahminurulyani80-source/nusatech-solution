@@ -1,9 +1,9 @@
 # Garment Management — Product Requirements v0.1
 
 **Product:** Nusatech Garment Management  
-**Stage:** Specified (initial scope; not implemented)  
+**Stage:** Implementation in progress; acceptance and production readiness not yet verified  
 **Owner priority:** First product to build  
-**Date:** 29 November 2026
+**Date:** 29–30 November 2026
 
 ## 1. Product goal
 A multi-user garment/factory operations system that manages orders from buyer inquiry and sample approval through production, quality control, packing, shipment, and invoice status. It must preserve traceability by buyer, style, order, color, size, production batch, and work operation.

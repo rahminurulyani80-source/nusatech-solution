@@ -32,4 +32,4 @@ npm run test:garment:schema
 npm run test:garment:local
 ```
 
-See the repository's self-hosted and workflow guides under `docs/`. The application remains **PROSES** until browser E2E, user/role administration, security/accessibility review, clean-machine installation, backup/restore drill, and SQLite runtime review are complete.
+See `docs/SELF-HOSTED-INSTALLATION.md`, `docs/SETUP-AUTHENTICATION.md`, `docs/OPERATIONAL-WORKFLOWS.md`, and `docs/REQUIREMENTS.md`. The application remains **PROSES** until browser E2E, user/role administration, security/accessibility review, clean-machine installation, backup/restore drill, and SQLite runtime review are complete.

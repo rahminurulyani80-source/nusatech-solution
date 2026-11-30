@@ -28,8 +28,8 @@ Garment Management is being developed for local/on-premises operation first, per
 - Local runtime: `apps/garment-management/src/local-server.js` — Node.js HTTP server with an on-disk SQLite database; no Cloudflare dependency.
 - Schema: seven ordered migrations and permission seeder under `apps/garment-management/`.
 - First administrator: `apps/garment-management/scripts/bootstrap-garment-admin.mjs`.
-- Local installation: [Self-hosted setup guide](docs/garment-self-hosted.md).
-- Operational process: [Garment workflow guide](docs/garment-workflows.md).
+- Local installation: [Self-hosted setup guide](apps/garment-management/docs/SELF-HOSTED-INSTALLATION.md).
+- Operational process: [Garment workflow guide](apps/garment-management/docs/OPERATIONAL-WORKFLOWS.md).
 
 ### Run locally
 

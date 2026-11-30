@@ -100,10 +100,10 @@ This local runtime is a newly added deployment path and must pass GitHub Actions
 
 ## Architecture
 
-- UI: `public/garment/`
+- UI: `apps/garment-management/public/garment/`
 - API entry: `src/index.js`, `src/garment-api.js`, `src/garment-auth.js`
-- Local HTTP + SQLite D1-compatible adapter: `src/local-server.js`
+- Local HTTP + SQLite D1-compatible adapter: `apps/garment-management/src/local-server.js`
 - Local DB: `var/garment/garment.sqlite`
 - Schema: `apps/garment-management/migrations/0001_initial.sql` through `0007_finished_goods_inventory.sql`
 - Permissions: `apps/garment-management/seeders/0001_permissions.sql`
-- First administrator: `scripts/bootstrap-garment-admin.mjs`
+- First administrator: `apps/garment-management/scripts/bootstrap-garment-admin.mjs`
