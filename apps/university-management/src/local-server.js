@@ -945,6 +945,112 @@ const server = createServer(async (req, res) => {
       });
       return send(res,200,{id:userId,status});
     }
+    const studentProfileMatch = url.pathname.match(/^\/api\/students\/([^/]+)\/profile$/);
+    if (studentProfileMatch && (req.method==="GET" || req.method==="PUT")) {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (req.method==="GET" && !hasPermission(session,"ums:students:read") && !hasPermission(session,"ums:students:write")) return send(res,403,{error:"forbidden"});
+      if (req.method==="PUT" && !hasPermission(session,"ums:students:write")) return send(res,403,{error:"forbidden"});
+      const studentId = decodeURIComponent(studentProfileMatch[1]);
+      const student = db.prepare("SELECT campus_id FROM students WHERE institution_id=? AND id=?").get(session.institution_id,studentId);
+      if (!student) return send(res,404,{error:"student_not_found"});
+      const scope = campusIdsFor(session);
+      if (scope !== null && (!student.campus_id || !scope.includes(student.campus_id))) return send(res,403,{error:"campus_scope_denied"});
+      if (req.method==="GET") {
+        const profile = db.prepare("SELECT preferred_name,birth_date,phone,personal_email,address,emergency_contact_name,emergency_contact_phone,updated_at FROM student_profiles WHERE institution_id=? AND student_id=?").get(session.institution_id,studentId) || null;
+        return send(res,200,{studentId,profile});
+      }
+      const data = await readJson(req);
+      const preferredName = cleanText(data.preferredName,160) || null;
+      const birthDate = cleanText(data.birthDate,10) || null;
+      const phone = cleanText(data.phone,32) || null;
+      const personalEmail = cleanText(data.personalEmail,180).toLowerCase() || null;
+      const address = cleanText(data.address,500) || null;
+      const emergencyContactName = cleanText(data.emergencyContactName,160) || null;
+      const emergencyContactPhone = cleanText(data.emergencyContactPhone,32) || null;
+      if ((birthDate && !validDate(birthDate)) || (phone && !/^[+0-9 ()-]{6,32}$/.test(phone)) || (emergencyContactPhone && !/^[+0-9 ()-]{6,32}$/.test(emergencyContactPhone)) || (personalEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(personalEmail))) return send(res,400,{error:"invalid_student_profile"});
+      const existing = db.prepare("SELECT id,preferred_name,birth_date,phone,personal_email,address,emergency_contact_name,emergency_contact_phone FROM student_profiles WHERE institution_id=? AND student_id=?").get(session.institution_id,studentId);
+      const id = existing?.id || randomUUID();
+      const before = existing || null;
+      withTransaction(() => {
+        if (existing) db.prepare("UPDATE student_profiles SET preferred_name=?,birth_date=?,phone=?,personal_email=?,address=?,emergency_contact_name=?,emergency_contact_phone=?,updated_by=?,updated_at=CURRENT_TIMESTAMP WHERE institution_id=? AND id=?").run(preferredName,birthDate,phone,personalEmail,address,emergencyContactName,emergencyContactPhone,session.id,session.institution_id,id);
+        else db.prepare("INSERT INTO student_profiles(id,institution_id,student_id,preferred_name,birth_date,phone,personal_email,address,emergency_contact_name,emergency_contact_phone,updated_by) VALUES(?,?,?,?,?,?,?,?,?,?,?)").run(id,session.institution_id,studentId,preferredName,birthDate,phone,personalEmail,address,emergencyContactName,emergencyContactPhone,session.id);
+        audit(session,existing ? "student.profile_updated" : "student.profile_created","student_profile",id,{studentId,before,after:{preferredName,birthDate,phone,personalEmail,address,emergencyContactName,emergencyContactPhone}});
+      });
+      return send(res,existing ? 200 : 201,{studentId,profile:{preferredName,birthDate,phone,personalEmail,address,emergencyContactName,emergencyContactPhone}});
+    }
+    const studentGuardiansMatch = url.pathname.match(/^\/api\/students\/([^/]+)\/guardians$/);
+    if (studentGuardiansMatch && (req.method==="GET" || req.method==="POST")) {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (req.method==="GET" && !hasPermission(session,"ums:students:read") && !hasPermission(session,"ums:students:write")) return send(res,403,{error:"forbidden"});
+      if (req.method==="POST" && !hasPermission(session,"ums:students:write")) return send(res,403,{error:"forbidden"});
+      const studentId = decodeURIComponent(studentGuardiansMatch[1]);
+      const student = db.prepare("SELECT campus_id FROM students WHERE institution_id=? AND id=?").get(session.institution_id,studentId);
+      if (!student) return send(res,404,{error:"student_not_found"});
+      const scope = campusIdsFor(session);
+      if (scope !== null && (!student.campus_id || !scope.includes(student.campus_id))) return send(res,403,{error:"campus_scope_denied"});
+      if (req.method==="GET") {
+        const items = db.prepare("SELECT id,full_name,relationship,phone,email,address,is_primary,is_active,created_at,updated_at FROM student_guardians WHERE institution_id=? AND student_id=? ORDER BY is_primary DESC,full_name").all(session.institution_id,studentId);
+        return send(res,200,{items});
+      }
+      const data = await readJson(req);
+      const fullName = cleanText(data.fullName,160);
+      const relationship = cleanText(data.relationship,32).toUpperCase();
+      const phone = cleanText(data.phone,32);
+      const email = cleanText(data.email,180).toLowerCase() || null;
+      const address = cleanText(data.address,500) || null;
+      const isPrimary = data.isPrimary===true;
+      if (!fullName || !/^[A-Z_ -]{2,32}$/.test(relationship) || !/^[+0-9 ()-]{6,32}$/.test(phone) || (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return send(res,400,{error:"invalid_guardian"});
+      const id = randomUUID();
+      withTransaction(() => {
+        if (isPrimary) db.prepare("UPDATE student_guardians SET is_primary=0,updated_by=?,updated_at=CURRENT_TIMESTAMP WHERE institution_id=? AND student_id=?").run(session.id,session.institution_id,studentId);
+        db.prepare("INSERT INTO student_guardians(id,institution_id,student_id,full_name,relationship,phone,email,address,is_primary,created_by,updated_by) VALUES(?,?,?,?,?,?,?,?,?,?,?)").run(id,session.institution_id,studentId,fullName,relationship,phone,email,address,isPrimary ? 1 : 0,session.id,session.id);
+        audit(session,"student.guardian_created","student_guardian",id,{studentId,fullName,relationship,isPrimary});
+      });
+      return send(res,201,{item:{id,studentId,fullName,relationship,phone,email,address,isPrimary,isActive:true}});
+    }
+    const guardianStatusMatch = url.pathname.match(/^\/api\/guardians\/([^/]+)\/status$/);
+    if (guardianStatusMatch && req.method==="PATCH") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:students:write")) return send(res,403,{error:"forbidden"});
+      const guardianId = decodeURIComponent(guardianStatusMatch[1]);
+      const data = await readJson(req);
+      const isActive = data.isActive===true;
+      const guardian = db.prepare("SELECT g.student_id,g.is_active,s.campus_id FROM student_guardians g JOIN students s ON s.institution_id=g.institution_id AND s.id=g.student_id WHERE g.institution_id=? AND g.id=?").get(session.institution_id,guardianId);
+      if (!guardian) return send(res,404,{error:"guardian_not_found"});
+      const scope = campusIdsFor(session);
+      if (scope !== null && (!guardian.campus_id || !scope.includes(guardian.campus_id))) return send(res,403,{error:"campus_scope_denied"});
+      withTransaction(() => {
+        db.prepare("UPDATE student_guardians SET is_active=?,updated_by=?,updated_at=CURRENT_TIMESTAMP WHERE institution_id=? AND id=?").run(isActive ? 1 : 0,session.id,session.institution_id,guardianId);
+        audit(session,"student.guardian_status_changed","student_guardian",guardianId,{studentId:guardian.student_id,before:Boolean(guardian.is_active),after:isActive});
+      });
+      return send(res,200,{id:guardianId,isActive});
+    }
+    const studentStatusMatch = url.pathname.match(/^\/api\/students\/([^/]+)\/status$/);
+    if (studentStatusMatch && req.method==="POST") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:students:write")) return send(res,403,{error:"forbidden"});
+      const studentId = decodeURIComponent(studentStatusMatch[1]);
+      const data = await readJson(req);
+      const nextStatus = cleanText(data.status,16).toUpperCase();
+      const reason = cleanText(data.reason,1000);
+      if (!["ACTIVE","LEAVE","SUSPENDED","WITHDRAWN"].includes(nextStatus) || !reason) return send(res,400,{error:"invalid_student_status"});
+      const student = db.prepare("SELECT status,campus_id,user_id FROM students WHERE institution_id=? AND id=?").get(session.institution_id,studentId);
+      if (!student) return send(res,404,{error:"student_not_found"});
+      const scope = campusIdsFor(session);
+      if (scope !== null && (!student.campus_id || !scope.includes(student.campus_id))) return send(res,403,{error:"campus_scope_denied"});
+      const allowed = {ACTIVE:["LEAVE","SUSPENDED","WITHDRAWN"],LEAVE:["ACTIVE","SUSPENDED","WITHDRAWN"],SUSPENDED:["ACTIVE","WITHDRAWN"],WITHDRAWN:[]};
+      if (!allowed[student.status]?.includes(nextStatus)) return send(res,409,{error:"invalid_student_state_transition"});
+      withTransaction(() => {
+        db.prepare("UPDATE students SET status=? WHERE institution_id=? AND id=? AND status=?").run(nextStatus,session.institution_id,studentId,student.status);
+        if (student.user_id && nextStatus!=="ACTIVE") db.prepare("DELETE FROM auth_sessions WHERE institution_id=? AND user_id=?").run(session.institution_id,student.user_id);
+        audit(session,"student.status_changed","student",studentId,{before:student.status,after:nextStatus,reason});
+      });
+      return send(res,200,{id:studentId,status:nextStatus});
+    }
     if (url.pathname === "/api/transcripts" && req.method === "GET") {
       const session = sessionFor(req);
       if (!session) return send(res,401,{error:"unauthenticated"});
