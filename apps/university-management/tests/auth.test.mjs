@@ -419,6 +419,10 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
     assert.equal(viewerDashboard.status,403);
     const viewerAudit = await fetch(base + "/api/audit-logs",{headers:{cookie:viewerCookie}});
     assert.equal(viewerAudit.status,403);
+    const viewerStudentExport = await fetch(base + "/api/reports/students.csv",{headers:{cookie:viewerCookie}});
+    assert.equal(viewerStudentExport.status,403);
+    const viewerInvoiceExport = await fetch(base + "/api/reports/invoices.csv",{headers:{cookie:viewerCookie}});
+    assert.equal(viewerInvoiceExport.status,403);
     const assignLecturer = await fetch(base + "/api/course-offerings/"+offering.id+"/lecturer",{
       method:"PATCH",headers:csrfHeaders,body:JSON.stringify({lecturerUserId:createdUser.id})
     });
@@ -459,6 +463,17 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
     const auditLogs = await fetch(base + "/api/audit-logs?limit=10",{headers:{cookie}});
     assert.equal(auditLogs.status,200);
     assert.ok((await auditLogs.json()).items.length>0);
+    const studentExport = await fetch(base + "/api/reports/students.csv",{headers:{cookie}});
+    assert.equal(studentExport.status,200);
+    assert.match(studentExport.headers.get("content-type"),/text\/csv/);
+    const studentCsv = await studentExport.text();
+    assert.match(studentCsv,/student_number,full_name,program_code/);
+    assert.match(studentCsv,/Primary|Test/);
+    const invoiceExport = await fetch(base + "/api/reports/invoices.csv",{headers:{cookie}});
+    assert.equal(invoiceExport.status,200);
+    const invoiceCsv = await invoiceExport.text();
+    assert.match(invoiceCsv,/invoice_number,student_number,student_name/);
+    assert.match(invoiceCsv,/INV-2026-001/);
 
     const rejectedLogout = await fetch(base + "/api/auth/logout",{method:"POST",headers:{cookie,"content-type":"application/json"}});
     assert.equal(rejectedLogout.status,403);
