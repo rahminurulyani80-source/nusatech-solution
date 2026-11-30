@@ -12,11 +12,11 @@ The owner explicitly instructed that Garment Management must not use Cloudflare 
 - `README.md`: corrected Garment priority to self-hosted/local first; Cloudflare is explicitly not part of the Garment setup.
 
 ## CI evidence
-Latest code test commit: `0240b0198e296c83d0061c45cad95ffc8ff85e9b`.
-- GitHub Actions API/auth + local integration workflow run `46327320134`: SUCCESS.
+Latest bootstrap/runtime correction commit: `5025ae6e298b2c0c0f99608d3881204406bd7155`. Latest complete CI run: `46327509062`.
+- GitHub Actions API/auth + local integration workflow run `46327509062`: SUCCESS ([run](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46327509062)).
   - 76 tests passed, 0 failed.
   - Local integration test passed: actual server startup, SQLite schema/migrations, admin bootstrap, login, authenticated Buyer create/list.
-  - Separate `test:garment:local` run: 1 passed, 0 failed.
+  - Separate `test:garment:local` run in the same workflow: 1 passed, 0 failed.
 - Schema/frontend workflow run `46327320115`: SUCCESS.
   - Migration/tenant smoke, JS syntax, and frontend structural/API wiring checks passed.
 - Earlier local integration test attempts failed due test harness issues (password newline and consumed response body); those runs remain in Actions history. The corrected run above passed. Do not erase or conceal failed attempts.
