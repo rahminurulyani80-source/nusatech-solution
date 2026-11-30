@@ -234,7 +234,7 @@ export async function changePassword(request, env) {
   const claims = match && await verifyAccessToken(match[1], env.AUTH_SECRET);
   if (!claims) return json({ error: "unauthorized" }, 401);
   const user = await loadActiveUser(env.DB, claims.organization_id, claims.sub);
-  if (!user || user.is_active !== 1 || user.organization_active !== 1) return json({ error: "unauthorized" }, 401);
+  if (!user || user.is_active !== 1 || user.organization_active !== 1 || Number(claims.ver ?? 0) !== Number(user.auth_token_version || 0)) return json({ error: "unauthorized" }, 401);
   const body = await request.json().catch(() => null);
   if (!body || typeof body.current_password !== "string" ||
       typeof body.new_password !== "string" || body.new_password.length < 12 ||
