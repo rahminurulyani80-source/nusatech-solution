@@ -179,7 +179,7 @@ export async function login(request, env) {
     return json({ error: "too_many_attempts", retry_after: attempt.locked_until }, 429);
   }
   const user = await env.DB.prepare(
-    "SELECT u.id, u.organization_id, u.branch_id, u.email, u.full_name, u.password_hash, u.is_active, u.locked_until, o.is_active AS organization_active FROM users u JOIN organizations o ON o.id = u.organization_id WHERE lower(u.email) = ? LIMIT 2"
+    "SELECT u.id, u.organization_id, u.branch_id, u.email, u.full_name, u.password_hash, u.password_change_required, u.auth_token_version, u.is_active, u.locked_until, o.is_active AS organization_active FROM users u JOIN organizations o ON o.id = u.organization_id WHERE lower(u.email) = ? LIMIT 2"
   ).bind(email).all();
   const match = user.results?.length === 1 ? user.results[0] : null;
   const valid = match && match.is_active === 1 && match.organization_active === 1 &&
@@ -209,7 +209,7 @@ export async function refresh(request, env) {
     return json({ error: "invalid_refresh_token" }, 401);
   }
   const user = { id: session.user_id, organization_id: session.organization_id, branch_id: session.branch_id,
-    email: session.email, full_name: session.full_name, password_change_required: Number(session.password_change_required || 0) };
+    email: session.email, full_name: session.full_name, password_change_required: Number(session.password_change_required || 0), auth_token_version: Number(session.auth_token_version || 0) };
   const newRefreshToken = randomToken();
   const newExpiresAt = new Date(Date.now() + REFRESH_TTL_SECONDS * 1000).toISOString();
   try {
