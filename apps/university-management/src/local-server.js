@@ -295,6 +295,92 @@ const server = createServer(async (req, res) => {
         return send(res,201,{courseId,prerequisiteCourseId});
       } catch(error) { if(String(error.message).includes("UNIQUE")) return send(res,409,{error:"prerequisite_exists"}); throw error; }
     }
+    if (url.pathname === "/api/course-registrations" && req.method === "GET") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:registration:manage")) return send(res,403,{error:"forbidden"});
+      const studentId = cleanText(url.searchParams.get("studentId"),64);
+      if (!studentId) return send(res,400,{error:"student_required"});
+      const student = db.prepare("SELECT campus_id FROM students WHERE institution_id=? AND id=?").get(session.institution_id,studentId);
+      if (!student) return send(res,404,{error:"student_not_found"});
+      const scope = campusIdsFor(session);
+      if (scope !== null && (!student.campus_id || !scope.includes(student.campus_id))) return send(res,403,{error:"campus_scope_denied"});
+      const rows = db.prepare("SELECT e.id,e.status,e.registered_at,o.id AS offering_id,o.section_code,o.semester_id,c.code AS course_code,c.name AS course_name,c.credit_units FROM enrollments e JOIN course_offerings o ON o.institution_id=e.institution_id AND o.id=e.offering_id JOIN courses c ON c.institution_id=o.institution_id AND c.id=o.course_id WHERE e.institution_id=? AND e.student_id=? ORDER BY c.code").all(session.institution_id,studentId);
+      return send(res,200,{items:rows});
+    }
+    if (url.pathname === "/api/course-registrations" && req.method === "POST") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:registration:manage")) return send(res,403,{error:"forbidden"});
+      const data = await readJson(req);
+      const studentId = cleanText(data.studentId,64);
+      const offeringId = cleanText(data.offeringId,64);
+      if (!studentId || !offeringId) return send(res,400,{error:"invalid_registration"});
+      const scope = campusIdsFor(session);
+      const student = db.prepare("SELECT id,campus_id,program_id,status FROM students WHERE institution_id=? AND id=?").get(session.institution_id,studentId);
+      if (!student) return send(res,404,{error:"student_not_found"});
+      if (student.status!=="ACTIVE") return send(res,409,{error:"student_not_active"});
+      if (scope !== null && (!student.campus_id || !scope.includes(student.campus_id))) return send(res,403,{error:"campus_scope_denied"});
+      const offering = db.prepare("SELECT o.*,s.status AS semester_status,s.registration_opens_on,s.registration_closes_on,s.academic_year_id,c.program_id AS course_program_id,i.timezone FROM course_offerings o JOIN semesters s ON s.institution_id=o.institution_id AND s.id=o.semester_id JOIN courses c ON c.institution_id=o.institution_id AND c.id=o.course_id JOIN institutions i ON i.id=o.institution_id WHERE o.institution_id=? AND o.id=?").get(session.institution_id,offeringId);
+      if (!offering) return send(res,404,{error:"offering_not_found"});
+      if (offering.status!=="OPEN" || offering.campus_id!==student.campus_id) return send(res,409,{error:"offering_unavailable"});
+      if (offering.course_program_id && offering.course_program_id!==student.program_id) return send(res,409,{error:"program_mismatch"});
+      if (offering.semester_status!=="REGISTRATION" || !offering.registration_opens_on || !offering.registration_closes_on) return send(res,409,{error:"registration_window_closed"});
+      const today = new Intl.DateTimeFormat("en-CA",{timeZone:offering.timezone || "Asia/Jakarta"}).format(new Date());
+      if (today<offering.registration_opens_on || today>offering.registration_closes_on) return send(res,409,{error:"registration_window_closed"});
+      const register = db.transaction(() => {
+        const prerequisites = db.prepare("SELECT prerequisite_course_id FROM course_prerequisites WHERE institution_id=? AND course_id=?").all(session.institution_id,offering.course_id);
+        for (const prerequisite of prerequisites) {
+          const completed = db.prepare("SELECT 1 FROM enrollments e JOIN course_offerings o ON o.institution_id=e.institution_id AND o.id=e.offering_id WHERE e.institution_id=? AND e.student_id=? AND o.course_id=? AND e.status='COMPLETED' LIMIT 1").get(session.institution_id,studentId,prerequisite.prerequisite_course_id);
+          if (!completed) throw new Error("prerequisite_not_completed");
+        }
+        const capacityUsed = db.prepare("SELECT COUNT(*) AS n FROM enrollments WHERE institution_id=? AND offering_id=? AND status='ENROLLED'").get(session.institution_id,offeringId).n;
+        if (capacityUsed>=offering.capacity) throw new Error("offering_capacity_reached");
+        const timetableConflict = db.prepare(`SELECT target.id FROM class_sessions target
+          JOIN class_sessions other ON other.institution_id=target.institution_id AND other.starts_at<target.ends_at AND other.ends_at>target.starts_at
+          JOIN course_offerings other_off ON other_off.institution_id=other.institution_id AND other_off.id=other.offering_id
+          JOIN enrollments e ON e.institution_id=other_off.institution_id AND e.offering_id=other_off.id
+          WHERE target.institution_id=? AND target.offering_id=? AND other_off.semester_id=? AND other.offering_id<>target.offering_id AND e.student_id=? AND e.status='ENROLLED' LIMIT 1`).get(session.institution_id,offeringId,offering.semester_id,studentId);
+        if (timetableConflict) throw new Error("student_timetable_conflict");
+        const existing = db.prepare("SELECT id,status FROM enrollments WHERE institution_id=? AND student_id=? AND offering_id=?").get(session.institution_id,studentId,offeringId);
+        let enrollmentId;
+        if (existing) {
+          if (existing.status!=="DROPPED") throw new Error("already_registered");
+          enrollmentId = existing.id;
+          db.prepare("UPDATE enrollments SET status='ENROLLED',registered_at=CURRENT_TIMESTAMP WHERE institution_id=? AND id=?").run(session.institution_id,enrollmentId);
+        } else {
+          enrollmentId = randomUUID();
+          db.prepare("INSERT INTO enrollments(id,institution_id,student_id,offering_id,status) VALUES(?,?,?,?,'ENROLLED')").run(enrollmentId,session.institution_id,studentId,offeringId);
+        }
+        audit(session,"course.registered","enrollment",enrollmentId,{studentId,offeringId});
+        return enrollmentId;
+      });
+      try {
+        const enrollmentId = register();
+        return send(res,201,{id:enrollmentId,studentId,offeringId,status:"ENROLLED"});
+      } catch(error) {
+        if (["prerequisite_not_completed","offering_capacity_reached","student_timetable_conflict","already_registered"].includes(error.message)) return send(res,409,{error:error.message});
+        throw error;
+      }
+    }
+    const dropMatch = url.pathname.match(/^\/api\/course-registrations\/([^/]+)\/drop$/);
+    if (dropMatch && req.method === "POST") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:registration:manage")) return send(res,403,{error:"forbidden"});
+      const enrollmentId = decodeURIComponent(dropMatch[1]);
+      const enrollment = db.prepare("SELECT e.id,e.status,e.student_id,o.campus_id FROM enrollments e JOIN course_offerings o ON o.institution_id=e.institution_id AND o.id=e.offering_id WHERE e.institution_id=? AND e.id=?").get(session.institution_id,enrollmentId);
+      if (!enrollment) return send(res,404,{error:"registration_not_found"});
+      const scope = campusIdsFor(session);
+      if (scope !== null && (!enrollment.campus_id || !scope.includes(enrollment.campus_id))) return send(res,403,{error:"campus_scope_denied"});
+      if (enrollment.status!=="ENROLLED") return send(res,409,{error:"registration_not_active"});
+      const drop = db.transaction(() => {
+        db.prepare("UPDATE enrollments SET status='DROPPED' WHERE institution_id=? AND id=? AND status='ENROLLED'").run(session.institution_id,enrollmentId);
+        audit(session,"course.dropped","enrollment",enrollmentId,{studentId:enrollment.student_id});
+      });
+      drop();
+      return send(res,200,{id:enrollmentId,status:"DROPPED"});
+    }
     if (url.pathname === "/api/course-offerings" && req.method === "GET") {
       const session = sessionFor(req);
       if (!session) return send(res,401,{error:"unauthenticated"});
