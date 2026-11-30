@@ -4,17 +4,79 @@ const showMessage = (message, error = false) => {
   $("form-message").textContent = message;
   $("form-message").dataset.state = error ? "error" : "success";
 };
+const workspaceMessage = (message,error=false) => {
+  $("workspace-message").textContent = message;
+  $("workspace-message").dataset.state = error ? "error" : "success";
+};
+const fillSelect = (element, rows, label, emptyLabel) => {
+  element.replaceChildren();
+  const empty = document.createElement("option");
+  empty.value = "";
+  empty.textContent = emptyLabel;
+  empty.disabled = true;
+  empty.selected = true;
+  element.append(empty);
+  for (const row of rows) {
+    const option = document.createElement("option");
+    option.value = row.id;
+    option.textContent = label(row);
+    element.append(option);
+  }
+};
+const fillList = (element, rows, label) => {
+  element.replaceChildren();
+  if (!rows.length) {
+    const li = document.createElement("li");
+    li.textContent = "Belum ada data.";
+    li.className = "muted";
+    element.append(li);
+    return;
+  }
+  for (const row of rows) {
+    const li = document.createElement("li");
+    li.textContent = label(row);
+    element.append(li);
+  }
+};
+async function api(path, options={}) {
+  const headers = {accept:"application/json",...(options.headers || {})};
+  if (options.method && options.method !== "GET") {
+    headers["content-type"] = "application/json";
+    headers["x-csrf-token"] = csrfToken || "";
+  }
+  const response = await fetch(path,{...options,headers,credentials:"same-origin"});
+  const data = await response.json().catch(()=>({}));
+  if (!response.ok) throw new Error(data.error || "Permintaan gagal ("+response.status+")");
+  return data;
+}
+async function loadWorkspace() {
+  try {
+    const [campusData, structure] = await Promise.all([api("/api/campuses"),api("/api/academic/structure")]);
+    const campuses = campusData.items || [];
+    fillSelect($("faculty-campus"),campuses,row=>row.code+" — "+row.name,"Pilih kampus");
+    fillList($("campus-list"),campuses,row=>row.code+" — "+row.name);
+    fillSelect($("department-faculty"),structure.faculties || [],row=>row.code+" — "+row.name,"Pilih fakultas");
+    fillList($("faculty-list"),structure.faculties || [],row=>row.code+" — "+row.name);
+    fillSelect($("program-department"),structure.departments || [],row=>row.code+" — "+row.name,"Pilih departemen");
+    fillList($("department-list"),structure.departments || [],row=>row.code+" — "+row.name);
+    fillList($("program-list"),structure.programs || [],row=>row.code+" — "+row.name+" ("+row.degree_level+")");
+    workspaceMessage("Data struktur akademik berhasil dimuat.");
+  } catch (error) { workspaceMessage("Tidak dapat memuat struktur: "+error.message,true); }
+}
 const showAccount = user => {
   $("auth-card").hidden = true;
   $("account-card").hidden = false;
+  $("workspace").hidden = false;
   $("account-name").textContent = user.name;
   $("account-institution").textContent = user.institution.name + " (" + user.institution.code + ")";
   $("account-email").textContent = user.email;
   $("system-status").textContent = "AUTHENTICATED";
+  loadWorkspace();
 };
 const showLogin = () => {
   $("auth-card").hidden = false;
   $("account-card").hidden = true;
+  $("workspace").hidden = true;
   $("system-status").textContent = "LOCAL SYSTEM";
 };
 async function loadSession() {
@@ -32,14 +94,12 @@ $("login-form").addEventListener("submit", async event => {
   button.disabled = true;
   showMessage("Memverifikasi akun…");
   try {
-    const form = new FormData(event.currentTarget);
-    const response = await fetch("/api/auth/login", {
-      method:"POST",headers:{"content-type":"application/json",accept:"application/json"},
-      credentials:"same-origin",
+    const form = new FormData(formElement);
+    const data = await api("/api/auth/login",{
+      method:"POST",
+      headers:{"content-type":"application/json"},
       body:JSON.stringify({institutionCode:form.get("institutionCode"),email:form.get("email"),password:form.get("password")})
     });
-    const data = await response.json();
-    if (!response.ok) throw new Error(response.status === 429 ? "Terlalu banyak percobaan. Coba lagi nanti." : "Kode institusi, email, atau kata sandi tidak valid.");
     csrfToken = data.csrfToken;
     formElement.reset();
     showAccount(data.user);
@@ -47,16 +107,37 @@ $("login-form").addEventListener("submit", async event => {
   finally { button.disabled = false; }
 });
 $("logout-button").addEventListener("click", async () => {
-  if (!csrfToken) {
-    const response = await fetch("/api/auth/csrf",{credentials:"same-origin"});
-    if (response.ok) csrfToken = (await response.json()).csrfToken;
-  }
-  const response = await fetch("/api/auth/logout",{
-    method:"POST",headers:{"x-csrf-token":csrfToken || "","content-type":"application/json"},
-    credentials:"same-origin",body:"{}"
-  });
-  csrfToken = null;
-  if (response.ok) showLogin();
+  try {
+    if (!csrfToken) csrfToken = (await api("/api/auth/csrf")).csrfToken;
+    await api("/api/auth/logout",{method:"POST",body:"{}"});
+    csrfToken = null;
+    showLogin();
+  } catch (error) { workspaceMessage("Tidak dapat keluar: "+error.message,true); }
+});
+$("campus-form").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const form=Object.fromEntries(new FormData(event.currentTarget));
+  try { await api("/api/campuses",{method:"POST",body:JSON.stringify(form)}); event.currentTarget.reset(); await loadWorkspace(); workspaceMessage("Kampus berhasil disimpan."); }
+  catch(error){workspaceMessage("Gagal menyimpan kampus: "+error.message,true);}
+});
+$("faculty-form").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const form=Object.fromEntries(new FormData(event.currentTarget));
+  try { await api("/api/faculties",{method:"POST",body:JSON.stringify(form)}); event.currentTarget.reset(); await loadWorkspace(); workspaceMessage("Fakultas berhasil disimpan."); }
+  catch(error){workspaceMessage("Gagal menyimpan fakultas: "+error.message,true);}
+});
+$("department-form").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const form=Object.fromEntries(new FormData(event.currentTarget));
+  try { await api("/api/departments",{method:"POST",body:JSON.stringify(form)}); event.currentTarget.reset(); await loadWorkspace(); workspaceMessage("Departemen berhasil disimpan."); }
+  catch(error){workspaceMessage("Gagal menyimpan departemen: "+error.message,true);}
+});
+$("program-form").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const form=Object.fromEntries(new FormData(event.currentTarget));
+  form.defaultCredits=Number(form.defaultCredits);
+  try { await api("/api/programs",{method:"POST",body:JSON.stringify(form)}); event.currentTarget.reset(); await loadWorkspace(); workspaceMessage("Program studi berhasil disimpan."); }
+  catch(error){workspaceMessage("Gagal menyimpan program studi: "+error.message,true);}
 });
 fetch("/api/health",{headers:{accept:"application/json"}})
   .then(response=>response.json())
