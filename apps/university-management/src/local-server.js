@@ -1570,7 +1570,7 @@ const server = createServer(async (req, res) => {
       if (!session) return send(res,401,{error:"unauthenticated"});
       if (!hasPermission(session,"ums:audit:read")) return send(res,403,{error:"forbidden"});
       const scope = campusIdsFor(session);
-      const where = scope === null ? "" : !scope.length ? " AND 1=0" : " AND (l.campus_id IN ("+scope.map(()=>"?").join(",")+") OR l.campus_id IS NULL)";
+      const where = scope === null ? "" : !scope.length ? " AND 1=0" : " AND l.campus_id IN ("+scope.map(()=>"?").join(",")+")";
       const args = [session.institution_id,...(scope === null ? [] : scope)];
       const requested = Number(url.searchParams.get("limit") || 50);
       const limit = Number.isInteger(requested) ? Math.max(1,Math.min(100,requested)) : 50;
