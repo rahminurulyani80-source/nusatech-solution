@@ -8,7 +8,7 @@ The SQLite database is a real on-disk database with foreign keys and WAL enabled
 
 ## Requirements
 
-- Node.js 22.13 or newer (the local runtime uses Node's built-in `node:sqlite` module).
+- Node.js 22.13 or newer (the local runtime uses Node's built-in `node:sqlite` module; CI currently emits an experimental API warning, so review/pin a stable SQLite driver before production use).
 - Python 3 only if running the existing schema smoke test.
 - A Linux, macOS, or Windows terminal.
 - No Cloudflare account, API token, cloud database, or paid service is needed.
@@ -67,6 +67,22 @@ try {
 ```
 
 Use a unique password of at least 12 characters. The bootstrap creates one organization, one administrator user, an organization-admin role, and grants the current Garment permission catalog. It refuses duplicate organization codes/emails through database constraints. Restart the server and sign in at `/garment/`.
+
+## Database backup and restore
+
+Create a verified SQLite snapshot:
+
+```sh
+npm run backup:garment-db
+```
+
+By default the backup is written to `backups/garment/`. To restore to a new data directory (recommended for a drill), stop the application and run:
+
+```sh
+npm run restore:garment-db -- ./backups/garment/garment-YYYY-MM-DDTHH-MM-SS-sssZ.sqlite ./var/garment-restore
+```
+
+Start a test instance with `GARMENT_DATA_DIR=./var/garment-restore` and the same protected `AUTH_SECRET`, then verify login and the restored records. The restore utility refuses to overwrite an existing database unless `--replace` is explicitly supplied; stop the server before any replacement. Keep backup files outside Git and protect them as confidential company data.
 
 ## Local verification
 
