@@ -37,7 +37,7 @@ npm run start:university
 npm run test:university
 ```
 
-The application currently has login, campus and academic-structure setup, admissions-to-student conversion, academic calendar, course catalog/prerequisites, course offerings and initial timetable APIs. Course registration, attendance, grading, finance and graduation workflows remain incomplete. Do not enter real student data.
+The application currently has login, campus and academic-structure setup, admissions-to-student conversion, academic calendar, course catalog/prerequisites, course offerings and initial timetable APIs. Student course registration/add-drop with prerequisite, registration-window, capacity and timetable validation is now included. Attendance, grading, finance and graduation workflows remain incomplete. Do not enter real student data.
 
 ## Garment Management — self-hosted first
 
