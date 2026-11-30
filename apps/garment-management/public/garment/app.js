@@ -53,7 +53,7 @@ $("loginForm").addEventListener("submit",async(e)=>{
  finally{$("loginButton").disabled=false;}
 });
 async function loadTab(){
- const cfg=config[state.tab];$("addButton").classList.toggle("hidden",state.tab==="movements"||state.tab==="finishedGoods"||state.tab==="users"||state.tab==="roles");$("sectionTitle").textContent=cfg.title;$("sectionHint").textContent=cfg.hint;clearError("dataError");
+ const cfg=config[state.tab];$("addButton").classList.toggle("hidden",state.tab==="movements"||state.tab==="finishedGoods"||state.tab==="roles");$("sectionTitle").textContent=cfg.title;$("sectionHint").textContent=cfg.hint;clearError("dataError");
  $("tableHead").innerHTML="<tr>"+cfg.columns.map(c=>"<th>"+c[1]+"</th>").join("")+"<th>Aksi</th>"+"</tr>";
  $("tableBody").innerHTML='<tr><td colspan="'+(cfg.columns.length+1)+'">Memuat…</td></tr>';
  try{
@@ -186,6 +186,16 @@ async function openEditRecord(tab,id){
 
 $("addButton").addEventListener("click",async()=>{
  $("entryFields").replaceChildren();$("entryForm").dataset.tab=state.tab;$("entryForm").dataset.mode="create";delete $("entryForm").dataset.recordId;
+ if(state.tab==="users"){
+  try{
+   const result=await api(config.roles.path);state.roles=result.data||[];
+   $("dialogTitle").textContent="Tambah Pengguna";
+   $("entryFields").append(field("Nama Lengkap","full_name"),field("Email","email","email"),field("Password Awal (minimal 12 karakter)","password","password"),field("Peran","role_id","text",true,state.roles.map(x=>({value:x.id,label:x.name+" ("+x.code+")"}))));
+   $("field_password").maxLength=256;
+   $("field_password").minLength=12;
+   $("field_password").autocomplete="new-password";
+  }catch(err){showError("dataError",err.message);return;}
+ }
  if(state.tab==="buyers"){$("dialogTitle").textContent="Tambah Buyer";$("entryFields").append(field("Kode Buyer","code"),field("Nama Buyer","name"),field("Email","email","email",false),field("Telepon","phone","tel",false));}
  if(state.tab==="styles"){$("dialogTitle").textContent="Tambah Style";$("entryFields").append(field("Kode Style","style_code"),field("Nama Style","name"),field("Jenis Produk","product_type","text",false),field("Musim","season","text",false),field("Deskripsi","description","text",false));}
  if(state.tab==="suppliers"){$("dialogTitle").textContent="Tambah Supplier";$("entryFields").append(field("Kode Supplier","code"),field("Nama Supplier","name"),field("Email","email","email",false),field("Telepon","phone","tel",false));}
@@ -251,6 +261,7 @@ $("entryForm").addEventListener("submit",async(e)=>{
  e.preventDefault();$("saveButton").disabled=true;const data=Object.fromEntries(new FormData(e.currentTarget).entries());
  try{
   let path=config[state.tab].path,body=data,method="POST";
+  if(state.tab==="users"){body={email:data.email,full_name:data.full_name,password:data.password,role_id:data.role_id};}
   if(state.tab==="procurement"){body={supplier_id:data.supplier_id,warehouse_id:data.warehouse_id,po_number:data.po_number,order_date:data.order_date,expected_date:data.expected_date||null,lines:[{material_id:data.material_id,ordered_quantity:Number(data.ordered_quantity),unit_cost_minor:Number(data.unit_cost_minor)}]};}
   if(state.tab==="boms"){body={style_id:data.style_id,version:data.version,effective_from:data.effective_from||null,lines:[{material_id:data.material_id,quantity_per_unit:Number(data.quantity_per_unit),wastage_percent:Number(data.wastage_percent||0)}]};}
   if(state.tab==="inventory"){path="/api/v1/garment/inventory/receipts";body={warehouse_id:data.warehouse_id,material_id:data.material_id,lot_number:data.lot_number,received_at:data.received_at,quantity:Number(data.quantity),purchase_order_line_id:data.purchase_order_line_id||null,idempotency_key:crypto.randomUUID()};}
