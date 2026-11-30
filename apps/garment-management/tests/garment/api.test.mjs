@@ -39,6 +39,7 @@ function mockDb({ rows = [], batchChanges = 1, permissions = ["garment:buyers:re
             async all() {
               calls.push({ sql, values, operation: "all" });
               if (sql.includes("SELECT DISTINCT rp.permission_code")) return { results: permissions.map(permission_code => ({ permission_code })) };
+              if (sql.includes("SELECT permission_code FROM role_permissions")) return { results: firstRows.rolePermissions || [] };
               if (sql.includes("FROM users u LEFT JOIN user_roles")) return { results: firstRows.users || [] };
               if (sql.includes("FROM roles r LEFT JOIN user_roles")) return { results: firstRows.roles || [] };
               if (sql.includes("SELECT id, code, name, email, phone")) return { results: rows };
@@ -47,6 +48,9 @@ function mockDb({ rows = [], batchChanges = 1, permissions = ["garment:buyers:re
             },
             async first() {
               calls.push({ sql, values, operation: "first" });
+              if (sql.includes("SELECT id FROM roles WHERE organization_id")) return firstRows.userRole || null;
+              if (sql.includes("SELECT id FROM users WHERE organization_id = ? AND email = ?")) return firstRows.duplicateUser || null;
+              if (sql.includes("SELECT id FROM branches WHERE organization_id")) return firstRows.branch || null;
               if (sql.includes("SELECT id, code, name, email, phone, is_active FROM buyers")) return firstRows.buyer || null;
               if (sql.includes("SELECT id, code, name, is_active FROM buyers")) return firstRows.archiveBuyer || null;
               if (sql.includes("SELECT id, code, name, email, phone, is_active FROM suppliers")) return firstRows.supplier || null;
@@ -923,4 +927,40 @@ test("user and role administration endpoints deny users without manage permissio
     });
     assert.equal(response.status, 403, path + " must require garment:users:manage");
   }
+});
+
+test("organization user provisioning hashes passwords, assigns tenant role, and audits creation", async () => {
+  const db = mockDb({
+    permissions: ["garment:users:manage", "garment:buyers:read"],
+    firstRows: { userRole: { id: "role-operator" }, rolePermissions: [{ permission_code: "garment:buyers:read" }] }
+  });
+  const response = await handleGarmentApi(request("/api/v1/garment/users", {
+    method: "POST", accessToken: await token(),
+    body: { email: "operator@example.test", full_name: "Operator Garment", password: "Strong-Password-2026", role_id: "role-operator" }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 201);
+  const payload = await response.json();
+  assert.equal(payload.data.email, "operator@example.test");
+  assert.equal(payload.data.is_active, true);
+  assert.equal(JSON.stringify(payload).includes("Strong-Password-2026"), false);
+  const batch = db.calls.find(call => call.operation === "batch");
+  assert.equal(batch.count, 3);
+  assert.ok(batch.statements[0].sql.includes("INSERT INTO users"));
+  assert.ok(batch.statements[0].values[5].startsWith("pbkdf2-sha256$310000$"));
+  assert.ok(batch.statements[1].sql.includes("INSERT INTO user_roles"));
+  assert.ok(batch.statements[2].sql.includes("USER_CREATED"));
+});
+
+test("organization user provisioning rejects role privilege escalation", async () => {
+  const db = mockDb({
+    permissions: ["garment:users:manage", "garment:buyers:read"],
+    firstRows: { userRole: { id: "role-admin" }, rolePermissions: [{ permission_code: "garment:users:manage" }, { permission_code: "garment:buyers:write" }] }
+  });
+  const response = await handleGarmentApi(request("/api/v1/garment/users", {
+    method: "POST", accessToken: await token(),
+    body: { email: "admin2@example.test", full_name: "Second Admin", password: "Strong-Password-2026", role_id: "role-admin" }
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).error, "role_assignment_forbidden");
+  assert.equal(db.calls.some(call => call.operation === "batch"), false);
 });
