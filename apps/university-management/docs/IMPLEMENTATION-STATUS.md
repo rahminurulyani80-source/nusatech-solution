@@ -26,12 +26,18 @@ Updated: 2026-12-01
 - [x] Student listing and course registration/add-drop APIs with prerequisite, registration-window, capacity and timetable validation.
 - [x] Audit entries for campus/academic structure and admission mutations.
 - [x] Permission-checked dashboard summary and audit-log read APIs with institution/campus scoping.
-- [x] Responsive local sign-in and initial administration/admissions UI, including scoped user listing, account creation with role/campus assignment, account disable/session revocation, student profile editing, guardian management, audited student status changes, lecturer assignment, operational dashboard and recent audit activity.
+- [x] Campus-scoped student and invoice CSV exports with permission gates, quoted cells and spreadsheet-formula neutralization.
+- [x] Responsive local sign-in and initial administration/admissions UI, including scoped user listing, account creation with role/campus assignment, account disable/session revocation, student profile editing, guardian management, audited student status changes, lecturer assignment, operational dashboard, recent audit activity and permission-gated CSV exports.
 - [x] Automated test source for schema, auth/session lifecycle, tenant boundary, admissions, student conversion/listing, prerequisite-gated registration, attendance record/correction, assessment weight limits, grade approval/locking, fee structures, invoice/payment allocation, reversal and balance recalculation, weighted transcript, graduation clearance/eligibility/approval, fresh first-admin bootstrap, and backup/restore.
 - [x] Local database backup and restore scripts with integrity checks and pre-restore safety copy.
 - [x] Local installation and operating guide; local database paths excluded from Git.
 
 ## Latest automated verification — 2026-12-01
+
+- Commit: `8a43dce5252bb4010e356954cee44d227dd7a3f0`.
+- GitHub Actions run: https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46503752079 — completed / success.
+- Added tests proving administrators can read dashboard/audit data and export student/invoice CSV, while a lower-privilege campus viewer receives HTTP 403 for these endpoints.
+- CSV exports are limited by institution and campus scope; finance export requires `ums:finance:read`, student export requires student-read/write, and cells beginning with spreadsheet formula characters are neutralized.
 
 - Commit: `4180c5e308c78244316563b6d09629eaa7e28e63`.
 - GitHub Actions run: https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46503392991 — completed / success.
