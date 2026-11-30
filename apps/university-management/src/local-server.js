@@ -441,6 +441,36 @@ const server = createServer(async (req, res) => {
         return send(res,201,{item:{id,campusId,semesterId,courseId,sectionCode,lecturerUserId,capacity,status:"OPEN"}});
       } catch(error) { if(String(error.message).includes("UNIQUE")) return send(res,409,{error:"course_offering_exists"}); throw error; }
     }
+    const lecturerAssignmentMatch = url.pathname.match(/^\/api\/course-offerings\/([^/]+)\/lecturer$/);
+    if (lecturerAssignmentMatch && req.method==="PATCH") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:offerings:manage")) return send(res,403,{error:"forbidden"});
+      const offeringId = decodeURIComponent(lecturerAssignmentMatch[1]);
+      const data = await readJson(req);
+      const lecturerUserId = cleanText(data.lecturerUserId,64) || null;
+      const offering = db.prepare("SELECT id,campus_id,lecturer_user_id FROM course_offerings WHERE institution_id=? AND id=?").get(session.institution_id,offeringId);
+      if (!offering) return send(res,404,{error:"offering_not_found"});
+      const scope = campusIdsFor(session);
+      if (scope !== null && (!offering.campus_id || !scope.includes(offering.campus_id))) return send(res,403,{error:"campus_scope_denied"});
+      if (lecturerUserId) {
+        const lecturer = db.prepare("SELECT id,campus_id FROM users WHERE institution_id=? AND id=? AND status='ACTIVE'").get(session.institution_id,lecturerUserId);
+        if (!lecturer) return send(res,400,{error:"invalid_lecturer"});
+        const lecturerPermissions = new Set(permissionsFor(session.institution_id,lecturerUserId));
+        if (!lecturerPermissions.has("ums:attendance:read") && !lecturerPermissions.has("ums:attendance:write") && !lecturerPermissions.has("ums:institution:manage")) return send(res,400,{error:"lecturer_attendance_permission_required"});
+        if (!lecturerPermissions.has("ums:institution:manage")) {
+          const lecturerCampuses = new Set([...(lecturer.campus_id ? [lecturer.campus_id] : []),...db.prepare("SELECT campus_id FROM user_campus_scopes WHERE institution_id=? AND user_id=?").all(session.institution_id,lecturerUserId).map(x=>x.campus_id)]);
+          if (!lecturerCampuses.has(offering.campus_id)) return send(res,400,{error:"lecturer_campus_access_required"});
+        }
+        const conflict = db.prepare("SELECT 1 FROM class_sessions target JOIN class_sessions other ON other.institution_id=target.institution_id AND other.starts_at<target.ends_at AND other.ends_at>target.starts_at JOIN course_offerings other_off ON other_off.institution_id=other.institution_id AND other_off.id=other.offering_id WHERE target.institution_id=? AND target.offering_id=? AND other.offering_id<>target.offering_id AND other_off.lecturer_user_id=? LIMIT 1").get(session.institution_id,offeringId,lecturerUserId);
+        if (conflict) return send(res,409,{error:"lecturer_timetable_conflict"});
+      }
+      withTransaction(() => {
+        db.prepare("UPDATE course_offerings SET lecturer_user_id=? WHERE institution_id=? AND id=?").run(lecturerUserId,session.institution_id,offeringId);
+        audit(session,"course_offering.lecturer_assigned","course_offering",offeringId,{before:offering.lecturer_user_id,after:lecturerUserId});
+      });
+      return send(res,200,{id:offeringId,lecturerUserId});
+    }
     if (url.pathname === "/api/class-sessions" && req.method === "GET") {
       const session = sessionFor(req);
       if (!session) return send(res,401,{error:"unauthenticated"});
