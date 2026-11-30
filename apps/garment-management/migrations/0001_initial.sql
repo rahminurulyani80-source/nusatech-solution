@@ -1,6 +1,6 @@
--- Garment Management / Cloudflare D1 (SQLite)
+-- Garment Management / SQLite (local or self-hosted)
 -- Migration 0001: tenant-safe master data, orders, inventory ledger, and audit foundation.
--- Apply with: npx wrangler d1 execute <DB_NAME> --file=apps/garment-management/migrations/0001_initial.sql
+-- Applied automatically by apps/garment-management/src/local-server.js; no cloud service is required.
 PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS organizations (
