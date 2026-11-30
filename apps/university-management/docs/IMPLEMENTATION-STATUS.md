@@ -18,20 +18,21 @@ Updated: 2026-11-30
 - [x] Scoped class attendance listing, recording and correction; active enrollment, campus scope and cancelled-session checks; audit entries for record/correction.
 - [x] Assessment creation with transactional 100% weight cap; grade entry, submission, approval and locking with campus checks and audit history.
 - [x] Fee structures, invoice lines with server-calculated totals, posted payment allocations, invoice balance/status recalculation, payment reversal with reason and audit.
+- [x] Weighted transcript calculation from approved/locked grades; graduation clearance tracking, credit/balance/clearance eligibility checks and audited graduation approval.
 - [x] Student listing and course registration/add-drop APIs with prerequisite, registration-window, capacity and timetable validation.
 - [x] Audit entries for campus/academic structure and admission mutations.
 - [x] Responsive local sign-in and initial administration/admissions UI.
-- [x] Automated test source for schema, auth/session lifecycle, tenant boundary, admissions, student conversion/listing, prerequisite-gated registration, attendance record/correction, assessment weight limits, grade approval/locking, fee structures, invoice/payment allocation, reversal and balance recalculation, and backup/restore.
+- [x] Automated test source for schema, auth/session lifecycle, tenant boundary, admissions, student conversion/listing, prerequisite-gated registration, attendance record/correction, assessment weight limits, grade approval/locking, fee structures, invoice/payment allocation, reversal and balance recalculation, weighted transcript, graduation clearance/eligibility/approval, and backup/restore.
 - [x] Local database backup and restore scripts with integrity checks and pre-restore safety copy.
 - [x] Local installation and operating guide; local database paths excluded from Git.
 
 ## Latest automated verification — 2026-11-30
 
-- Commit: `46a8a6e6a76ca3910210007eacc9bfc4d10a5d88`.
-- GitHub Actions run: https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46431119312 — completed / success.
+- Commit: `33aaf5e87e7f46e45b9b317cab2cd0f2c528c5e1`.
+- GitHub Actions run: https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46431536193 — completed / success.
 - Job: `schema-and-runtime`; command: `npm run test:university`.
 - Runner: GitHub-hosted Ubuntu 26.04, Node.js 22.23.5.
-- Test result: 3 passed, 0 failed. Coverage includes institution-scoped auth/session/CSRF, admissions decision and applicant-to-student conversion, student listing, prerequisite enforcement and registration, attendance listing/recording/correction, assessment weight-cap enforcement, grade submission/approval/locking, fee structures, invoice/payment allocation, reversal and balance recalculation, backup/restore integrity, and core schema migration.
+- Test result: 3 passed, 0 failed. Coverage includes institution-scoped auth/session/CSRF, admissions decision and applicant-to-student conversion, student listing, prerequisite enforcement and registration, attendance listing/recording/correction, assessment weight-cap enforcement, grade submission/approval/locking, fee structures, invoice/payment allocation, reversal and balance recalculation, weighted transcript, graduation clearance/eligibility/approval, backup/restore integrity, and core schema migration.
 - Fixes included a synchronous SQLite transaction helper using `BEGIN IMMEDIATE` / `COMMIT` / `ROLLBACK`, correction of the student-list name projection, and correction of prerequisite-test fixture ordering.
 - This is a green baseline test run, not completion of the full MVP or independent acceptance.
 
@@ -53,7 +54,7 @@ Updated: 2026-11-30
 - [x] Initial class-session scheduling and scoped attendance recording/correction. Full lecturer attendance workflow, attendance policies and browser E2E remain pending.
 - [x] Initial assessment creation, grade entry/submission/approval/locking, transactional weight cap and audit history. Post-lock correction workflow and transcript calculation remain pending.
 - [x] Fee structures, invoice lines, payment allocation, outstanding balance and audited payment reversal. Refund workflow and bank/payment reconciliation remain pending.
-- [ ] Graduation eligibility and clearance.
+- [x] Initial graduation clearance tracking, eligibility checks (completed credits, final grades, outstanding balance and clearances) and audited graduation approval. Configurable graduation policies and browser E2E remain pending.
 - [ ] Dashboards, scoped CSV/PDF exports, operational logs and backup retention automation.
 - [ ] Password recovery workflow, stronger persistent rate limiting, session revocation controls and further hardening.
 
