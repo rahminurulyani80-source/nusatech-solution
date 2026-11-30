@@ -77,6 +77,15 @@ async function verifyPassword(password, stored) {
   return diff === 0;
 }
 
+async function hashPassword(password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt, iterations: PBKDF2_ITERATIONS, hash: "SHA-256" }, material, 256
+  ));
+  return "pbkdf2-sha256$" + PBKDF2_ITERATIONS + "$" + encode(salt) + "$" + encode(bits);
+}
+
 async function loadPermissions(db, organizationId, userId) {
   const result = await db.prepare(
     "SELECT DISTINCT rp.permission_code FROM user_roles ur JOIN role_permissions rp ON rp.organization_id = ur.organization_id AND rp.role_id = ur.role_id JOIN permissions p ON p.code = rp.permission_code WHERE ur.organization_id = ? AND ur.user_id = ? ORDER BY rp.permission_code"
@@ -86,7 +95,7 @@ async function loadPermissions(db, organizationId, userId) {
 
 async function loadActiveUser(db, organizationId, userId) {
   return db.prepare(
-    "SELECT u.id, u.organization_id, u.branch_id, u.email, u.full_name, u.password_hash, u.is_active, u.locked_until, o.is_active AS organization_active FROM users u JOIN organizations o ON o.id = u.organization_id WHERE u.organization_id = ? AND u.id = ? LIMIT 1"
+    "SELECT u.id, u.organization_id, u.branch_id, u.email, u.full_name, u.password_hash, u.password_change_required, u.is_active, u.locked_until, o.is_active AS organization_active FROM users u JOIN organizations o ON o.id = u.organization_id WHERE u.organization_id = ? AND u.id = ? LIMIT 1"
   ).bind(organizationId, userId).first();
 }
 
@@ -110,7 +119,7 @@ async function issueTokens(db, env, user) {
   return {
     access_token: accessToken, token_type: "Bearer", expires_in: ACCESS_TTL_SECONDS,
     refresh_token: refreshToken, refresh_expires_at: expiresAt,
-    user: { id: user.id, email: user.email, full_name: user.full_name, organization_id: user.organization_id }
+    user: { id: user.id, email: user.email, full_name: user.full_name, organization_id: user.organization_id, password_change_required: Number(user.password_change_required || 0) === 1 }
   };
 }
 
@@ -142,6 +151,10 @@ export async function authenticate(request, env, permission) {
   const user = await loadActiveUser(env.DB, claims.organization_id, claims.sub);
   if (!user || user.is_active !== 1 || user.organization_active !== 1) {
     return { error: json({ error: "unauthorized" }, 401) };
+  }
+  if (Number(user.password_change_required || 0) === 1 &&
+      new URL(request.url).pathname !== "/api/v1/auth/password/change") {
+    return { error: json({ error: "password_change_required" }, 403) };
   }
   const permissions = await loadPermissions(env.DB, claims.organization_id, claims.sub);
   if (!permissions.includes(permission)) return { error: json({ error: "forbidden" }, 403) };
@@ -188,14 +201,14 @@ export async function refresh(request, env) {
   }
   const hash = await sha256(body.refresh_token);
   const session = await env.DB.prepare(
-    "SELECT s.id, s.organization_id, s.user_id, s.expires_at, s.revoked_at, u.id AS active_user_id, u.branch_id, u.email, u.full_name, u.is_active, o.is_active AS organization_active FROM auth_sessions s JOIN users u ON u.organization_id = s.organization_id AND u.id = s.user_id JOIN organizations o ON o.id = u.organization_id WHERE s.refresh_token_hash = ? LIMIT 1"
+    "SELECT s.id, s.organization_id, s.user_id, s.expires_at, s.revoked_at, u.id AS active_user_id, u.branch_id, u.email, u.full_name, u.password_change_required, u.is_active, o.is_active AS organization_active FROM auth_sessions s JOIN users u ON u.organization_id = s.organization_id AND u.id = s.user_id JOIN organizations o ON o.id = u.organization_id WHERE s.refresh_token_hash = ? LIMIT 1"
   ).bind(hash).first();
   if (!session || session.revoked_at || session.expires_at <= new Date().toISOString() ||
       session.is_active !== 1 || session.organization_active !== 1) {
     return json({ error: "invalid_refresh_token" }, 401);
   }
   const user = { id: session.user_id, organization_id: session.organization_id, branch_id: session.branch_id,
-    email: session.email, full_name: session.full_name };
+    email: session.email, full_name: session.full_name, password_change_required: Number(session.password_change_required || 0) };
   const newRefreshToken = randomToken();
   const newExpiresAt = new Date(Date.now() + REFRESH_TTL_SECONDS * 1000).toISOString();
   try {
@@ -212,6 +225,36 @@ export async function refresh(request, env) {
   } catch {
     return json({ error: "refresh_failed" }, 401);
   }
+}
+
+export async function changePassword(request, env) {
+  if (!env.DB || !env.AUTH_SECRET || env.AUTH_SECRET.length < 32) return json({ error: "service_not_configured" }, 503);
+  const match = /^Bearer ([A-Za-z0-9._-]+)$/.exec(request.headers.get("authorization") || "");
+  const claims = match && await verifyAccessToken(match[1], env.AUTH_SECRET);
+  if (!claims) return json({ error: "unauthorized" }, 401);
+  const user = await loadActiveUser(env.DB, claims.organization_id, claims.sub);
+  if (!user || user.is_active !== 1 || user.organization_active !== 1) return json({ error: "unauthorized" }, 401);
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body.current_password !== "string" ||
+      typeof body.new_password !== "string" || body.new_password.length < 12 ||
+      body.new_password.length > 256 || body.new_password === body.current_password) {
+    return json({ error: "invalid_password_change", message: "Password baru harus 12–256 karakter dan berbeda dari password lama." }, 422);
+  }
+  if (!await verifyPassword(body.current_password, user.password_hash)) {
+    return json({ error: "invalid_current_password" }, 401);
+  }
+  const passwordHash = await hashPassword(body.new_password);
+  const results = await env.DB.batch([
+    env.DB.prepare(
+      "UPDATE users SET password_hash = ?, password_change_required = 0, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE organization_id = ? AND id = ? AND is_active = 1"
+    ).bind(passwordHash, claims.organization_id, claims.sub),
+    env.DB.prepare(
+      "UPDATE auth_sessions SET revoked_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE organization_id = ? AND user_id = ? AND revoked_at IS NULL"
+    ).bind(claims.organization_id, claims.sub)
+  ]);
+  if (Number(results?.[0]?.meta?.changes || 0) !== 1) return json({ error: "password_change_conflict" }, 409);
+  const updatedUser = { ...user, password_hash: passwordHash, password_change_required: 0 };
+  return json(await issueTokens(env.DB, env, updatedUser));
 }
 
 export async function logout(request, env) {
