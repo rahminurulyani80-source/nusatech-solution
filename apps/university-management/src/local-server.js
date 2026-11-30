@@ -293,6 +293,92 @@ const server = createServer(async (req, res) => {
         return send(res,201,{courseId,prerequisiteCourseId});
       } catch(error) { if(String(error.message).includes("UNIQUE")) return send(res,409,{error:"prerequisite_exists"}); throw error; }
     }
+    if (url.pathname === "/api/course-offerings" && req.method === "GET") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:offerings:manage") && !hasPermission(session,"ums:students:read")) return send(res,403,{error:"forbidden"});
+      const scope = campusIdsFor(session);
+      const semesterId = cleanText(url.searchParams.get("semesterId"),64);
+      const clauses = ["o.institution_id=?"];
+      const args = [session.institution_id];
+      if (semesterId) { clauses.push("o.semester_id=?"); args.push(semesterId); }
+      if (scope !== null) {
+        if (!scope.length) clauses.push("o.campus_id IS NULL");
+        else { clauses.push("o.campus_id IN ("+scope.map(()=>"?").join(",")+")"); args.push(...scope); }
+      }
+      const rows = db.prepare("SELECT o.id,o.campus_id,o.semester_id,o.course_id,o.section_code,o.lecturer_user_id,o.capacity,o.status,c.code AS course_code,c.name AS course_name FROM course_offerings o JOIN courses c ON c.institution_id=o.institution_id AND c.id=o.course_id WHERE "+clauses.join(" AND ")+" ORDER BY c.code,o.section_code").all(...args);
+      return send(res,200,{items:rows});
+    }
+    if (url.pathname === "/api/course-offerings" && req.method === "POST") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:offerings:manage")) return send(res,403,{error:"forbidden"});
+      const data = await readJson(req);
+      const campusId = cleanText(data.campusId,64) || session.campus_id || null;
+      const semesterId = cleanText(data.semesterId,64);
+      const courseId = cleanText(data.courseId,64);
+      const sectionCode = cleanText(data.sectionCode,24).toUpperCase();
+      const lecturerUserId = cleanText(data.lecturerUserId,64) || null;
+      const capacity = Number(data.capacity);
+      const scope = campusIdsFor(session);
+      if (!campusId || !semesterId || !courseId || !/^[A-Z0-9_-]{1,24}$/.test(sectionCode) || !Number.isInteger(capacity) || capacity<1 || capacity>1000) return send(res,400,{error:"invalid_course_offering"});
+      if (scope !== null && !scope.includes(campusId)) return send(res,403,{error:"campus_scope_denied"});
+      if (!db.prepare("SELECT 1 FROM campuses WHERE institution_id=? AND id=?").get(session.institution_id,campusId)) return send(res,400,{error:"invalid_campus"});
+      if (!db.prepare("SELECT 1 FROM semesters WHERE institution_id=? AND id=?").get(session.institution_id,semesterId)) return send(res,400,{error:"invalid_semester"});
+      const course = db.prepare("SELECT f.campus_id FROM courses c LEFT JOIN programs p ON p.institution_id=c.institution_id AND p.id=c.program_id LEFT JOIN departments d ON d.institution_id=p.institution_id AND d.id=p.department_id LEFT JOIN faculties f ON f.institution_id=d.institution_id AND f.id=d.faculty_id WHERE c.institution_id=? AND c.id=?").get(session.institution_id,courseId);
+      if (!course || (course.campus_id && course.campus_id!==campusId)) return send(res,400,{error:"invalid_course"});
+      if (lecturerUserId && !db.prepare("SELECT 1 FROM users WHERE institution_id=? AND id=? AND status='ACTIVE'").get(session.institution_id,lecturerUserId)) return send(res,400,{error:"invalid_lecturer"});
+      const id = randomUUID();
+      try {
+        db.prepare("INSERT INTO course_offerings(id,institution_id,campus_id,semester_id,course_id,section_code,lecturer_user_id,capacity) VALUES(?,?,?,?,?,?,?,?)")
+          .run(id,session.institution_id,campusId,semesterId,courseId,sectionCode,lecturerUserId,capacity);
+        audit(session,"course_offering.created","course_offering",id,{campusId,semesterId,courseId,sectionCode,lecturerUserId,capacity});
+        return send(res,201,{item:{id,campusId,semesterId,courseId,sectionCode,lecturerUserId,capacity,status:"OPEN"}});
+      } catch(error) { if(String(error.message).includes("UNIQUE")) return send(res,409,{error:"course_offering_exists"}); throw error; }
+    }
+    if (url.pathname === "/api/class-sessions" && req.method === "GET") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:offerings:manage") && !hasPermission(session,"ums:attendance:read") && !hasPermission(session,"ums:students:read")) return send(res,403,{error:"forbidden"});
+      const offeringId = cleanText(url.searchParams.get("offeringId"),64);
+      if (!offeringId) return send(res,400,{error:"offering_required"});
+      const offering = db.prepare("SELECT campus_id FROM course_offerings WHERE institution_id=? AND id=?").get(session.institution_id,offeringId);
+      if (!offering) return send(res,404,{error:"offering_not_found"});
+      const scope = campusIdsFor(session);
+      if (scope !== null && (!offering.campus_id || !scope.includes(offering.campus_id))) return send(res,403,{error:"campus_scope_denied"});
+      const rows = db.prepare("SELECT id,session_number,starts_at,ends_at,room,topic,status FROM class_sessions WHERE institution_id=? AND offering_id=? ORDER BY starts_at").all(session.institution_id,offeringId);
+      return send(res,200,{items:rows});
+    }
+    if (url.pathname === "/api/class-sessions" && req.method === "POST") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:offerings:manage")) return send(res,403,{error:"forbidden"});
+      const data = await readJson(req);
+      const offeringId = cleanText(data.offeringId,64);
+      const startsAt = cleanText(data.startsAt,32);
+      const endsAt = cleanText(data.endsAt,32);
+      const room = cleanText(data.room,80) || null;
+      const topic = cleanText(data.topic,200) || null;
+      const startTime = Date.parse(startsAt);
+      const endTime = Date.parse(endsAt);
+      if (!offeringId || !Number.isFinite(startTime) || !Number.isFinite(endTime) || endTime<=startTime) return send(res,400,{error:"invalid_class_session"});
+      const offering = db.prepare("SELECT campus_id,lecturer_user_id FROM course_offerings WHERE institution_id=? AND id=?").get(session.institution_id,offeringId);
+      if (!offering) return send(res,404,{error:"offering_not_found"});
+      const scope = campusIdsFor(session);
+      if (scope !== null && (!offering.campus_id || !scope.includes(offering.campus_id))) return send(res,403,{error:"campus_scope_denied"});
+      const conflict = db.prepare(`SELECT cs.id FROM class_sessions cs JOIN course_offerings o ON o.institution_id=cs.institution_id AND o.id=cs.offering_id
+        WHERE cs.institution_id=? AND cs.starts_at<? AND cs.ends_at>? AND (
+          (? IS NOT NULL AND o.lecturer_user_id=?) OR
+          (? IS NOT NULL AND lower(cs.room)=lower(?) AND o.campus_id=?)
+        ) LIMIT 1`).get(session.institution_id,endsAt,startsAt,offering.lecturer_user_id,offering.lecturer_user_id,room,room,offering.campus_id);
+      if (conflict) return send(res,409,{error:"timetable_conflict"});
+      const sessionNumber = db.prepare("SELECT COALESCE(MAX(session_number),0)+1 AS next FROM class_sessions WHERE institution_id=? AND offering_id=?").get(session.institution_id,offeringId).next;
+      const id = randomUUID();
+      db.prepare("INSERT INTO class_sessions(id,institution_id,offering_id,session_number,starts_at,ends_at,topic,room) VALUES(?,?,?,?,?,?,?,?)")
+        .run(id,session.institution_id,offeringId,sessionNumber,startsAt,endsAt,topic,room);
+      audit(session,"class_session.created","class_session",id,{offeringId,sessionNumber,startsAt,endsAt,room,topic});
+      return send(res,201,{item:{id,offeringId,sessionNumber,startsAt,endsAt,room,topic,status:"SCHEDULED"}});
+    }
     if (url.pathname === "/api/applicants" && req.method === "GET") {
       const session = sessionFor(req);
       if (!session) return send(res,401,{error:"unauthenticated"});
