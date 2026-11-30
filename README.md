@@ -19,18 +19,36 @@ Responsive company website and workspace UI preview.
 ## Business Suite prototype
 Open `/operations.html` from the deployed site. The current browser-local prototype supports product and stock entry, retail sales with stock deduction, restaurant order tracking, and CSV export. It is separate from the new Garment API implementation.
 
-## Garment Management — implementation in progress
-- Frontend: `public/garment/` includes Buyer, Style, Supplier, Material, Warehouse, Procurement, BOM, Inventory, Orders, Production, QC, Packing, and Shipment modules.
-- Backend: tenant-scoped APIs, permission checks, audit records, supplier purchase orders and receipts, BOM-controlled material issues, production orders, QC inspections, finished-goods stock lots, packing cartons, and shipment/delivery status.
-- Database: seven ordered SQL migrations and a permission seeder under `apps/garment-management/`.
-- Workflow and setup instructions: [Garment operational workflow](docs/garment-workflows.md) and [setup/auth guide](docs/garment-setup-auth-deployment.md).
-- Latest verified CI at this code slice: 75 API/auth tests passed; schema/frontend workflow passed with a full SQLite supplier-to-shipment relational path and foreign-key checks.
-- **Not production-ready:** API tests still use mocked D1, SQLite is ephemeral rather than a live Cloudflare D1 binding, and browser E2E, live D1 integration, independent security/accessibility review, fresh-install test, and backup/restore drill remain outstanding. No live database is provisioned or deployed.
+## Garment Management — self-hosted first
+
+Garment Management is being developed for local/on-premises operation first, per owner instruction. **Do not provision Cloudflare D1, deploy to Cloudflare, or use another cloud service for this application.** Source code, schema, seeders, install scripts, documentation, and test evidence are maintained in this GitHub repository.
+
+- Frontend: `public/garment/` — Buyer, Style, Supplier, Material, Warehouse, Procurement, BOM, Inventory, Orders, Production, QC, Packing, and Shipment screens.
+- Backend: tenant-scoped APIs, role/permission checks, audit records, procurement/receiving, BOM, production, QC, finished-goods, packing, and shipment workflow.
+- Local runtime: `src/local-server.js` — Node.js HTTP server with an on-disk SQLite database; no Cloudflare dependency.
+- Schema: seven ordered migrations and permission seeder under `apps/garment-management/`.
+- First administrator: `scripts/bootstrap-garment-admin.mjs`.
+- Local installation: [Self-hosted setup guide](docs/garment-self-hosted.md).
+- Operational process: [Garment workflow guide](docs/garment-workflows.md).
+
+### Run locally
+
+Requires Node.js 22.13+.
+
+```sh
+export AUTH_SECRET="$(openssl rand -base64 48)"
+npm run start:garment
+```
+
+Open `http://127.0.0.1:8787/garment/`. The first run creates the SQLite database, applies migrations 0001–0007, and seeds permissions. Follow the self-hosted guide to create the first organization administrator securely.
+
+### Current acceptance boundary
+
+The self-hosted server, schema initialization, frontend serving, first-admin bootstrap, login, and authenticated Buyer create/list path have been added to automated integration coverage. Latest CI evidence must be checked before each release. This is **not yet declared ready for live company operations**: complete browser E2E across every workflow, full user/role administration, independent security/accessibility review, fresh-install verification on a clean machine, and backup/restore drill remain mandatory. Do not enter real business data until those gates pass.
 
 ## Deployment
-The repository is prepared for Cloudflare Workers Builds. In Cloudflare, connect this repository under the existing Worker’s **Settings → Builds**, select branch `main`, and use the root `wrangler.toml`. The Worker name must remain `quiet-glitter-fddd`.
 
-A GitHub commit does not itself confirm a Cloudflare deployment. Verify a successful Cloudflare build and then open the live URL.
+Garment Management is not to be deployed to Cloudflare or any other cloud until the owner explicitly changes this instruction. For current use, follow the self-hosted installation guide. The existing Cloudflare Worker configuration relates to the separate website target and is not a prerequisite for local Garment Management.
 
 ## Demo data and security
 The Business Suite prototype stores entries in the current browser's localStorage. It has no server database, authentication, multi-user sync, backup, or production security yet. The Garment application is a separate implementation in progress; its current tests do not connect to a provisioned D1 database. Do not enter real customer, employee, financial, or confidential data in either unfinished system.
