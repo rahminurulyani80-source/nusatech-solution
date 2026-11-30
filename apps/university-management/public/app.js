@@ -27,6 +27,7 @@ async function loadSession() {
 }
 $("login-form").addEventListener("submit", async event => {
   event.preventDefault();
+  const formElement = event.currentTarget;
   const button = $("login-button");
   button.disabled = true;
   showMessage("Memverifikasi akun…");
@@ -40,7 +41,7 @@ $("login-form").addEventListener("submit", async event => {
     const data = await response.json();
     if (!response.ok) throw new Error(response.status === 429 ? "Terlalu banyak percobaan. Coba lagi nanti." : "Kode institusi, email, atau kata sandi tidak valid.");
     csrfToken = data.csrfToken;
-    event.currentTarget.reset();
+    formElement.reset();
     showAccount(data.user);
   } catch (error) { showMessage(error.message || "Tidak dapat masuk. Periksa koneksi lokal.",true); }
   finally { button.disabled = false; }
