@@ -30,7 +30,10 @@ const passwordHash = "scrypt$" + salt + "$" + scryptSync(password, salt, 64).toS
 const institutionId = randomBytes(16).toString("hex");
 const userId = randomBytes(16).toString("hex");
 const roleId = randomBytes(16).toString("hex");
-const tx = db.transaction(() => {
+let transactionStarted = false;
+try {
+  db.exec("BEGIN IMMEDIATE");
+  transactionStarted = true;
   db.prepare("INSERT INTO institutions(id,code,name) VALUES(?,?,?)").run(institutionId,code,process.env.UMS_ADMIN_INSTITUTION_NAME.trim());
   db.prepare("INSERT INTO users(id,institution_id,email,full_name,password_hash,status,must_change_password) VALUES(?,?,?,?,?,'ACTIVE',0)")
     .run(userId,institutionId,email,process.env.UMS_ADMIN_NAME.trim(),passwordHash);
@@ -38,7 +41,12 @@ const tx = db.transaction(() => {
   db.prepare("INSERT INTO role_permissions(institution_id,role_id,permission_code) SELECT ?,?,code FROM permissions")
     .run(institutionId,roleId);
   db.prepare("INSERT INTO user_roles(institution_id,user_id,role_id) VALUES(?,?,?)").run(institutionId,userId,roleId);
-});
-try { tx(); }
-finally { db.close(); }
+  db.exec("COMMIT");
+  transactionStarted = false;
+} catch (error) {
+  if (transactionStarted) db.exec("ROLLBACK");
+  throw error;
+} finally {
+  db.close();
+}
 process.stdout.write("University administrator created. Institution: " + code + "; login: " + email + "\n");
