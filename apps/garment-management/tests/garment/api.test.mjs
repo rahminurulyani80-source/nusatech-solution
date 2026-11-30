@@ -38,7 +38,7 @@ function mockDb({ rows = [], batchChanges = 1, permissions = ["garment:buyers:re
             values,
             async all() {
               calls.push({ sql, values, operation: "all" });
-              if (sql.includes("SELECT DISTINCT rp.permission_code")) return { results: permissions.map(permission_code => ({ permission_code })) };
+              if (sql.includes("SELECT DISTINCT rp.permission_code") && !sql.includes("FROM role_permissions")) return { results: permissions.map(permission_code => ({ permission_code })) };
               if (sql.includes("SELECT permission_code FROM role_permissions")) return { results: firstRows.rolePermissions || [] };
               if (sql.includes("FROM users u LEFT JOIN user_roles")) return { results: firstRows.users || [] };
               if (sql.includes("FROM roles r LEFT JOIN user_roles")) return { results: firstRows.roles || [] };
