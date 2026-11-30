@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, readdir, rm } from "node:fs/promises";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
@@ -14,6 +14,7 @@ test("local backup and restore verify database integrity and preserve rollback c
   const temp = await mkdtemp(resolve(tmpdir(),"ums-backup-XXXXXX"));
   const dataDir = resolve(temp,"data");
   const dbPath = resolve(dataDir,"university.sqlite");
+  await mkdir(dataDir,{recursive:true});
   const backupPath = resolve(temp,"backup.sqlite");
   const db = new DatabaseSync(dbPath);
   db.exec("PRAGMA foreign_keys=ON");
