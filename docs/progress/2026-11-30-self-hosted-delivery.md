@@ -107,3 +107,12 @@ Roles below are responsibility labels, not independent employees or parallel age
 - Latest commit history was inspected; open Garment issues #1 and #2 remain open. No fresh workflow run for the newest test commit was available at the time of this report.
 - Role evidence for this increment: Security Engineer and Automation Tester contributed the fail-closed test artifact; Project Manager inspected commits/issues/CI and recorded the pending verification. Other roles did not perform a new artifact-backed task in this increment.
 - Blockers remain: browser E2E, full user/role administration UI and least-privilege verification, independent QA/security/accessibility review, clean install and backup/restore drill on the owner's hardware, and stable SQLite driver review. Garment remains **PROSES**; University remains **BELUM MULAI**. No cloud/Cloudflare was used.
+
+
+## Follow-up implementation — organization user provisioning (30 Nov 2026)
+- Commit `2ee1645d098a202f11e2dd3c20af18e5d868b200`: added tenant-scoped POST `/api/v1/garment/users`.
+- Commit `d3d4f6c4c9191260093809e37f761737af94156d`: added API tests for password hashing, role assignment, audit creation, and role privilege-escalation rejection.
+- Commit `0f2b86969dea58a6fc74ac1c7d3319fc19dfc4bb`: added admin UI form for creating users.
+- Passwords are PBKDF2-HMAC-SHA-256 hashed with 310,000 iterations and are never returned by the API. User, role link, and audit entry are submitted in one database batch. Requested role permissions must be a subset of the acting administrator's effective permissions.
+- Verification boundary: commits were confirmed in GitHub. GitHub Actions result for these newest commits has not yet been confirmed; do not treat the new tests as passed until Actions evidence is available.
+- Remaining: edit/disable users, safe password reset, stronger last-administrator safeguards, UI-level E2E for user provisioning, independent security review.
