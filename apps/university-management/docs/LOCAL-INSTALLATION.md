@@ -51,7 +51,7 @@ The password must be at least 14 characters. The bootstrap refuses to overwrite 
 npm run start:university
 ```
 
-Open `http://127.0.0.1:8788/`. Sign in using the institution code, administrator email, and password. Users with `ums:users:manage` can access the initial user administration panel to list users, create accounts with existing roles and campus scopes, and disable accounts (which revokes active sessions). The login session uses an HttpOnly, SameSite=Strict cookie; logout requires a CSRF token.
+Open `http://127.0.0.1:8788/`. Sign in using the institution code, administrator email, and password. Users with `ums:users:manage` can list users, create accounts with existing roles and campus scopes, and disable accounts (which revokes active sessions). Users with `ums:students:read` or `ums:students:write` can view student profiles and guardians; write permission enables profile edits, guardian maintenance and audited status changes. The login session uses an HttpOnly, SameSite=Strict cookie; logout requires a CSRF token.
 
 ## 5. Run automated tests
 
