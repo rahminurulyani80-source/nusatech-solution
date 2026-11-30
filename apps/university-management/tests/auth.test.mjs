@@ -133,6 +133,11 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
       method:"POST",headers:csrfHeaders,body:JSON.stringify({courseId:course.id,prerequisiteCourseId:prerequisiteCourse.id})
     });
     assert.equal(prerequisiteResponse.status,201);
+    const cyclicPrerequisite = await fetch(base + "/api/course-prerequisites",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({courseId:prerequisiteCourse.id,prerequisiteCourseId:course.id})
+    });
+    assert.equal(cyclicPrerequisite.status,409);
+    assert.equal((await cyclicPrerequisite.json()).error,"prerequisite_cycle");
     const courses = await fetch(base + "/api/courses?programId="+encodeURIComponent(program.id),{headers:{cookie}});
     assert.equal(courses.status,200);
     assert.equal((await courses.json()).items.length,2);
