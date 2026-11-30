@@ -1536,6 +1536,47 @@ const server = createServer(async (req, res) => {
       });
       return send(res,existing ? 200 : 201,{id:attendanceId,sessionId,studentId,status,note,corrected:Boolean(existing)});
     }
+    if (url.pathname === "/api/dashboard/summary" && req.method === "GET") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:reports:read")) return send(res,403,{error:"forbidden"});
+      const scope = campusIdsFor(session);
+      const scopedWhere = (alias, column = "campus_id") => {
+        if (scope === null) return {sql:"",args:[]};
+        if (!scope.length) return {sql:" AND 1=0",args:[]};
+        return {sql:" AND "+alias+"."+column+" IN ("+scope.map(()=>"?").join(",")+")",args:scope};
+      };
+      const applicantScope = scopedWhere("a");
+      const studentScope = scopedWhere("s");
+      const offeringScope = scopedWhere("o");
+      const pendingApplicants = hasPermission(session,"ums:admissions:read") || hasPermission(session,"ums:admissions:write")
+        ? db.prepare("SELECT COUNT(*) AS total FROM applicants a WHERE a.institution_id=? AND a.status IN ('SUBMITTED','UNDER_REVIEW')"+applicantScope.sql).get(session.institution_id,...applicantScope.args).total : null;
+      const activeStudents = hasPermission(session,"ums:students:read") || hasPermission(session,"ums:students:write")
+        ? db.prepare("SELECT COUNT(*) AS total FROM students s WHERE s.institution_id=? AND s.status='ACTIVE'"+studentScope.sql).get(session.institution_id,...studentScope.args).total : null;
+      const openOfferings = hasPermission(session,"ums:offerings:manage") || hasPermission(session,"ums:attendance:read")
+        ? db.prepare("SELECT COUNT(*) AS total FROM course_offerings o WHERE o.institution_id=? AND o.status='OPEN'"+offeringScope.sql).get(session.institution_id,...offeringScope.args).total : null;
+      let finance = null;
+      if (hasPermission(session,"ums:finance:read")) {
+        const invoiceScope = scopedWhere("s");
+        finance = db.prepare(`SELECT COUNT(*) AS total,
+          COALESCE(SUM(CASE WHEN i.status NOT IN ('VOID','PAID') THEN MAX(0,i.total_amount-COALESCE((SELECT SUM(pa.amount) FROM payment_allocations pa JOIN payments p ON p.institution_id=pa.institution_id AND p.id=pa.payment_id WHERE pa.institution_id=i.institution_id AND pa.invoice_id=i.id AND p.status='POSTED'),0)) ELSE 0 END),0) AS outstanding
+          FROM invoices i JOIN students s ON s.institution_id=i.institution_id AND s.id=i.student_id
+          WHERE i.institution_id=? AND i.status NOT IN ('VOID','PAID')${invoiceScope.sql}`).get(session.institution_id,...invoiceScope.args);
+      }
+      return send(res,200,{pendingApplicants,activeStudents,openOfferings,outstandingInvoices:finance?.total ?? null,outstandingAmount:finance?.outstanding ?? null});
+    }
+    if (url.pathname === "/api/audit-logs" && req.method === "GET") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:audit:read")) return send(res,403,{error:"forbidden"});
+      const scope = campusIdsFor(session);
+      const where = scope === null ? "" : !scope.length ? " AND 1=0" : " AND (l.campus_id IN ("+scope.map(()=>"?").join(",")+") OR l.campus_id IS NULL)";
+      const args = [session.institution_id,...(scope === null ? [] : scope)];
+      const requested = Number(url.searchParams.get("limit") || 50);
+      const limit = Number.isInteger(requested) ? Math.max(1,Math.min(100,requested)) : 50;
+      const items = db.prepare("SELECT l.id,l.action,l.entity_type,l.entity_id,l.created_at,u.full_name AS actor_name FROM audit_logs l LEFT JOIN users u ON u.institution_id=l.institution_id AND u.id=l.actor_user_id WHERE l.institution_id=?"+where+" ORDER BY l.created_at DESC,l.id DESC LIMIT ?").all(...args,limit);
+      return send(res,200,{items});
+    }
     if (url.pathname.startsWith("/api/")) {
       return send(res, 501, { error:"api_not_implemented" });
     }
