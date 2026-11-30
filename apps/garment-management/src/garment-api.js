@@ -179,17 +179,22 @@ async function updateOrganizationUserRoles(request, env, claims, actorPermission
 
   const nextRoleIds = [...body.role_ids].sort();
   const statements = [
-    env.DB.prepare("DELETE FROM user_roles WHERE organization_id = ? AND user_id = ?")
-      .bind(claims.organization_id, targetId),
+    env.DB.prepare(
+      "DELETE FROM user_roles WHERE organization_id = ? AND user_id = ? AND (? = 0 OR NOT EXISTS (SELECT 1 FROM users u WHERE u.organization_id = ? AND u.id = ? AND u.is_active = 1) OR NOT EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.organization_id = ur.organization_id AND rp.role_id = ur.role_id WHERE ur.organization_id = ? AND ur.user_id = ? AND rp.permission_code = 'garment:users:manage') OR (SELECT COUNT(DISTINCT u.id) FROM users u JOIN user_roles ur ON ur.organization_id = u.organization_id AND ur.user_id = u.id JOIN role_permissions rp ON rp.organization_id = ur.organization_id AND rp.role_id = ur.role_id WHERE u.organization_id = ? AND u.is_active = 1 AND rp.permission_code = 'garment:users:manage') > 1)"
+    ).bind(claims.organization_id, targetId, nextIsAdmin ? 0 : 1,
+      claims.organization_id, targetId, claims.organization_id, targetId, claims.organization_id),
     ...nextRoleIds.map(roleId => env.DB.prepare(
-      "INSERT INTO user_roles (organization_id, user_id, role_id) VALUES (?, ?, ?)"
+      "INSERT INTO user_roles (organization_id, user_id, role_id) SELECT ?, ?, ? WHERE changes() > 0"
     ).bind(claims.organization_id, targetId, roleId)),
     env.DB.prepare(
-      "INSERT INTO audit_logs (id, organization_id, branch_id, actor_user_id, action, entity_type, entity_id, before_json, after_json, request_id) VALUES (?, ?, ?, ?, 'USER_ROLES_UPDATED', 'user', ?, ?, ?, ?)"
+      "INSERT INTO audit_logs (id, organization_id, branch_id, actor_user_id, action, entity_type, entity_id, before_json, after_json, request_id) SELECT ?, ?, ?, ?, 'USER_ROLES_UPDATED', 'user', ?, ?, ?, ? WHERE changes() > 0"
     ).bind(requestId(), claims.organization_id, claims.branch_id || null, claims.sub, targetId,
       JSON.stringify({ role_ids: currentRoleIds }), JSON.stringify({ role_ids: nextRoleIds }), requestId())
   ];
-  await env.DB.batch(statements);
+  const results = await env.DB.batch(statements);
+  if (Number(results?.[0]?.meta?.changes || 0) !== 1) {
+    return json({ error: "last_active_administrator", message: "Perubahan peran dibatalkan agar administrator aktif terakhir tetap tersedia." }, 409);
+  }
   return json({ data: { id: targetId, role_ids: nextRoleIds } });
 }
 
