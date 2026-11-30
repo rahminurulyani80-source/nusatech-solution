@@ -76,6 +76,36 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
     const payload = await login.json();
     assert.equal(payload.user.institution.code,"TESTU");
     assert.ok(payload.permissions.includes("ums:institution:manage"));
+    const csrfHeaders = {"content-type":"application/json","x-csrf-token":payload.csrfToken};
+    const campusResponse = await fetch(base + "/api/campuses",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({code:"MAIN",name:"Main Campus",address:"Local test"})
+    });
+    assert.equal(campusResponse.status,201);
+    const campus = (await campusResponse.json()).item;
+    const facultyResponse = await fetch(base + "/api/faculties",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({campusId:campus.id,code:"SCI",name:"Faculty of Science"})
+    });
+    assert.equal(facultyResponse.status,201);
+    const faculty = (await facultyResponse.json()).item;
+    const departmentResponse = await fetch(base + "/api/departments",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({facultyId:faculty.id,code:"CS",name:"Computer Science"})
+    });
+    assert.equal(departmentResponse.status,201);
+    const department = (await departmentResponse.json()).item;
+    const programResponse = await fetch(base + "/api/programs",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({departmentId:department.id,code:"CS-BSC",name:"Computer Science",degreeLevel:"BACHELOR",defaultCredits:144})
+    });
+    assert.equal(programResponse.status,201);
+    const structure = await fetch(base + "/api/academic/structure");
+    assert.equal(structure.status,200);
+    const structureData = await structure.json();
+    assert.equal(structureData.faculties.length,1);
+    assert.equal(structureData.departments.length,1);
+    assert.equal(structureData.programs.length,1);
+    const duplicateCampus = await fetch(base + "/api/campuses",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({code:"MAIN",name:"Duplicate Campus"})
+    });
+    assert.equal(duplicateCampus.status,409);
     const setCookie = login.headers.get("set-cookie");
     assert.ok(setCookie && setCookie.includes("HttpOnly") && setCookie.includes("SameSite=Strict"));
     const cookie = setCookie.split(";")[0];
