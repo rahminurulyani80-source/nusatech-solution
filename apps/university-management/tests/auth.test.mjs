@@ -37,6 +37,8 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
   const roleId = "test-role";
   const salt = randomBytes(16).toString("hex");
   const password = "University-Test-Password-2026!";
+  const today = new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Jakarta"}).format(new Date());
+  const year = today.slice(0,4);
   const passwordHash = "scrypt$" + salt + "$" + scryptSync(password, salt, 64).toString("hex");
   db.prepare("INSERT INTO institutions(id,code,name) VALUES(?,?,?)").run(institutionId,"TESTU","Test University");
   db.prepare("INSERT INTO institutions(id,code,name) VALUES(?,?,?)").run("other-institution","OTHER","Other University");
@@ -109,12 +111,12 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
     });
     assert.equal(invalidYear.status,400);
     const yearResponse = await fetch(base + "/api/academic-years",{
-      method:"POST",headers:csrfHeaders,body:JSON.stringify({code:"2026",name:"Academic Year 2026",startsOn:"2026-01-01",endsOn:"2026-12-31"})
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({code:year,name:"Academic Year "+year,startsOn:year+"-01-01",endsOn:year+"-12-31"})
     });
     assert.equal(yearResponse.status,201);
     const year = (await yearResponse.json()).item;
     const semesterResponse = await fetch(base + "/api/semesters",{
-      method:"POST",headers:csrfHeaders,body:JSON.stringify({academicYearId:year.id,code:"ODD",name:"Odd Semester",startsOn:"2026-07-01",endsOn:"2026-12-31",registrationOpensOn:"2026-10-01",registrationClosesOn:"2026-12-15",status:"REGISTRATION"})
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({academicYearId:year.id,code:"ODD",name:"Odd Semester",startsOn:year+"-01-01",endsOn:year+"-12-31",registrationOpensOn:year+"-01-01",registrationClosesOn:year+"-12-31",status:"REGISTRATION"})
     });
     assert.equal(semesterResponse.status,201);
     const courseResponse = await fetch(base + "/api/courses",{
@@ -145,11 +147,11 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
     assert.equal(secondOfferingResponse.status,201);
     const secondOffering = (await secondOfferingResponse.json()).item;
     const classSession = await fetch(base + "/api/class-sessions",{
-      method:"POST",headers:csrfHeaders,body:JSON.stringify({offeringId:offering.id,startsAt:"2026-12-01T09:00:00+07:00",endsAt:"2026-12-01T10:00:00+07:00",room:"R101",topic:"Introduction"})
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({offeringId:offering.id,startsAt:today+"T23:00:00+07:00",endsAt:today+"T23:30:00+07:00",room:"R101",topic:"Introduction"})
     });
     assert.equal(classSession.status,201);
     const timetableConflict = await fetch(base + "/api/class-sessions",{
-      method:"POST",headers:csrfHeaders,body:JSON.stringify({offeringId:secondOffering.id,startsAt:"2026-12-01T09:30:00+07:00",endsAt:"2026-12-01T10:30:00+07:00",room:"r101"})
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({offeringId:secondOffering.id,startsAt:today+"T23:15:00+07:00",endsAt:today+"T23:45:00+07:00",room:"r101"})
     });
     assert.equal(timetableConflict.status,409);
     const applicantResponse = await fetch(base + "/api/applicants",{
