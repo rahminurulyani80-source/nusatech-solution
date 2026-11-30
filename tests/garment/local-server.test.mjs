@@ -192,6 +192,25 @@ test("self-hosted SQLite server completes authenticated procurement-to-shipment 
     assert.equal(Number(liveDb.prepare("SELECT SUM(quantity_delta) AS qty FROM finished_goods_movements WHERE lot_id = ?").get(completion.finished_goods_lot_id).qty), 0);
     assert.ok(Number(liveDb.prepare("SELECT COUNT(*) AS n FROM audit_logs WHERE organization_id = (SELECT organization_id FROM users WHERE id = (SELECT created_by FROM customer_orders WHERE id = ?))").get(order.id).n) >= 15);
     liveDb.close();
+
+    const backupDir = join(dataDir, "backup-output");
+    const backupResult = spawnSync(process.execPath, ["--experimental-sqlite", "scripts/backup-garment-db.mjs", backupDir], {
+      cwd: process.cwd(), encoding: "utf8", env: { ...process.env, GARMENT_DATA_DIR: dataDir }
+    });
+    assert.equal(backupResult.status, 0, "database backup failed: " + backupResult.stderr);
+    const backupPath = backupResult.stdout.trim().replace(/^Backup verified: /, "");
+    assert.ok(backupPath.endsWith(".sqlite"), "backup utility did not return a SQLite snapshot");
+
+    const restoreDir = join(dataDir, "restore-output");
+    const restoreResult = spawnSync(process.execPath, ["--experimental-sqlite", "scripts/restore-garment-db.mjs", backupPath, restoreDir], {
+      cwd: process.cwd(), encoding: "utf8", env: { ...process.env, GARMENT_DATA_DIR: dataDir }
+    });
+    assert.equal(restoreResult.status, 0, "database restore failed: " + restoreResult.stderr);
+    const restoredDb = new DatabaseSync(join(restoreDir, "garment.sqlite"));
+    assert.equal(restoredDb.prepare("SELECT status FROM customer_orders WHERE po_number='BUYER-PO-LOCAL-01'").get().status, "CLOSED");
+    assert.equal(restoredDb.prepare("SELECT status FROM shipments WHERE shipment_number='SHP-LOCAL-01'").get().status, "DELIVERED");
+    assert.deepEqual(restoredDb.prepare("PRAGMA foreign_key_check").all(), []);
+    restoredDb.close();
   } finally {
     child.kill("SIGTERM");
     await new Promise(resolve => child.once("exit", resolve));
