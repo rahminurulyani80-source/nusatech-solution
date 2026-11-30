@@ -1,0 +1,1 @@
+fetch("/api/health",{headers:{"accept":"application/json"}}).then(r=>r.json()).then(data=>{document.documentElement.dataset.api=data.status==="ok"?"ready":"error"}).catch(()=>{document.documentElement.dataset.api="offline"});
