@@ -499,7 +499,7 @@ const server = createServer(async (req, res) => {
         if (!scope.length) clauses.push("1=0");
         else { clauses.push("s.campus_id IN ("+scope.map(()=>"?").join(",")+")"); args.push(...scope); }
       }
-      const rows = db.prepare("SELECT s.id,s.campus_id,s.program_id,s.student_number,s.full_name,s.status,s.cohort_year,p.code AS program_code,p.name AS program_name FROM students s JOIN programs p ON p.institution_id=s.institution_id AND p.id=s.program_id WHERE "+clauses.join(" AND ")+" ORDER BY s.student_number LIMIT 500").all(...args);
+      const rows = db.prepare("SELECT s.id,s.campus_id,s.program_id,s.student_number,COALESCE(a.full_name,u.full_name,'') AS full_name,s.status,s.cohort_year,p.code AS program_code,p.name AS program_name FROM students s JOIN programs p ON p.institution_id=s.institution_id AND p.id=s.program_id LEFT JOIN applicants a ON a.institution_id=s.institution_id AND a.id=s.applicant_id LEFT JOIN users u ON u.institution_id=s.institution_id AND u.id=s.user_id WHERE "+clauses.join(" AND ")+" ORDER BY s.student_number LIMIT 500").all(...args);
       return send(res,200,{items:rows});
     }
     if (url.pathname === "/api/applicants" && req.method === "GET") {
