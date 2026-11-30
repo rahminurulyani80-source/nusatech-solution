@@ -91,6 +91,17 @@ const campusIdsFor = session => {
   for (const row of db.prepare("SELECT campus_id FROM user_campus_scopes WHERE institution_id=? AND user_id=?").all(session.institution_id,session.id)) ids.add(row.campus_id);
   return [...ids];
 };
+const withTransaction = callback => {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const result = callback();
+    db.exec("COMMIT");
+    return result;
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+};
 const audit = (session, action, entityType, entityId, after) => {
   db.prepare("INSERT INTO audit_logs(id,institution_id,campus_id,actor_user_id,action,entity_type,entity_id,after_json) VALUES(?,?,?,?,?,?,?,?)")
     .run(randomUUID(),session.institution_id,session.campus_id,session.id,action,entityType,entityId,JSON.stringify(after));
@@ -328,7 +339,7 @@ const server = createServer(async (req, res) => {
       if (offering.semester_status!=="REGISTRATION" || !offering.registration_opens_on || !offering.registration_closes_on) return send(res,409,{error:"registration_window_closed"});
       const today = new Intl.DateTimeFormat("en-CA",{timeZone:offering.timezone || "Asia/Jakarta"}).format(new Date());
       if (today<offering.registration_opens_on || today>offering.registration_closes_on) return send(res,409,{error:"registration_window_closed"});
-      const register = db.transaction(() => {
+      const register = withTransaction(() => {
         const prerequisites = db.prepare("SELECT prerequisite_course_id FROM course_prerequisites WHERE institution_id=? AND course_id=?").all(session.institution_id,offering.course_id);
         for (const prerequisite of prerequisites) {
           const completed = db.prepare("SELECT 1 FROM enrollments e JOIN course_offerings o ON o.institution_id=e.institution_id AND o.id=e.offering_id WHERE e.institution_id=? AND e.student_id=? AND o.course_id=? AND e.status='COMPLETED' LIMIT 1").get(session.institution_id,studentId,prerequisite.prerequisite_course_id);
@@ -374,7 +385,7 @@ const server = createServer(async (req, res) => {
       const scope = campusIdsFor(session);
       if (scope !== null && (!enrollment.campus_id || !scope.includes(enrollment.campus_id))) return send(res,403,{error:"campus_scope_denied"});
       if (enrollment.status!=="ENROLLED") return send(res,409,{error:"registration_not_active"});
-      const drop = db.transaction(() => {
+      const drop = withTransaction(() => {
         db.prepare("UPDATE enrollments SET status='DROPPED' WHERE institution_id=? AND id=? AND status='ENROLLED'").run(session.institution_id,enrollmentId);
         audit(session,"course.dropped","enrollment",enrollmentId,{studentId:enrollment.student_id});
       });
@@ -547,7 +558,7 @@ const server = createServer(async (req, res) => {
       const scope = campusIdsFor(session);
       if (scope !== null && (!applicant.campus_id || !scope.includes(applicant.campus_id))) return send(res,403,{error:"campus_scope_denied"});
       if (!["SUBMITTED","UNDER_REVIEW"].includes(applicant.status)) return send(res,409,{error:"invalid_admission_state"});
-      const decide = db.transaction(() => {
+      const decide = withTransaction(() => {
         const result = db.prepare("UPDATE applicants SET status=?,decision_at=CURRENT_TIMESTAMP,decision_by=?,decision_note=? WHERE institution_id=? AND id=? AND status IN ('SUBMITTED','UNDER_REVIEW')")
           .run(decision,session.id,note || null,session.institution_id,applicantId);
         if (result.changes !== 1) throw new Error("admission_state_conflict");
@@ -572,7 +583,7 @@ const server = createServer(async (req, res) => {
       const year = new Date().getFullYear();
       const studentNumber = "STU-"+year+"-"+randomBytes(5).toString("hex").toUpperCase();
       const admittedOn = new Date().toISOString().slice(0,10);
-      const tx = db.transaction(() => {
+      const tx = withTransaction(() => {
         db.prepare("INSERT INTO students(id,institution_id,campus_id,program_id,student_number,applicant_id,cohort_year,status,admitted_on) VALUES(?,?,?,?,?,?,?,'ACTIVE',?)")
           .run(studentId,session.institution_id,applicant.campus_id,applicant.program_id,studentNumber,applicantId,year,admittedOn);
         db.prepare("UPDATE applicants SET status='ENROLLED' WHERE institution_id=? AND id=?").run(session.institution_id,applicantId);
