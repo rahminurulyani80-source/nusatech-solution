@@ -76,7 +76,10 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
     const payload = await login.json();
     assert.equal(payload.user.institution.code,"TESTU");
     assert.ok(payload.permissions.includes("ums:institution:manage"));
-    const csrfHeaders = {"content-type":"application/json","x-csrf-token":payload.csrfToken};
+    const setCookie = login.headers.get("set-cookie");
+    assert.ok(setCookie && setCookie.includes("HttpOnly") && setCookie.includes("SameSite=Strict"));
+    const cookie = setCookie.split(";")[0];
+    const csrfHeaders = {"content-type":"application/json","x-csrf-token":payload.csrfToken,cookie};
     const campusResponse = await fetch(base + "/api/campuses",{
       method:"POST",headers:csrfHeaders,body:JSON.stringify({code:"MAIN",name:"Main Campus",address:"Local test"})
     });
@@ -96,7 +99,7 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
       method:"POST",headers:csrfHeaders,body:JSON.stringify({departmentId:department.id,code:"CS-BSC",name:"Computer Science",degreeLevel:"BACHELOR",defaultCredits:144})
     });
     assert.equal(programResponse.status,201);
-    const structure = await fetch(base + "/api/academic/structure");
+    const structure = await fetch(base + "/api/academic/structure",{headers:{cookie}});
     assert.equal(structure.status,200);
     const structureData = await structure.json();
     assert.equal(structureData.faculties.length,1);
@@ -106,10 +109,6 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
       method:"POST",headers:csrfHeaders,body:JSON.stringify({code:"MAIN",name:"Duplicate Campus"})
     });
     assert.equal(duplicateCampus.status,409);
-    const setCookie = login.headers.get("set-cookie");
-    assert.ok(setCookie && setCookie.includes("HttpOnly") && setCookie.includes("SameSite=Strict"));
-    const cookie = setCookie.split(";")[0];
-
     const me = await fetch(base + "/api/auth/me",{headers:{cookie}});
     assert.equal(me.status,200);
     assert.equal((await me.json()).user.email,"admin@testu.local");
