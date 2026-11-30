@@ -186,8 +186,8 @@ const server = createServer(async (req, res) => {
       const args = [session.institution_id];
       if (status) { clauses.push("a.status=?"); args.push(status); }
       if (scope !== null) {
-        if (!scope.length) clauses.push("a.campus_id IS NULL");
-        else { clauses.push("(a.campus_id IS NULL OR a.campus_id IN ("+scope.map(()=>"?").join(",")+"))"); args.push(...scope); }
+        if (!scope.length) clauses.push("1=0");
+        else { clauses.push("a.campus_id IN ("+scope.map(()=>"?").join(",")+")"); args.push(...scope); }
       }
       const rows = db.prepare("SELECT a.id,a.application_number,a.full_name,a.email,a.phone,a.status,a.submitted_at,a.decision_at,a.decision_note,a.campus_id,a.program_id,p.code AS program_code,p.name AS program_name FROM applicants a JOIN programs p ON p.institution_id=a.institution_id AND p.id=a.program_id WHERE "+clauses.join(" AND ")+" ORDER BY a.created_at DESC LIMIT 250").all(...args);
       return send(res,200,{items:rows});
@@ -232,9 +232,14 @@ const server = createServer(async (req, res) => {
       const scope = campusIdsFor(session);
       if (scope !== null && (!applicant.campus_id || !scope.includes(applicant.campus_id))) return send(res,403,{error:"campus_scope_denied"});
       if (!["SUBMITTED","UNDER_REVIEW"].includes(applicant.status)) return send(res,409,{error:"invalid_admission_state"});
-      db.prepare("UPDATE applicants SET status=?,decision_at=CURRENT_TIMESTAMP,decision_by=?,decision_note=? WHERE institution_id=? AND id=?")
-        .run(decision,session.id,note || null,session.institution_id,applicantId);
-      audit(session,"applicant.decision","applicant",applicantId,{decision,note});
+      const decide = db.transaction(() => {
+        const result = db.prepare("UPDATE applicants SET status=?,decision_at=CURRENT_TIMESTAMP,decision_by=?,decision_note=? WHERE institution_id=? AND id=? AND status IN ('SUBMITTED','UNDER_REVIEW')")
+          .run(decision,session.id,note || null,session.institution_id,applicantId);
+        if (result.changes !== 1) throw new Error("admission_state_conflict");
+        audit(session,"applicant.decision","applicant",applicantId,{decision,note});
+      });
+      try { decide(); }
+      catch (error) { if (error.message === "admission_state_conflict") return send(res,409,{error:"invalid_admission_state"}); throw error; }
       return send(res,200,{id:applicantId,status:decision});
     }
     const enrollMatch = url.pathname.match(/^\/api\/applicants\/([^/]+)\/enroll$/);
