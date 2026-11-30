@@ -96,6 +96,7 @@ const audit = (session, action, entityType, entityId, after) => {
     .run(randomUUID(),session.institution_id,session.campus_id,session.id,action,entityType,entityId,JSON.stringify(after));
 };
 const cleanText = (value, max=120) => typeof value === "string" ? value.trim().slice(0,max) : "";
+const validDate = value => typeof value === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value+"T00:00:00Z").toISOString().slice(0,10) === value;
 
 const server = createServer(async (req, res) => {
   try {
@@ -245,7 +246,13 @@ const server = createServer(async (req, res) => {
       const name = cleanText(data.name,160);
       const credits = Number(data.creditUnits);
       if (!/^[A-Z0-9_-]{2,24}$/.test(code) || !name || !Number.isInteger(credits) || credits<1 || credits>12) return send(res,400,{error:"invalid_course"});
-      if (programId && !db.prepare("SELECT 1 FROM programs WHERE institution_id=? AND id=?").get(session.institution_id,programId)) return send(res,400,{error:"invalid_program"});
+      if (programId) {
+        const program = db.prepare("SELECT f.campus_id FROM programs p JOIN departments d ON d.institution_id=p.institution_id AND d.id=p.department_id JOIN faculties f ON f.institution_id=d.institution_id AND f.id=d.faculty_id WHERE p.institution_id=? AND p.id=?").get(session.institution_id,programId);
+        if (!program) return send(res,400,{error:"invalid_program"});
+        const scope = campusIdsFor(session);
+        if (program.campus_id && scope !== null && !scope.includes(program.campus_id)) return send(res,403,{error:"campus_scope_denied"});
+        if (!program.campus_id && scope !== null) return send(res,403,{error:"campus_scope_required"});
+      }
       const id = randomUUID();
       try {
         db.prepare("INSERT INTO courses(id,institution_id,program_id,code,name,credit_units,description) VALUES(?,?,?,?,?,?,?)")
