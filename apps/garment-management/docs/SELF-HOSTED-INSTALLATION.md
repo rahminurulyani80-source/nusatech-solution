@@ -4,7 +4,7 @@
 
 Garment Management can be run on a local workstation or an owner-managed Linux server. This mode does not use Cloudflare, D1, a hosted database, or any external runtime service. The application API runs in Node.js and stores persistent data in a local SQLite database at `var/garment/garment.sqlite` (override with `GARMENT_DATA_DIR`).
 
-The SQLite database is a real on-disk database with foreign keys and WAL enabled. The local server applies migrations 0001–0007 once, records applied migration names, and seeds the permission catalog idempotently at startup.
+The SQLite database is a real on-disk database with foreign keys and WAL enabled. The local server applies migrations 0001–0008 once, records applied migration names, and seeds the permission catalog idempotently at startup.
 
 ## Requirements
 
@@ -38,7 +38,7 @@ $env:AUTH_SECRET = [Convert]::ToBase64String((1..48 | ForEach-Object { Get-Rando
 npm run start:garment
 ```
 
-Open `http://127.0.0.1:8787/garment/`. The server binds to loopback by default. To allow other computers on a trusted LAN to connect, explicitly set `HOST=0.0.0.0`, set a strong secret, and restrict access with the host firewall/VPN. Do not expose the development server directly to the public internet.
+Open `http://127.0.0.1:8787/garment/`. After an administrator resets a user's password, the temporary password is shown once to the administrator and must be delivered to the user through a secure channel. The user is forced to set a new password at the next login before accessing business modules. The server binds to loopback by default. To allow other computers on a trusted LAN to connect, explicitly set `HOST=0.0.0.0`, set a strong secret, and restrict access with the host firewall/VPN. Do not expose the development server directly to the public internet.
 
 Persistent data is stored under `var/garment/`. Back up the database only after stopping the server, or use SQLite's online backup mechanism. Never commit the database, passwords, auth secret, or customer data to GitHub.
 
