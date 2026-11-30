@@ -116,3 +116,13 @@ Roles below are responsibility labels, not independent employees or parallel age
 - Passwords are PBKDF2-HMAC-SHA-256 hashed with 310,000 iterations and are never returned by the API. User, role link, and audit entry are submitted in one database batch. Requested role permissions must be a subset of the acting administrator's effective permissions.
 - Verification boundary: commits were confirmed in GitHub. GitHub Actions result for these newest commits has not yet been confirmed; do not treat the new tests as passed until Actions evidence is available.
 - Remaining: edit/disable users, safe password reset, stronger last-administrator safeguards, UI-level E2E for user provisioning, independent security review.
+
+
+## Follow-up implementation — user activation and safeguards (30 Nov 2026)
+- Commit `9847fc3a2a5cf581d1d6cf7a9368dedcc5df370b`: added PATCH `/api/v1/garment/users/:id/status`, tenant-scoped and permission-gated.
+- Commit `dd1a4aed0fd304246c3a90183c8d6dde62fe081f`: added tests for user deactivation, last-active-administrator protection, and self-deactivation rejection.
+- Commit `bcba451aa229064d69c66066bee62b902800fbda`: added Activate/Deactivate action to the user administration table.
+- Commit `97932fed180d4da13a8e951b6784ca1cb3e6bea7`: renders human-readable Active/Inactive state.
+- The local server's SQLite batch implementation wraps statements in BEGIN IMMEDIATE/COMMIT, and its statement results expose meta.changes. The status update uses a guarded SQL update and conditional audit insertion via SQLite changes() in the same atomic batch.
+- GitHub confirms the source commits. The workflow lookup for the latest UI commit returned no workflow runs; therefore this feature's tests remain pending and are not counted as passing.
+- Remaining user administration: edit profile/role assignment, safe password reset/force-change, comprehensive browser E2E and additional concurrency/security testing.
