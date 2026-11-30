@@ -215,6 +215,28 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
     assert.equal((await attendanceCorrection.json()).corrected,true);
     const correctedAttendance = await fetch(base + "/api/attendance?sessionId="+encodeURIComponent(classSessionItem.id),{headers:{cookie}});
     assert.equal((await correctedAttendance.json()).items[0].status,"LATE");
+    const assessmentResponse = await fetch(base + "/api/assessments",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({offeringId:offering.id,name:"Midterm",weightPercent:40,maxScore:100})
+    });
+    assert.equal(assessmentResponse.status,201);
+    const assessment = (await assessmentResponse.json()).item;
+    const gradeResponse = await fetch(base + "/api/grades",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({assessmentId:assessment.id,studentId:student.id,score:88})
+    });
+    assert.equal(gradeResponse.status,201);
+    const grade = await gradeResponse.json();
+    const submittedGrade = await fetch(base + "/api/grades/"+grade.id+"/submit",{method:"POST",headers:csrfHeaders,body:"{}"});
+    assert.equal(submittedGrade.status,200);
+    assert.equal((await submittedGrade.json()).status,"SUBMITTED");
+    const approvedGrade = await fetch(base + "/api/grades/"+grade.id+"/approve",{method:"POST",headers:csrfHeaders,body:"{}"});
+    assert.equal(approvedGrade.status,200);
+    assert.equal((await approvedGrade.json()).status,"APPROVED");
+    const lockedGrade = await fetch(base + "/api/grades/"+grade.id+"/lock",{method:"POST",headers:csrfHeaders,body:"{}"});
+    assert.equal(lockedGrade.status,200);
+    assert.equal((await lockedGrade.json()).status,"LOCKED");
+    const grades = await fetch(base + "/api/grades?offeringId="+encodeURIComponent(offering.id),{headers:{cookie}});
+    assert.equal(grades.status,200);
+    assert.equal((await grades.json()).items[0].score,88);
     const dropped = await fetch(base + "/api/course-registrations/"+registration.id+"/drop",{
       method:"POST",headers:csrfHeaders,body:"{}"
     });
