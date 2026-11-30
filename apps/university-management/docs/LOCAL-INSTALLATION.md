@@ -38,7 +38,7 @@ export UMS_ADMIN_EMAIL="admin@example.ac.id"
 export UMS_ADMIN_NAME="Administrator Universitas"
 read -s -p "Password administrator: " UMS_ADMIN_PASSWORD
 export UMS_ADMIN_PASSWORD
-printf '\\n'
+printf '\n'
 npm run bootstrap:university-admin
 unset UMS_ADMIN_PASSWORD
 ```
