@@ -18,7 +18,7 @@ const db = new DatabaseSync(DB_PATH);
 db.exec("PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;");
 db.exec("CREATE TABLE IF NOT EXISTS _ums_migrations(name TEXT PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
 const migrationDir = resolve(ROOT, "migrations");
-for (const name of (await readdir(migrationDir)).filter(n => /^\\d+_[a-z0-9_-]+\\.sql$/i.test(n)).sort()) {
+for (const name of (await readdir(migrationDir)).filter(n => /^\d+_[a-z0-9_-]+\.sql$/i.test(n)).sort()) {
   if (db.prepare("SELECT 1 FROM _ums_migrations WHERE name=?").get(name)) continue;
   const sql = await readFile(resolve(migrationDir, name), "utf8");
   db.exec("BEGIN IMMEDIATE");
@@ -177,8 +177,8 @@ const server = createServer(async (req, res) => {
   }
 });
 server.listen(PORT, HOST, () => {
-  process.stdout.write("University Management local server: http://" + HOST + ":" + PORT + "\\n");
-  process.stdout.write("SQLite database: " + DB_PATH + "\\n");
+  process.stdout.write("University Management local server: http://" + HOST + ":" + PORT + "\n");
+  process.stdout.write("SQLite database: " + DB_PATH + "\n");
 });
 const shutdown = () => server.close(() => { db.close(); process.exit(0); });
 process.on("SIGINT", shutdown);
