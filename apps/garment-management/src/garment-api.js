@@ -227,7 +227,7 @@ async function listOrganizationUsers(request, env, claims) {
   const requestedLimit = Number(url.searchParams.get("limit") || 100);
   const limit = Number.isSafeInteger(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 200) : 100;
   const result = await env.DB.prepare(
-    "SELECT u.id, u.email, u.full_name, u.branch_id, u.is_active, u.last_login_at, u.created_at, GROUP_CONCAT(DISTINCT r.code) AS role_codes, GROUP_CONCAT(DISTINCT r.name) AS role_names FROM users u LEFT JOIN user_roles ur ON ur.organization_id = u.organization_id AND ur.user_id = u.id LEFT JOIN roles r ON r.organization_id = ur.organization_id AND r.id = ur.role_id WHERE u.organization_id = ? GROUP BY u.id ORDER BY u.full_name LIMIT ?"
+    "SELECT u.id, u.email, u.full_name, u.branch_id, u.is_active, u.last_login_at, u.created_at, GROUP_CONCAT(DISTINCT r.code) AS role_codes, GROUP_CONCAT(DISTINCT r.name) AS role_names, GROUP_CONCAT(DISTINCT ur.role_id) AS role_ids FROM users u LEFT JOIN user_roles ur ON ur.organization_id = u.organization_id AND ur.user_id = u.id LEFT JOIN roles r ON r.organization_id = ur.organization_id AND r.id = ur.role_id WHERE u.organization_id = ? GROUP BY u.id ORDER BY u.full_name LIMIT ?"
   ).bind(claims.organization_id, limit).all();
   return json({ data: result.results || [] });
 }
