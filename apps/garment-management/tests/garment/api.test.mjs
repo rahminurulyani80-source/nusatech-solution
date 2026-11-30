@@ -166,6 +166,17 @@ test("forced password change verifies the temporary password, rotates sessions, 
   assert.match(batch.statements[1].sql, /UPDATE auth_sessions SET revoked_at/);
 });
 
+test("access tokens from before a password reset are rejected by token version", async () => {
+  const db = mockDb({ permissions: ["garment:buyers:read"], firstRows: {
+    authUser: { auth_token_version: 2, password_change_required: 0 }
+  } });
+  const response = await handleGarmentApi(request("/api/v1/garment/buyers", {
+    accessToken: await token({ ver: 1 })
+  }), { AUTH_SECRET: secret, DB: db });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).error, "unauthorized");
+});
+
 test("users with a required password change cannot access business APIs", async () => {
   const db = mockDb({ permissions: ["garment:buyers:read"], firstRows: {
     authUser: { password_change_required: 1 }
@@ -1032,6 +1043,7 @@ test("organization admin password reset returns one-time temporary password and 
   const batch = db.calls.find(call => call.operation === "batch");
   assert.equal(batch.count, 3);
   assert.match(batch.statements[0].sql, /password_change_required = 1/);
+  assert.match(batch.statements[0].sql, /auth_token_version = auth_token_version \+ 1/);
   assert.match(batch.statements[1].sql, /UPDATE auth_sessions SET revoked_at/);
   assert.match(batch.statements[2].sql, /USER_PASSWORD_RESET/);
   assert.equal(batch.statements[2].values[5].includes(payload.data.temporary_password), false);
