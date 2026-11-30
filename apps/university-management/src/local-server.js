@@ -1583,8 +1583,8 @@ const server = createServer(async (req, res) => {
       if (!hasPermission(session,"ums:reports:read") || (!hasPermission(session,"ums:students:read") && !hasPermission(session,"ums:students:write"))) return send(res,403,{error:"forbidden"});
       const scope = campusIdsFor(session);
       const scopeSql = scope === null ? "" : !scope.length ? " AND 1=0" : " AND s.campus_id IN ("+scope.map(()=>"?").join(",")+")";
-      const rows = db.prepare("SELECT s.student_number,s.status,s.cohort_year,s.admitted_on,u.full_name,p.code AS program_code,c.code AS campus_code FROM students s JOIN programs p ON p.institution_id=s.institution_id AND p.id=s.program_id LEFT JOIN campuses c ON c.institution_id=s.institution_id AND c.id=s.campus_id LEFT JOIN users u ON u.institution_id=s.institution_id AND u.id=s.user_id WHERE s.institution_id=?"+scopeSql+" ORDER BY s.student_number").all(session.institution_id,...(scope === null ? [] : scope));
-      const cell = value => '"' + String(value ?? "").replace(/"/g,'""') + '"';
+      const rows = db.prepare("SELECT s.student_number,s.status,s.cohort_year,s.admitted_on,COALESCE(u.full_name,a.full_name) AS full_name,p.code AS program_code,c.code AS campus_code FROM students s JOIN programs p ON p.institution_id=s.institution_id AND p.id=s.program_id LEFT JOIN campuses c ON c.institution_id=s.institution_id AND c.id=s.campus_id LEFT JOIN users u ON u.institution_id=s.institution_id AND u.id=s.user_id LEFT JOIN applicants a ON a.institution_id=s.institution_id AND a.id=s.applicant_id WHERE s.institution_id=?"+scopeSql+" ORDER BY s.student_number").all(session.institution_id,...(scope === null ? [] : scope));
+      const cell = value => { const raw=String(value ?? ""); const safe=/^[=+@\\-\\t\\r]/.test(raw) ? "'" + raw : raw; return '"' + safe.replace(/"/g,'""') + '"'; };
       const csv = ["student_number,full_name,program_code,campus_code,status,cohort_year,admitted_on",...rows.map(row=>[row.student_number,row.full_name,row.program_code,row.campus_code,row.status,row.cohort_year,row.admitted_on].map(cell).join(","))].join("\r\n");
       res.writeHead(200,{"content-type":"text/csv; charset=utf-8","content-disposition":"attachment; filename=\"university-students.csv\"","cache-control":"no-store","x-content-type-options":"nosniff"});
       res.end("\uFEFF"+csv);
@@ -1601,7 +1601,7 @@ const server = createServer(async (req, res) => {
         FROM invoices i JOIN students s ON s.institution_id=i.institution_id AND s.id=i.student_id
         LEFT JOIN users u ON u.institution_id=s.institution_id AND u.id=s.user_id
         WHERE i.institution_id=?${scopeSql} ORDER BY i.issued_on DESC,i.invoice_number`).all(session.institution_id,...(scope === null ? [] : scope));
-      const cell = value => '"' + String(value ?? "").replace(/"/g,'""') + '"';
+      const cell = value => { const raw=String(value ?? ""); const safe=/^[=+@\\-\\t\\r]/.test(raw) ? "'" + raw : raw; return '"' + safe.replace(/"/g,'""') + '"'; };
       const csv = ["invoice_number,student_number,student_name,issued_on,due_on,total_amount,paid_amount,balance,status",...rows.map(row=>[row.invoice_number,row.student_number,row.student_name,row.issued_on,row.due_on,row.total_amount,row.paid_amount,Math.max(0,row.total_amount-row.paid_amount),row.status].map(cell).join(","))].join("\r\n");
       res.writeHead(200,{"content-type":"text/csv; charset=utf-8","content-disposition":"attachment; filename=\"university-invoices.csv\"","cache-control":"no-store","x-content-type-options":"nosniff"});
       res.end("\uFEFF"+csv);
