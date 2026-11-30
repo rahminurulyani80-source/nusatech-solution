@@ -13,6 +13,8 @@ Updated: 2026-11-30
 - [x] HttpOnly/SameSite session cookie, session replacement on new login, CSRF-protected logout, and basic in-memory login throttling.
 - [x] Permission-checked campus and academic structure APIs for campuses, faculties, departments, and study programs.
 - [x] Admission application submission, scoped listing, acceptance/rejection decision, and accepted-applicant conversion to student.
+- [x] Academic year/semester creation and validation, course catalog, and prerequisite relationship APIs.
+- [x] Course offering creation/listing and class-session scheduling with initial room/lecturer overlap checks.
 - [x] Audit entries for campus/academic structure and admission mutations.
 - [x] Responsive local sign-in and initial administration/admissions UI.
 - [x] Automated test source for schema, auth/session lifecycle, tenant boundary, admissions, and backup/restore.
@@ -31,8 +33,8 @@ Updated: 2026-11-30
 - [ ] Complete user, role, permission, campus-grant administration and enforce scopes on every business endpoint.
 - [ ] Applicant document upload, private file storage, checklist review and decision history.
 - [ ] Student profile maintenance, guardian records, status transitions and student portal.
-- [ ] Academic year/semester management, curriculum, course prerequisites and lecturer/staff records.
-- [ ] Course offerings, lecturer assignment, timetable, capacity and schedule conflict checks.
+- [ ] Curriculum management, lecturer/staff records, prerequisite completion enforcement and cycle prevention.
+- [ ] Full timetable management, lecturer assignment UI, and comprehensive capacity/schedule conflict tests.
 - [ ] Course registration/add-drop with registration window, prerequisites, capacity and timetable validation.
 - [ ] Class sessions and attendance recording/correction.
 - [ ] Assessment, grade submission, approval/locking, correction history and transcript calculation.
