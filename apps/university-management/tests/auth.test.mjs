@@ -1,0 +1,100 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { tmpdir } from "node:os";
+import { spawn } from "node:child_process";
+import { createServer } from "node:net";
+import { DatabaseSync } from "node:sqlite";
+import { randomBytes, scryptSync } from "node:crypto";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const REPO = resolve(ROOT, "../..");
+const delay = ms => new Promise(resolveDelay => setTimeout(resolveDelay, ms));
+async function freePort() {
+  const probe = createServer();
+  await new Promise((resolveListen, reject) => probe.listen(0, "127.0.0.1", resolveListen).once("error", reject));
+  const port = probe.address().port;
+  await new Promise(resolveClose => probe.close(resolveClose));
+  return port;
+}
+
+test("local auth supports institution-scoped login, session check and CSRF-protected logout", async () => {
+  const temp = await mkdtemp(resolve(tmpdir(), "ums-auth-"));
+  const port = await freePort();
+  const dbPath = resolve(temp, "university.sqlite");
+  const db = new DatabaseSync(dbPath);
+  db.exec("PRAGMA foreign_keys=ON");
+  db.exec("CREATE TABLE _ums_migrations(name TEXT PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+  for (const name of (await readdir(resolve(ROOT, "migrations"))).filter(n=>n.endsWith(".sql")).sort()) {
+    db.exec(await readFile(resolve(ROOT, "migrations", name), "utf8"));
+    db.prepare("INSERT INTO _ums_migrations(name) VALUES(?)").run(name);
+  }
+  db.exec(await readFile(resolve(ROOT, "seeders/0001_permissions.sql"), "utf8"));
+  const institutionId = "test-institution";
+  const userId = "test-admin";
+  const roleId = "test-role";
+  const salt = randomBytes(16).toString("hex");
+  const password = "University-Test-Password-2026!";
+  const passwordHash = "scrypt$" + salt + "$" + scryptSync(password, salt, 64).toString("hex");
+  db.prepare("INSERT INTO institutions(id,code,name) VALUES(?,?,?)").run(institutionId,"TESTU","Test University");
+  db.prepare("INSERT INTO users(id,institution_id,email,full_name,password_hash) VALUES(?,?,?,?,?)").run(userId,institutionId,"admin@testu.local","Test Admin",passwordHash);
+  db.prepare("INSERT INTO roles(id,institution_id,code,name) VALUES(?,?,?,?)").run(roleId,institutionId,"ADMIN","Administrator");
+  db.prepare("INSERT INTO role_permissions(institution_id,role_id,permission_code) SELECT ?,?,code FROM permissions").run(institutionId,roleId);
+  db.prepare("INSERT INTO user_roles(institution_id,user_id,role_id) VALUES(?,?,?)").run(institutionId,userId,roleId);
+  db.close();
+
+  const child = spawn(process.execPath, ["--experimental-sqlite", resolve(ROOT, "src/local-server.js")], {
+    cwd: REPO,
+    env: { ...process.env, UMS_DATA_DIR:temp, PORT:String(port), HOST:"127.0.0.1" },
+    stdio:["ignore","pipe","pipe"]
+  });
+  let stderr = "";
+  child.stderr.setEncoding("utf8");
+  child.stderr.on("data", chunk => { stderr += chunk; });
+  const base = "http://127.0.0.1:" + port;
+  try {
+    let ready = false;
+    for (let i=0;i<60;i++) {
+      try { const response = await fetch(base + "/api/health"); if (response.ok) { ready=true; break; } } catch {}
+      if (child.exitCode !== null) break;
+      await delay(100);
+    }
+    assert.equal(ready, true, "server did not become ready: " + stderr);
+    const invalid = await fetch(base + "/api/auth/login", {
+      method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({institutionCode:"TESTU",email:"admin@testu.local",password:"incorrect"})
+    });
+    assert.equal(invalid.status,401);
+
+    const login = await fetch(base + "/api/auth/login", {
+      method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({institutionCode:"TESTU",email:"admin@testu.local",password})
+    });
+    assert.equal(login.status,200);
+    const payload = await login.json();
+    assert.equal(payload.user.institution.code,"TESTU");
+    assert.ok(payload.permissions.includes("ums:institution:manage"));
+    const setCookie = login.headers.get("set-cookie");
+    assert.ok(setCookie && setCookie.includes("HttpOnly") && setCookie.includes("SameSite=Strict"));
+    const cookie = setCookie.split(";")[0];
+
+    const me = await fetch(base + "/api/auth/me",{headers:{cookie}});
+    assert.equal(me.status,200);
+    assert.equal((await me.json()).user.email,"admin@testu.local");
+
+    const rejectedLogout = await fetch(base + "/api/auth/logout",{method:"POST",headers:{cookie,"content-type":"application/json"}});
+    assert.equal(rejectedLogout.status,403);
+    const logout = await fetch(base + "/api/auth/logout",{
+      method:"POST",headers:{cookie,"content-type":"application/json","x-csrf-token":payload.csrfToken},body:"{}"
+    });
+    assert.equal(logout.status,200);
+    const after = await fetch(base + "/api/auth/me",{headers:{cookie}});
+    assert.equal(after.status,401);
+  } finally {
+    child.kill("SIGTERM");
+    await Promise.race([new Promise(resolveExit=>child.once("exit",resolveExit)),delay(2000)]);
+    await rm(temp,{recursive:true,force:true});
+  }
+});
