@@ -24,6 +24,75 @@ function requestId() {
   return crypto.randomUUID();
 }
 
+async function hashUserPassword(password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt, iterations: 310000, hash: "SHA-256" }, material, 256
+  ));
+  const toBase64Url = bytes => {
+    let binary = "";
+    for (const byte of bytes) binary += String.fromCharCode(byte);
+    return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+  };
+  return "pbkdf2-sha256$310000$" + toBase64Url(salt) + "$" + toBase64Url(bits);
+}
+
+async function createOrganizationUser(request, env, claims, actorPermissions) {
+  const body = await request.json().catch(() => null);
+  if (!body || !validEmail(body.email) || !validText(body.full_name, 160) ||
+      typeof body.password !== "string" || body.password.length < 12 || body.password.length > 256 ||
+      !validText(body.role_id, 64)) {
+    return json({ error: "invalid_user_input", message: "Email, nama, role, dan password 12-256 karakter wajib diisi." }, 422);
+  }
+  const email = body.email.trim().toLowerCase();
+  const role = await env.DB.prepare(
+    "SELECT id FROM roles WHERE organization_id = ? AND id = ? LIMIT 1"
+  ).bind(claims.organization_id, body.role_id).first();
+  if (!role) return json({ error: "role_not_found" }, 404);
+
+  const rolePermissions = await env.DB.prepare(
+    "SELECT permission_code FROM role_permissions WHERE organization_id = ? AND role_id = ?"
+  ).bind(claims.organization_id, body.role_id).all();
+  const allowed = new Set(actorPermissions || []);
+  const requested = (rolePermissions.results || []).map(row => row.permission_code);
+  if (requested.some(permission => !allowed.has(permission))) {
+    return json({ error: "role_assignment_forbidden" }, 403);
+  }
+
+  const duplicate = await env.DB.prepare(
+    "SELECT id FROM users WHERE organization_id = ? AND email = ? LIMIT 1"
+  ).bind(claims.organization_id, email).first();
+  if (duplicate) return json({ error: "email_already_exists" }, 409);
+
+  const branchId = body.branch_id || null;
+  if (branchId) {
+    const branch = await env.DB.prepare(
+      "SELECT id FROM branches WHERE organization_id = ? AND id = ? AND is_active = 1 LIMIT 1"
+    ).bind(claims.organization_id, branchId).first();
+    if (!branch) return json({ error: "branch_not_found" }, 404);
+  }
+
+  const userId = requestId();
+  const auditId = requestId();
+  const requestKey = requestId();
+  const passwordHash = await hashUserPassword(body.password);
+  const statements = [
+    env.DB.prepare(
+      "INSERT INTO users (id, organization_id, branch_id, email, full_name, password_hash, is_active) VALUES (?, ?, ?, ?, ?, ?, 1)"
+    ).bind(userId, claims.organization_id, branchId, email, body.full_name.trim(), passwordHash),
+    env.DB.prepare(
+      "INSERT INTO user_roles (organization_id, user_id, role_id) VALUES (?, ?, ?)"
+    ).bind(claims.organization_id, userId, body.role_id),
+    env.DB.prepare(
+      "INSERT INTO audit_logs (id, organization_id, branch_id, actor_user_id, action, entity_type, entity_id, before_json, after_json, request_id) VALUES (?, ?, ?, ?, 'USER_CREATED', 'user', ?, NULL, ?, ?)"
+    ).bind(auditId, claims.organization_id, claims.branch_id || null, claims.sub, userId,
+      JSON.stringify({ email, full_name: body.full_name.trim(), role_id: body.role_id, is_active: true }), requestKey)
+  ];
+  await env.DB.batch(statements);
+  return json({ data: { id: userId, email, full_name: body.full_name.trim(), role_id: body.role_id, is_active: true } }, 201);
+}
+
 async function listOrganizationUsers(request, env, claims) {
   const url = new URL(request.url);
   const requestedLimit = Number(url.searchParams.get("limit") || 100);
@@ -1134,6 +1203,12 @@ export async function handleGarmentApi(request, env) {
     const auth = await authenticate(request, env, "garment:orders:status");
     if (auth.error) return auth.error;
     try { return await changeOrderStatus(request, env, auth.claims, orderStatus[1]); }
+    catch { return json({ error: "internal_error", request_id: requestId() }, 500); }
+  }
+  if (url.pathname === "/api/v1/garment/users" && method === "POST") {
+    const auth = await authenticate(request, env, "garment:users:manage");
+    if (auth.error) return auth.error;
+    try { return await createOrganizationUser(request, env, auth.claims, auth.permissions); }
     catch { return json({ error: "internal_error", request_id: requestId() }, 500); }
   }
   const routes = {
