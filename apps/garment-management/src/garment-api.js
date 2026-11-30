@@ -1,4 +1,4 @@
-import { authenticate, login, refresh, logout } from "./garment-auth.js";
+import { authenticate, login, refresh, logout, changePassword } from "./garment-auth.js";
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status,
@@ -1248,6 +1248,7 @@ export async function handleGarmentApi(request, env) {
   if (url.pathname === "/api/v1/auth/login" && method === "POST") return login(request, env);
   if (url.pathname === "/api/v1/auth/refresh" && method === "POST") return refresh(request, env);
   if (url.pathname === "/api/v1/auth/logout" && method === "POST") return logout(request, env);
+  if (url.pathname === "/api/v1/auth/password/change" && method === "POST") return changePassword(request, env);
   const buyerUpdate = /^\/api\/v1\/garment\/buyers\/([A-Za-z0-9-]+)$/.exec(url.pathname);
   const styleUpdate = /^\/api\/v1\/garment\/styles\/([A-Za-z0-9-]+)$/.exec(url.pathname);
   const materialUpdate = /^\/api\/v1\/garment\/materials\/([A-Za-z0-9-]+)$/.exec(url.pathname);
