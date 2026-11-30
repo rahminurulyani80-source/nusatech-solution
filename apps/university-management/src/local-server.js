@@ -176,6 +176,100 @@ const server = createServer(async (req, res) => {
       if (!session) return send(res, 401, { error:"unauthenticated" });
       if (!csrfValid(session, req)) return send(res, 403, { error:"csrf_failed" });
     }
+    if (url.pathname === "/api/academic/calendar" && req.method === "GET") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:semesters:manage") && !hasPermission(session,"ums:academic-structure:manage") && !hasPermission(session,"ums:students:read")) return send(res,403,{error:"forbidden"});
+      const years = db.prepare("SELECT id,code,name,starts_on,ends_on,status FROM academic_years WHERE institution_id=? ORDER BY starts_on DESC").all(session.institution_id);
+      const semesters = db.prepare("SELECT id,academic_year_id,code,name,starts_on,ends_on,registration_opens_on,registration_closes_on,status FROM semesters WHERE institution_id=? ORDER BY starts_on DESC").all(session.institution_id);
+      return send(res,200,{academicYears:years,semesters});
+    }
+    if (url.pathname === "/api/academic-years" && req.method === "POST") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:semesters:manage")) return send(res,403,{error:"forbidden"});
+      const data = await readJson(req);
+      const code = cleanText(data.code,24).toUpperCase();
+      const name = cleanText(data.name,120);
+      const startsOn = cleanText(data.startsOn,10);
+      const endsOn = cleanText(data.endsOn,10);
+      if (!/^[A-Z0-9_-]{2,24}$/.test(code) || !name || !/^\d{4}-\d{2}-\d{2}$/.test(startsOn) || !/^\d{4}-\d{2}-\d{2}$/.test(endsOn) || endsOn<startsOn) return send(res,400,{error:"invalid_academic_year"});
+      const id = randomUUID();
+      try {
+        db.prepare("INSERT INTO academic_years(id,institution_id,code,name,starts_on,ends_on) VALUES(?,?,?,?,?,?)").run(id,session.institution_id,code,name,startsOn,endsOn);
+        audit(session,"academic_year.created","academic_year",id,{code,name,startsOn,endsOn});
+        return send(res,201,{item:{id,code,name,startsOn,endsOn,status:"PLANNED"}});
+      } catch(error) { if(String(error.message).includes("UNIQUE")) return send(res,409,{error:"academic_year_code_exists"}); throw error; }
+    }
+    if (url.pathname === "/api/semesters" && req.method === "POST") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:semesters:manage")) return send(res,403,{error:"forbidden"});
+      const data = await readJson(req);
+      const academicYearId = cleanText(data.academicYearId,64);
+      const code = cleanText(data.code,24).toUpperCase();
+      const name = cleanText(data.name,120);
+      const startsOn = cleanText(data.startsOn,10);
+      const endsOn = cleanText(data.endsOn,10);
+      const registrationOpensOn = cleanText(data.registrationOpensOn,10) || null;
+      const registrationClosesOn = cleanText(data.registrationClosesOn,10) || null;
+      const year = db.prepare("SELECT starts_on,ends_on FROM academic_years WHERE institution_id=? AND id=?").get(session.institution_id,academicYearId);
+      const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value);
+      if (!year || !/^[A-Z0-9_-]{2,24}$/.test(code) || !name || !validDate(startsOn) || !validDate(endsOn) || startsOn<year.starts_on || endsOn>year.ends_on || endsOn<startsOn || (registrationOpensOn && !validDate(registrationOpensOn)) || (registrationClosesOn && !validDate(registrationClosesOn)) || (registrationOpensOn && registrationClosesOn && registrationClosesOn<registrationOpensOn)) return send(res,400,{error:"invalid_semester"});
+      const id = randomUUID();
+      try {
+        db.prepare("INSERT INTO semesters(id,institution_id,academic_year_id,code,name,starts_on,ends_on,registration_opens_on,registration_closes_on) VALUES(?,?,?,?,?,?,?,?,?)")
+          .run(id,session.institution_id,academicYearId,code,name,startsOn,endsOn,registrationOpensOn,registrationClosesOn);
+        audit(session,"semester.created","semester",id,{academicYearId,code,name,startsOn,endsOn,registrationOpensOn,registrationClosesOn});
+        return send(res,201,{item:{id,academicYearId,code,name,startsOn,endsOn,registrationOpensOn,registrationClosesOn,status:"PLANNED"}});
+      } catch(error) { if(String(error.message).includes("UNIQUE")) return send(res,409,{error:"semester_code_exists"}); throw error; }
+    }
+    if (url.pathname === "/api/courses" && req.method === "GET") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:courses:manage") && !hasPermission(session,"ums:offerings:manage") && !hasPermission(session,"ums:students:read")) return send(res,403,{error:"forbidden"});
+      const programId = cleanText(url.searchParams.get("programId"),64);
+      const clauses = ["c.institution_id=?","c.is_active=1"];
+      const args = [session.institution_id];
+      if (programId) { clauses.push("(c.program_id=? OR c.program_id IS NULL)"); args.push(programId); }
+      const rows = db.prepare("SELECT c.id,c.program_id,c.code,c.name,c.credit_units,c.description FROM courses c WHERE "+clauses.join(" AND ")+" ORDER BY c.code").all(...args);
+      return send(res,200,{items:rows});
+    }
+    if (url.pathname === "/api/courses" && req.method === "POST") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:courses:manage")) return send(res,403,{error:"forbidden"});
+      const data = await readJson(req);
+      const programId = cleanText(data.programId,64) || null;
+      const code = cleanText(data.code,24).toUpperCase();
+      const name = cleanText(data.name,160);
+      const credits = Number(data.creditUnits);
+      if (!/^[A-Z0-9_-]{2,24}$/.test(code) || !name || !Number.isInteger(credits) || credits<1 || credits>12) return send(res,400,{error:"invalid_course"});
+      if (programId && !db.prepare("SELECT 1 FROM programs WHERE institution_id=? AND id=?").get(session.institution_id,programId)) return send(res,400,{error:"invalid_program"});
+      const id = randomUUID();
+      try {
+        db.prepare("INSERT INTO courses(id,institution_id,program_id,code,name,credit_units,description) VALUES(?,?,?,?,?,?,?)")
+          .run(id,session.institution_id,programId,code,name,credits,cleanText(data.description,1000)||null);
+        audit(session,"course.created","course",id,{programId,code,name,credits});
+        return send(res,201,{item:{id,programId,code,name,creditUnits:credits}});
+      } catch(error) { if(String(error.message).includes("UNIQUE")) return send(res,409,{error:"course_code_exists"}); throw error; }
+    }
+    if (url.pathname === "/api/course-prerequisites" && req.method === "POST") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:courses:manage")) return send(res,403,{error:"forbidden"});
+      const data = await readJson(req);
+      const courseId = cleanText(data.courseId,64);
+      const prerequisiteCourseId = cleanText(data.prerequisiteCourseId,64);
+      if (!courseId || !prerequisiteCourseId || courseId===prerequisiteCourseId) return send(res,400,{error:"invalid_prerequisite"});
+      const exists = db.prepare("SELECT COUNT(*) AS n FROM courses WHERE institution_id=? AND id IN (?,?)").get(session.institution_id,courseId,prerequisiteCourseId).n;
+      if (exists!==2) return send(res,400,{error:"invalid_course"});
+      try {
+        db.prepare("INSERT INTO course_prerequisites(institution_id,course_id,prerequisite_course_id) VALUES(?,?,?)").run(session.institution_id,courseId,prerequisiteCourseId);
+        audit(session,"course.prerequisite_added","course",courseId,{prerequisiteCourseId});
+        return send(res,201,{courseId,prerequisiteCourseId});
+      } catch(error) { if(String(error.message).includes("UNIQUE")) return send(res,409,{error:"prerequisite_exists"}); throw error; }
+    }
     if (url.pathname === "/api/applicants" && req.method === "GET") {
       const session = sessionFor(req);
       if (!session) return send(res,401,{error:"unauthenticated"});
