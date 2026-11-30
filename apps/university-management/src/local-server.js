@@ -227,7 +227,7 @@ const server = createServer(async (req, res) => {
     if (url.pathname === "/api/courses" && req.method === "GET") {
       const session = sessionFor(req);
       if (!session) return send(res,401,{error:"unauthenticated"});
-      if (!hasPermission(session,"ums:courses:manage") && !hasPermission(session,"ums:offerings:manage") && !hasPermission(session,"ums:students:read")) return send(res,403,{error:"forbidden"});
+      if (!hasPermission(session,"ums:courses:manage") && !hasPermission(session,"ums:offerings:manage")) return send(res,403,{error:"forbidden"});
       const programId = cleanText(url.searchParams.get("programId"),64);
       const scope = campusIdsFor(session);
       const clauses = ["c.institution_id=?","c.is_active=1"];
@@ -296,7 +296,7 @@ const server = createServer(async (req, res) => {
     if (url.pathname === "/api/course-offerings" && req.method === "GET") {
       const session = sessionFor(req);
       if (!session) return send(res,401,{error:"unauthenticated"});
-      if (!hasPermission(session,"ums:offerings:manage") && !hasPermission(session,"ums:students:read")) return send(res,403,{error:"forbidden"});
+      if (!hasPermission(session,"ums:offerings:manage")) return send(res,403,{error:"forbidden"});
       const scope = campusIdsFor(session);
       const semesterId = cleanText(url.searchParams.get("semesterId"),64);
       const clauses = ["o.institution_id=?"];
@@ -327,7 +327,11 @@ const server = createServer(async (req, res) => {
       if (!db.prepare("SELECT 1 FROM semesters WHERE institution_id=? AND id=?").get(session.institution_id,semesterId)) return send(res,400,{error:"invalid_semester"});
       const course = db.prepare("SELECT f.campus_id FROM courses c LEFT JOIN programs p ON p.institution_id=c.institution_id AND p.id=c.program_id LEFT JOIN departments d ON d.institution_id=p.institution_id AND d.id=p.department_id LEFT JOIN faculties f ON f.institution_id=d.institution_id AND f.id=d.faculty_id WHERE c.institution_id=? AND c.id=?").get(session.institution_id,courseId);
       if (!course || (course.campus_id && course.campus_id!==campusId)) return send(res,400,{error:"invalid_course"});
-      if (lecturerUserId && !db.prepare("SELECT 1 FROM users WHERE institution_id=? AND id=? AND status='ACTIVE'").get(session.institution_id,lecturerUserId)) return send(res,400,{error:"invalid_lecturer"});
+      if (lecturerUserId) {
+        const lecturer = db.prepare("SELECT campus_id FROM users WHERE institution_id=? AND id=? AND status='ACTIVE'").get(session.institution_id,lecturerUserId);
+        if (!lecturer) return send(res,400,{error:"invalid_lecturer"});
+        if (scope !== null && (!lecturer.campus_id || !scope.includes(lecturer.campus_id))) return send(res,403,{error:"lecturer_scope_denied"});
+      }
       const id = randomUUID();
       try {
         db.prepare("INSERT INTO course_offerings(id,institution_id,campus_id,semester_id,course_id,section_code,lecturer_user_id,capacity) VALUES(?,?,?,?,?,?,?,?)")
@@ -342,8 +346,9 @@ const server = createServer(async (req, res) => {
       if (!hasPermission(session,"ums:offerings:manage") && !hasPermission(session,"ums:attendance:read") && !hasPermission(session,"ums:students:read")) return send(res,403,{error:"forbidden"});
       const offeringId = cleanText(url.searchParams.get("offeringId"),64);
       if (!offeringId) return send(res,400,{error:"offering_required"});
-      const offering = db.prepare("SELECT campus_id FROM course_offerings WHERE institution_id=? AND id=?").get(session.institution_id,offeringId);
+      const offering = db.prepare("SELECT campus_id,lecturer_user_id FROM course_offerings WHERE institution_id=? AND id=?").get(session.institution_id,offeringId);
       if (!offering) return send(res,404,{error:"offering_not_found"});
+      if (!hasPermission(session,"ums:offerings:manage") && offering.lecturer_user_id !== session.id) return send(res,403,{error:"offering_assignment_required"});
       const scope = campusIdsFor(session);
       if (scope !== null && (!offering.campus_id || !scope.includes(offering.campus_id))) return send(res,403,{error:"campus_scope_denied"});
       const rows = db.prepare("SELECT id,session_number,starts_at,ends_at,room,topic,status FROM class_sessions WHERE institution_id=? AND offering_id=? ORDER BY starts_at").all(session.institution_id,offeringId);
