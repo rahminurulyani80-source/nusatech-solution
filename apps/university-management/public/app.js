@@ -1,5 +1,6 @@
 const $ = id => document.getElementById(id);
 let csrfToken = null;
+let currentPermissions = [];
 const showMessage = (message, error = false) => {
   $("form-message").textContent = message;
   $("form-message").dataset.state = error ? "error" : "success";
@@ -88,10 +89,52 @@ function fillApplicantList(rows) {
     list.append(li);
   }
 }
+function fillUserList(rows) {
+  const list = $("user-list");
+  list.replaceChildren();
+  if (!rows.length) {
+    const li = document.createElement("li");
+    li.textContent = "Belum ada pengguna.";
+    li.className = "muted";
+    list.append(li);
+    return;
+  }
+  for (const user of rows) {
+    const li = document.createElement("li");
+    const summary = document.createElement("span");
+    summary.textContent = user.full_name + " · " + user.email + " · " + user.status + " · " + (user.roles || []).map(role => role.name).join(", ");
+    li.append(summary);
+    if (user.status !== "DISABLED") {
+      const disable = document.createElement("button");
+      disable.type = "button";
+      disable.className = "inline-action";
+      disable.textContent = "Nonaktifkan";
+      disable.addEventListener("click", async () => {
+        if (!confirm("Nonaktifkan akun " + user.email + "? Sesi aktif akan dicabut.")) return;
+        try {
+          await api("/api/users/" + encodeURIComponent(user.id) + "/status", {method:"PATCH",body:JSON.stringify({status:"DISABLED"})});
+          await loadWorkspace();
+          workspaceMessage("Akun pengguna dinonaktifkan dan sesi aktif dicabut.");
+        } catch (error) { workspaceMessage("Perubahan akun gagal: " + error.message, true); }
+      });
+      li.append(disable);
+    }
+    list.append(li);
+  }
+}
 async function loadWorkspace() {
   try {
     const [campusData, structure, admissions, calendar, courses, offerings, students] = await Promise.all([api("/api/campuses"),api("/api/academic/structure"),api("/api/applicants"),api("/api/academic/calendar"),api("/api/courses"),api("/api/course-offerings"),api("/api/students")]);
     const campuses = campusData.items || [];
+    if (currentPermissions.includes("ums:users:manage")) {
+      const [roleData, userData] = await Promise.all([api("/api/roles"),api("/api/users")]);
+      fillSelect($("user-role"),roleData.items || [],row=>row.code+" — "+row.name,"Pilih peran");
+      fillSelect($("user-campus"),campuses,row=>row.code+" — "+row.name,"Pilih kampus");
+      fillUserList(userData.items || []);
+      $("user-admin-card").hidden = false;
+    } else {
+      $("user-admin-card").hidden = true;
+    }
     fillSelect($("faculty-campus"),campuses,row=>row.code+" — "+row.name,"Pilih kampus");
     fillList($("campus-list"),campuses,row=>row.code+" — "+row.name);
     fillSelect($("department-faculty"),structure.faculties || [],row=>row.code+" — "+row.name,"Pilih fakultas");
@@ -117,7 +160,8 @@ async function loadWorkspace() {
     workspaceMessage("Data struktur akademik berhasil dimuat.");
   } catch (error) { workspaceMessage("Tidak dapat memuat struktur: "+error.message,true); }
 }
-const showAccount = user => {
+const showAccount = (user, permissions = currentPermissions) => {
+  currentPermissions = Array.isArray(permissions) ? permissions : [];
   $("auth-card").hidden = true;
   $("account-card").hidden = false;
   $("workspace").hidden = false;
@@ -132,6 +176,7 @@ const showLogin = () => {
   $("account-card").hidden = true;
   $("workspace").hidden = true;
   $("system-status").textContent = "LOCAL SYSTEM";
+  currentPermissions = [];
 };
 async function loadSession() {
   const response = await fetch("/api/auth/me", {headers:{accept:"application/json"},credentials:"same-origin"});
@@ -139,7 +184,7 @@ async function loadSession() {
   const data = await response.json();
   const csrf = await fetch("/api/auth/csrf",{credentials:"same-origin"});
   if (csrf.ok) csrfToken = (await csrf.json()).csrfToken;
-  showAccount(data.user);
+  showAccount(data.user, data.permissions);
 }
 $("login-form").addEventListener("submit", async event => {
   event.preventDefault();
@@ -258,4 +303,19 @@ fetch("/api/health",{headers:{accept:"application/json"}})
   .then(response=>response.json())
   .then(data=>{$("health-status").textContent=data.status==="ok"?"Database lokal siap · "+data.migrations+" migrasi aktif":"Database belum siap";document.documentElement.dataset.api=data.status==="ok"?"ready":"error";})
   .catch(()=>{$("health-status").textContent="Server lokal tidak terhubung";document.documentElement.dataset.api="offline";});
+$("user-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const formElement = event.currentTarget;
+  const form = Object.fromEntries(new FormData(formElement));
+  try {
+    await api("/api/users", {method:"POST",body:JSON.stringify({
+      fullName:form.fullName,email:form.email,password:form.password,
+      roleIds:[form.roleId],campusId:form.campusId,campusIds:[form.campusId]
+    })});
+    formElement.reset();
+    await loadWorkspace();
+    workspaceMessage("Akun pengguna berhasil dibuat. Sampaikan kata sandi awal melalui kanal aman.");
+  } catch (error) { workspaceMessage("Pembuatan akun gagal: " + error.message, true); }
+});
+
 loadSession().catch(()=>showLogin());
