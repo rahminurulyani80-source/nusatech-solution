@@ -12,11 +12,13 @@ The owner explicitly instructed that Garment Management must not use Cloudflare 
 - `README.md`: corrected Garment priority to self-hosted/local first; Cloudflare is explicitly not part of the Garment setup.
 
 ## CI evidence
-Latest bootstrap/runtime correction commit: `5025ae6e298b2c0c0f99608d3881204406bd7155`. Latest complete CI run: `46327509062`.
-- GitHub Actions API/auth + local integration workflow run `46327509062`: SUCCESS ([run](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46327509062)).
+Latest local workflow + backup/restore test commit: `91ab898776d496d05e8c783ea09e8dbbbbe4271c`. Latest complete CI run: `46327933426` (API/local) and `46327933429` (schema/frontend).
+- GitHub Actions API/auth + local integration workflow run `46327933426`: SUCCESS ([run](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46327933426)).
   - 76 tests passed, 0 failed.
-  - Local integration test passed: actual server startup, SQLite schema/migrations, admin bootstrap, login, authenticated Buyer create/list.
-  - Separate `test:garment:local` run in the same workflow: 1 passed, 0 failed.
+  - Local integration test passed against a temporary on-disk SQLite DB: server startup, all migrations/permissions, admin bootstrap, login, Buyer/Style/Supplier/Material/Warehouse setup, supplier PO approval and receiving, BOM activation, customer order submission/approval, production, BOM-constrained material issue, QC PASS, packing/carton, shipment dispatch and delivery.
+  - The same integration test ran verified SQLite backup and restore, then checked restored order/shipment states and foreign keys.
+  - Dedicated `test:garment:local`: 1 passed, 0 failed.
+- Schema/frontend workflow `46327933429`: SUCCESS ([run](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46327933429)).
 - Schema/frontend workflow run `46327320115`: SUCCESS.
   - Migration/tenant smoke, JS syntax, and frontend structural/API wiring checks passed.
 - Earlier local integration test attempts failed due test harness issues (password newline and consumed response body); those runs remain in Actions history. The corrected run above passed. Do not erase or conceal failed attempts.
@@ -40,3 +42,6 @@ Latest bootstrap/runtime correction commit: `5025ae6e298b2c0c0f99608d3881204406b
 ## Status
 Garment Management: **PROSES — local runtime integration slice verified, not yet DONE or approved for live operational data**.
 University Management remains blocked until Garment passes the full acceptance gate.
+
+
+Latest full local workflow verification (30 Nov 2026): Local integration test now completes authenticated procurement → receipt → BOM → customer order → production → material issue → QC PASS → finished goods → packing/carton → shipment/delivery against the local SQLite runtime. It also creates a verified SQLite backup, restores it into a new data directory, and verifies CLOSED/DELIVERED state plus foreign-key integrity. API/local CI [46327933426](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46327933426) passed 76/76 and local integration 1/1; schema/frontend CI [46327933429](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46327933429) passed. This is API-level local integration, not browser-driven E2E or production-machine validation.
