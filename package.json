@@ -10,6 +10,8 @@
     "test:garment:schema": "python tests/garment/schema_smoke.py",
     "start:garment": "node --experimental-sqlite src/local-server.js",
     "test:garment:local": "node --experimental-sqlite --test tests/garment/local-server.test.mjs",
-    "bootstrap:garment-admin": "node --experimental-sqlite scripts/bootstrap-garment-admin.mjs"
+    "bootstrap:garment-admin": "node --experimental-sqlite scripts/bootstrap-garment-admin.mjs",
+    "backup:garment-db": "node --experimental-sqlite scripts/backup-garment-db.mjs",
+    "restore:garment-db": "node --experimental-sqlite scripts/restore-garment-db.mjs"
   }
 }
