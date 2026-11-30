@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:net";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -52,6 +52,42 @@ test("self-hosted SQLite server migrates schema and serves authenticated API she
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM _garment_local_migrations").get().n, 7);
     assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
     db.close();
+
+    const bootstrap = spawnSync(process.execPath, [
+      "--experimental-sqlite", "scripts/bootstrap-garment-admin.mjs",
+      "TESTORG", "Test Organization", "admin@example.test", "Test Administrator"
+    ], {
+      cwd: process.cwd(),
+      input: "CorrectHorseBatteryStaple2026!\\n",
+      encoding: "utf8",
+      env: { ...process.env, GARMENT_DATA_DIR: dataDir }
+    });
+    assert.equal(bootstrap.status, 0, "administrator bootstrap failed: " + bootstrap.stderr);
+    assert.match(bootstrap.stdout, /Administrator created successfully/);
+
+    const login = await fetch(base + "/api/v1/auth/login", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "admin@example.test", password: "CorrectHorseBatteryStaple2026!" })
+    });
+    assert.equal(login.status, 200, "administrator login failed: " + await login.text());
+    const tokens = await login.json();
+    assert.ok(tokens.access_token, "login did not issue an access token");
+
+    const createBuyer = await fetch(base + "/api/v1/garment/buyers", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer " + tokens.access_token },
+      body: JSON.stringify({ code: "BUY-001", name: "Test Buyer", email: "buyer@example.test", phone: "08123456789" })
+    });
+    assert.equal(createBuyer.status, 201, "authenticated buyer creation failed: " + await createBuyer.text());
+    const buyer = await createBuyer.json();
+    assert.equal(buyer.data.code, "BUY-001");
+
+    const buyerList = await fetch(base + "/api/v1/garment/buyers", {
+      headers: { authorization: "Bearer " + tokens.access_token }
+    });
+    assert.equal(buyerList.status, 200);
+    assert.equal((await buyerList.json()).data.length, 1);
   } finally {
     child.kill("SIGTERM");
     await new Promise(resolve => child.once("exit", resolve));
