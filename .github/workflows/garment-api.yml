@@ -6,11 +6,16 @@ on:
       - "src/garment-api.js"
       - "src/garment-auth.js"
       - "src/index.js"
+      - "src/local-server.js"
+      - "scripts/bootstrap-garment-admin.mjs"
+      - "apps/garment-management/migrations/**"
+      - "apps/garment-management/seeders/**"
       - "public/garment/**"
       - "scripts/hash-garment-password.mjs"
       - "package.json"
       - "tests/garment/api.test.mjs"
       - "tests/garment/auth.test.mjs"
+      - "tests/garment/local-server.test.mjs"
       - "tests/garment/frontend_smoke.py"
       - ".github/workflows/garment-api.yml"
   pull_request:
@@ -32,6 +37,8 @@ jobs:
         with:
           node-version: "22"
       - name: Check JavaScript syntax
-        run: node --check src/garment-auth.js && node --check src/garment-api.js && node --check src/index.js && node --check scripts/hash-garment-password.mjs
+        run: node --check src/garment-auth.js && node --check src/garment-api.js && node --check src/index.js && node --check src/local-server.js && node --check scripts/hash-garment-password.mjs && node --check scripts/bootstrap-garment-admin.mjs
       - name: Run API and authentication tests
         run: npm run test:garment
+      - name: Run self-hosted SQLite integration test
+        run: npm run test:garment:local
