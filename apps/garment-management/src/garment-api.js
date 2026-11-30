@@ -93,6 +93,30 @@ async function createOrganizationUser(request, env, claims, actorPermissions) {
   return json({ data: { id: userId, email, full_name: body.full_name.trim(), role_id: body.role_id, is_active: true } }, 201);
 }
 
+async function updateOrganizationUserStatus(request, env, claims) {
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body.is_active !== "boolean") return json({ error: "invalid_user_status" }, 422);
+  const targetId = new URL(request.url).pathname.split("/").filter(Boolean).at(-2);
+  if (!targetId || targetId.length > 64) return json({ error: "invalid_user_id" }, 400);
+  if (targetId === claims.sub && body.is_active === false) return json({ error: "cannot_disable_self" }, 409);
+  const target = await env.DB.prepare("SELECT u.id, u.email, u.full_name, u.is_active, EXISTS (SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.organization_id = ur.organization_id AND rp.role_id = ur.role_id WHERE ur.organization_id = u.organization_id AND ur.user_id = u.id AND rp.permission_code = 'garment:users:manage') AS can_manage_users FROM users u WHERE u.organization_id = ? AND u.id = ? LIMIT 1").bind(claims.organization_id, targetId).first();
+  if (!target) return json({ error: "user_not_found" }, 404);
+  const nextActive = body.is_active ? 1 : 0;
+  if (target.is_active === nextActive) return json({ data: { id: target.id, is_active: Boolean(nextActive), unchanged: true } });
+  if (nextActive === 0 && target.can_manage_users) {
+    const admins = await env.DB.prepare("SELECT COUNT(DISTINCT u.id) AS total FROM users u JOIN user_roles ur ON ur.organization_id = u.organization_id AND ur.user_id = u.id JOIN role_permissions rp ON rp.organization_id = ur.organization_id AND rp.role_id = ur.role_id WHERE u.organization_id = ? AND u.is_active = 1 AND rp.permission_code = 'garment:users:manage'").bind(claims.organization_id).first();
+    if (Number(admins && admins.total || 0) <= 1) return json({ error: "last_active_administrator", message: "Pengguna ini adalah administrator aktif terakhir dan tidak dapat dinonaktifkan." }, 409);
+  }
+  const auditId = requestId(); const requestKey = requestId();
+  const statements = [
+    env.DB.prepare("UPDATE users SET is_active = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE organization_id = ? AND id = ? AND is_active = ? AND (? = 1 OR EXISTS (SELECT 1 FROM users u JOIN user_roles ur ON ur.organization_id = u.organization_id AND ur.user_id = u.id JOIN role_permissions rp ON rp.organization_id = ur.organization_id AND rp.role_id = ur.role_id WHERE u.organization_id = ? AND u.is_active = 1 AND rp.permission_code = 'garment:users:manage' GROUP BY u.organization_id HAVING COUNT(DISTINCT u.id) > 1))").bind(nextActive, claims.organization_id, targetId, target.is_active, nextActive, claims.organization_id),
+    env.DB.prepare("INSERT INTO audit_logs (id, organization_id, branch_id, actor_user_id, action, entity_type, entity_id, before_json, after_json, request_id) SELECT ?, ?, ?, ?, ?, 'user', ?, ?, ?, ? WHERE changes() > 0").bind(auditId, claims.organization_id, claims.branch_id || null, claims.sub, nextActive ? "USER_ACTIVATED" : "USER_DEACTIVATED", targetId, JSON.stringify({ email: target.email, is_active: Boolean(target.is_active) }), JSON.stringify({ email: target.email, is_active: Boolean(nextActive) }), requestKey)
+  ];
+  const results = await env.DB.batch(statements);
+  const changed = Number(results && results[0] && results[0].meta && results[0].meta.changes || 0);
+  if (!changed) return json({ error: "last_active_administrator", message: "Status tidak berubah; periksa kembali administrator aktif." }, 409);
+  return json({ data: { id: target.id, is_active: Boolean(nextActive) } });
+}
 async function listOrganizationUsers(request, env, claims) {
   const url = new URL(request.url);
   const requestedLimit = Number(url.searchParams.get("limit") || 100);
@@ -1209,6 +1233,13 @@ export async function handleGarmentApi(request, env) {
     const auth = await authenticate(request, env, "garment:users:manage");
     if (auth.error) return auth.error;
     try { return await createOrganizationUser(request, env, auth.claims, auth.permissions); }
+    catch { return json({ error: "internal_error", request_id: requestId() }, 500); }
+  }
+  const userStatusMatch = /^\/api\/v1\/garment\/users\/([^/]+)\/status$/.exec(url.pathname);
+  if (userStatusMatch && method === "PATCH") {
+    const auth = await authenticate(request, env, "garment:users:manage");
+    if (auth.error) return auth.error;
+    try { return await updateOrganizationUserStatus(request, env, auth.claims); }
     catch { return json({ error: "internal_error", request_id: requestId() }, 500); }
   }
   const routes = {
