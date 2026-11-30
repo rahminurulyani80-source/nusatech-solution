@@ -166,6 +166,7 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
     const decision = await fetch(base + "/api/applicants/"+applicant.id+"/decision",{
       method:"POST",headers:csrfHeaders,body:JSON.stringify({decision:"ACCEPTED",note:"All admission requirements verified"})
     });
+    if (decision.status !== 200) throw new Error("Admission decision failed with HTTP " + decision.status + "; server stderr: " + stderr);
     assert.equal(decision.status,200);
     const enrollment = await fetch(base + "/api/applicants/"+applicant.id+"/enroll",{
       method:"POST",headers:csrfHeaders,body:"{}"
