@@ -96,7 +96,8 @@ const audit = (session, action, entityType, entityId, after) => {
     .run(randomUUID(),session.institution_id,session.campus_id,session.id,action,entityType,entityId,JSON.stringify(after));
 };
 const cleanText = (value, max=120) => typeof value === "string" ? value.trim().slice(0,max) : "";
-\nconst server = createServer(async (req, res) => {
+
+const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://localhost");
     if (url.pathname === "/api/health" && req.method === "GET") {
