@@ -333,6 +333,38 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
       method:"POST",headers:csrfHeaders,body:JSON.stringify({code:"MAIN",name:"Duplicate Campus"})
     });
     assert.equal(duplicateCampus.status,409);
+    const roleResponse = await fetch(base + "/api/roles",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({code:"CAMPUS_VIEWER",name:"Campus Viewer",permissions:["ums:students:read"]})
+    });
+    assert.equal(roleResponse.status,201);
+    const role = (await roleResponse.json()).item;
+    const userResponse = await fetch(base + "/api/users",{
+      method:"POST",headers:csrfHeaders,body:JSON.stringify({email:"viewer@testu.local",fullName:"Campus Viewer",password:"Viewer-Password-2026!",roleIds:[role.id],campusId:campus.id,campusIds:[campus.id]})
+    });
+    assert.equal(userResponse.status,201);
+    const createdUser = (await userResponse.json()).item;
+    const userList = await fetch(base + "/api/users",{headers:{cookie}});
+    assert.equal(userList.status,200);
+    assert.equal((await userList.json()).items.length,2);
+    const viewerLogin = await fetch(base + "/api/auth/login",{
+      method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({institutionCode:"TESTU",email:"viewer@testu.local",password:"Viewer-Password-2026!"})
+    });
+    assert.equal(viewerLogin.status,200);
+    const viewerPayload = await viewerLogin.json();
+    const viewerCookie = viewerLogin.headers.get("set-cookie").split(";")[0];
+    const viewerStudents = await fetch(base + "/api/students",{headers:{cookie:viewerCookie}});
+    assert.equal(viewerStudents.status,200);
+    const viewerForbidden = await fetch(base + "/api/campuses",{
+      method:"POST",headers:{"content-type":"application/json","x-csrf-token":viewerPayload.csrfToken,cookie:viewerCookie},body:JSON.stringify({code:"NOPE",name:"No Permission"})
+    });
+    assert.equal(viewerForbidden.status,403);
+    const disableViewer = await fetch(base + "/api/users/"+createdUser.id+"/status",{
+      method:"PATCH",headers:csrfHeaders,body:JSON.stringify({status:"DISABLED"})
+    });
+    assert.equal(disableViewer.status,200);
+    const revokedViewerSession = await fetch(base + "/api/auth/me",{headers:{cookie:viewerCookie}});
+    assert.equal(revokedViewerSession.status,401);
     const me = await fetch(base + "/api/auth/me",{headers:{cookie}});
     assert.equal(me.status,200);
     assert.equal((await me.json()).user.email,"admin@testu.local");
