@@ -13,7 +13,7 @@ The authoritative installation instructions are [Garment self-hosted installatio
 - Frontend: `apps/garment-management/public/garment/`, served at `/garment/`.
 - Database: on-disk SQLite at `var/garment/garment.sqlite` by default.
 - Secret: `AUTH_SECRET`, at least 32 characters. Keep the same strong secret across restarts and store it outside Git in a password manager or protected environment configuration.
-- Database migrations: `apps/garment-management/migrations/0001_initial.sql` through `0007_finished_goods_inventory.sql`.
+- Database migrations: `apps/garment-management/migrations/0001_initial.sql` through `0008_password_change_required.sql`.
 - Permission catalog: `apps/garment-management/seeders/0001_permissions.sql`.
 - First administrator: `apps/garment-management/scripts/bootstrap-garment-admin.mjs`; password is read from stdin and stored only as a PBKDF2-HMAC-SHA-256 hash.
 
@@ -24,6 +24,8 @@ The authoritative installation instructions are [Garment self-hosted installatio
 - Refresh token: opaque random token; only its SHA-256 digest is stored.
 - Refresh rotates the session token; replay of the old token is rejected.
 - Logout revokes the refresh session.
+- Administrator password reset generates a one-time random temporary password, revokes the user's refresh sessions, and requires a password change at next login.
+- While a password change is required, protected business APIs are blocked. The user must verify the temporary/current password and set a different password of at least 12 characters; prior refresh sessions are revoked.
 - User/organization active state and permissions are reloaded for protected API requests.
 - Five failed login attempts for an email/IP key trigger a 15-minute lockout.
 - No hardcoded default user or password is created.
