@@ -133,3 +133,13 @@ Roles below are responsibility labels, not independent employees or parallel age
 - Commit `24a5304f4b536f5185dd32f487c12477a6e9c734` adds a regression test for this distinction.
 - The exact guarded UPDATE plus conditional `changes() > 0` audit insertion was exercised against a temporary in-memory SQLite database during review. This is a focused SQL check, not the full project test suite.
 - The full Node test suite could not be run in this session because the execution environment could not resolve github.com to clone the repository. The latest changes remain pending GitHub Actions verification.
+
+## Follow-up execution — 30 November 2026 (organization user profile management)
+- Added tenant-scoped `PATCH /api/v1/garment/users/:id` for updating a user's full name, email, and optional branch assignment.
+- Validates email format, rejects duplicate email within the same organization, verifies any assigned branch belongs to the same organization and is active, and preserves the existing branch when the field is omitted.
+- Writes the profile change and `USER_PROFILE_UPDATED` before/after audit record as one database batch; the API requires `garment:users:manage`.
+- Added API regression tests for tenant-scoped update/audit, duplicate-email rejection, and branch preservation.
+- Added an **Edit Profil** control to the organization user table.
+- Commits: API `dd45c095bf3afe0cc0e73d828212225081c883cb`, API branch-preservation fix `ce0806b7b9511d3cee6f764fa23825eaeaf824f1`, tests `f25bdcdde2109bcd328295483b76659f31691842` and `0756383c5ebec3edb7c3ca5c9c8f6855db1e869e`, UI `860b8ea1cbe66841e7df06af86651d916bf80822`.
+- Verification: GitHub confirmed these commits are present. No CI status or workflow run was returned for these commits, so the new code and tests are **PENDING EXECUTION/CI** and must not be counted as passed. No local Node test run was possible in this environment.
+- Role editing, password reset/forced password change, browser E2E, clean-machine install, and independent security/accessibility review remain open. Garment remains **PROSES**, not DONE.
