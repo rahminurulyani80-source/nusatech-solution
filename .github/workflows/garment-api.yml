@@ -18,6 +18,7 @@ on:
       - "apps/garment-management/tests/garment/api.test.mjs"
       - "apps/garment-management/tests/garment/auth.test.mjs"
       - "apps/garment-management/tests/garment/local-server.test.mjs"
+      - "apps/garment-management/tests/garment/browser-e2e.test.mjs"
       - "apps/garment-management/tests/garment/frontend_smoke.py"
       - ".github/workflows/garment-api.yml"
   pull_request:
@@ -44,3 +45,7 @@ jobs:
         run: npm run test:garment
       - name: Run self-hosted SQLite integration test
         run: npm run test:garment:local
+      - name: Install Playwright browser test dependency
+        run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - name: Run browser end-to-end test
+        run: npm run test:garment:e2e
