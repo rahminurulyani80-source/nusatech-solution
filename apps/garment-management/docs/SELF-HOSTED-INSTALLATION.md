@@ -4,7 +4,7 @@
 
 Garment Management can be run on a local workstation or an owner-managed Linux server. This mode does not use Cloudflare, D1, a hosted database, or any external runtime service. The application API runs in Node.js and stores persistent data in a local SQLite database at `var/garment/garment.sqlite` (override with `GARMENT_DATA_DIR`).
 
-The SQLite database is a real on-disk database with foreign keys and WAL enabled. The local server applies migrations 0001–0008 once, records applied migration names, and seeds the permission catalog idempotently at startup.
+The SQLite database is a real on-disk database with foreign keys and WAL enabled. The local server applies migrations 0001–0009 once, records applied migration names, and seeds the permission catalog idempotently at startup.
 
 ## Requirements
 
