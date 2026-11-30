@@ -58,7 +58,7 @@ test("self-hosted SQLite server migrates schema and serves authenticated API she
       "TESTORG", "Test Organization", "admin@example.test", "Test Administrator"
     ], {
       cwd: process.cwd(),
-      input: "CorrectHorseBatteryStaple2026!\\n",
+      input: "CorrectHorseBatteryStaple2026!\n",
       encoding: "utf8",
       env: { ...process.env, GARMENT_DATA_DIR: dataDir }
     });
