@@ -80,7 +80,7 @@ const ASSETS = {
     let pathname = decodeURIComponent(url.pathname);
     if (pathname === "/") pathname = "/garment/";
     if (pathname === "/garment") pathname = "/garment/";
-    const relative = pathname.replace(/^\/+/, "");
+    const relative = (pathname.endsWith("/") ? pathname + "index.html" : pathname).replace(/^\/+/, "");
     const file = resolve(ROOT, "public", relative);
     if (!file.startsWith(resolve(ROOT, "public") + sep)) return new Response("Not found", { status: 404 });
     try {
