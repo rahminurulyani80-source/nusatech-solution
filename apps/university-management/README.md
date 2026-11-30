@@ -41,4 +41,4 @@ npm run backup:university-db
 npm run restore:university-db -- /path/to/backup.sqlite
 ```
 
-See [Requirements and acceptance criteria](docs/REQUIREMENTS.md). University Management remains **PROSES** until every required workflow, security boundary, automated test, clean installation and backup/restore check is evidenced.
+See [Requirements and acceptance criteria](docs/REQUIREMENTS.md) and [Implementation status](docs/IMPLEMENTATION-STATUS.md). University Management remains **PROSES** until every required workflow, security boundary, automated test, clean installation and backup/restore check is evidenced.
