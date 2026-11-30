@@ -16,20 +16,21 @@ Updated: 2026-11-30
 - [x] Academic year/semester creation and validation, course catalog, and prerequisite relationship APIs.
 - [x] Course offering creation/listing and class-session scheduling with initial room/lecturer overlap checks.
 - [x] Scoped class attendance listing, recording and correction; active enrollment, campus scope and cancelled-session checks; audit entries for record/correction.
+- [x] Assessment creation with transactional 100% weight cap; grade entry, submission, approval and locking with campus checks and audit history.
 - [x] Student listing and course registration/add-drop APIs with prerequisite, registration-window, capacity and timetable validation.
 - [x] Audit entries for campus/academic structure and admission mutations.
 - [x] Responsive local sign-in and initial administration/admissions UI.
-- [x] Automated test source for schema, auth/session lifecycle, tenant boundary, admissions, student conversion/listing, prerequisite-gated registration, attendance record/correction, and backup/restore.
+- [x] Automated test source for schema, auth/session lifecycle, tenant boundary, admissions, student conversion/listing, prerequisite-gated registration, attendance record/correction, assessment weight limits, grade approval/locking, and backup/restore.
 - [x] Local database backup and restore scripts with integrity checks and pre-restore safety copy.
 - [x] Local installation and operating guide; local database paths excluded from Git.
 
 ## Latest automated verification — 2026-11-30
 
-- Commit: `d9407d1288a0bb02fb91bf92fd41043997856b54`.
-- GitHub Actions run: https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46430325133 — completed / success.
+- Commit: `57465a1a7f1a1dd807dd0ec6cf3b993d855ece05`.
+- GitHub Actions run: https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46430724455 — completed / success.
 - Job: `schema-and-runtime`; command: `npm run test:university`.
 - Runner: GitHub-hosted Ubuntu 26.04, Node.js 22.23.5.
-- Test result: 3 passed, 0 failed. Coverage includes institution-scoped auth/session/CSRF, admissions decision and applicant-to-student conversion, student listing, prerequisite enforcement and registration, attendance listing/recording/correction, backup/restore integrity, and core schema migration.
+- Test result: 3 passed, 0 failed. Coverage includes institution-scoped auth/session/CSRF, admissions decision and applicant-to-student conversion, student listing, prerequisite enforcement and registration, attendance listing/recording/correction, assessment weight-cap enforcement, grade submission/approval/locking, backup/restore integrity, and core schema migration.
 - Fixes included a synchronous SQLite transaction helper using `BEGIN IMMEDIATE` / `COMMIT` / `ROLLBACK`, correction of the student-list name projection, and correction of prerequisite-test fixture ordering.
 - This is a green baseline test run, not completion of the full MVP or independent acceptance.
 
@@ -49,7 +50,7 @@ Updated: 2026-11-30
 - [ ] Full timetable management, lecturer assignment UI, and comprehensive capacity/schedule conflict tests.
 - [ ] Student self-service registration, approval policies, waitlists, and broader concurrency/edge-case tests for registration.
 - [x] Initial class-session scheduling and scoped attendance recording/correction. Full lecturer attendance workflow, attendance policies and browser E2E remain pending.
-- [ ] Assessment, grade submission, approval/locking, correction history and transcript calculation.
+- [x] Initial assessment creation, grade entry/submission/approval/locking, transactional weight cap and audit history. Post-lock correction workflow and transcript calculation remain pending.
 - [ ] Fee structures, invoice lines, payment allocation, outstanding balance, refund/reversal and reconciliation.
 - [ ] Graduation eligibility and clearance.
 - [ ] Dashboards, scoped CSV/PDF exports, operational logs and backup retention automation.
