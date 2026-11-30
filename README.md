@@ -2,10 +2,10 @@
 
 Responsive company website and workspace UI preview.
 
-## Live target
-- Cloudflare Worker: https://quiet-glitter-fddd.rahmi-nurulyani80.workers.dev/
-- GitHub: https://github.com/rahminurulyani80-source/nusatech-solution
-- Worker name in `wrangler.toml`: `quiet-glitter-fddd`
+## Runtime policy
+The active Garment Management and University Management applications are being prepared for local/on-premises operation. **Do not deploy these applications to Cloudflare or any other cloud service.** GitHub is the source-code repository, not the application runtime. The legacy Worker configuration is retained as repository history and is not part of the active application delivery.
+
+- GitHub source: https://github.com/rahminurulyani80-source/nusatech-solution
 
 ## Project files
 - `public/index.html` — company landing page.
@@ -18,6 +18,26 @@ Responsive company website and workspace UI preview.
 
 ## Business Suite prototype
 Open `/operations.html` from the deployed site. The current browser-local prototype supports product and stock entry, retail sales with stock deduction, restaurant order tracking, and CSV export. It is separate from the new Garment API implementation.
+
+## University Management — self-hosted first
+
+University Management is the next active application. It uses a local SQLite database and a loopback Node.js runtime; it is not production-ready until all workflows and acceptance checks pass.
+
+- Source: `apps/university-management/`
+- Schema and migrations: `apps/university-management/migrations/`
+- Local server and authentication: `apps/university-management/src/local-server.js`
+- First administrator: `apps/university-management/scripts/bootstrap-admin.mjs`
+- Installation and backup/restore: [Local installation guide](apps/university-management/docs/LOCAL-INSTALLATION.md)
+- Acceptance criteria: [University requirements](apps/university-management/docs/REQUIREMENTS.md)
+
+Run from the repository root with Node.js 22.13+:
+
+```sh
+npm run start:university
+npm run test:university
+```
+
+The application currently has login and initial campus/faculty/department/program setup APIs. Course registration, admissions, attendance, grading, finance and graduation workflows remain incomplete. Do not enter real student data.
 
 ## Garment Management — self-hosted first
 
