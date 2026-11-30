@@ -261,7 +261,7 @@ $("login-form").addEventListener("submit", async event => {
     });
     csrfToken = data.csrfToken;
     formElement.reset();
-    showAccount(data.user);
+    showAccount(data.user, data.permissions);
   } catch (error) { showMessage(error.message || "Tidak dapat masuk. Periksa koneksi lokal.",true); }
   finally { button.disabled = false; }
 });
