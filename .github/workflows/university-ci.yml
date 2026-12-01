@@ -1,0 +1,34 @@
+name: University Management CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/university-management/**"
+      - "package.json"
+      - ".github/workflows/university-ci.yml"
+  pull_request:
+    paths:
+      - "apps/university-management/**"
+      - "package.json"
+      - ".github/workflows/university-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: university-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  university-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.13"
+      - name: Run University Management tests
+        run: npm run test:university
