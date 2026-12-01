@@ -413,6 +413,13 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
     assert.equal(viewerLogin.status,200);
     const viewerPayload = await viewerLogin.json();
     const viewerCookie = viewerLogin.headers.get("set-cookie").split(";")[0];
+    const viewerSessions = await fetch(base + "/api/users/"+createdUser.id+"/sessions",{headers:{cookie}});
+    assert.equal(viewerSessions.status,200);
+    assert.equal((await viewerSessions.json()).items.length,1);
+    const revokeOwnSession = await fetch(base + "/api/users/"+userId+"/sessions",{
+      method:"DELETE",headers:csrfHeaders,body:"{}"
+    });
+    assert.equal(revokeOwnSession.status,409);
     const viewerStudents = await fetch(base + "/api/students",{headers:{cookie:viewerCookie}});
     assert.equal(viewerStudents.status,200);
     const viewerDashboard = await fetch(base + "/api/dashboard/summary",{headers:{cookie:viewerCookie}});
@@ -443,6 +450,13 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
       method:"POST",headers:{"content-type":"application/json","x-csrf-token":viewerPayload.csrfToken,cookie:viewerCookie},body:JSON.stringify({code:"NOPE",name:"No Permission"})
     });
     assert.equal(viewerForbidden.status,403);
+    const revokeViewerSessions = await fetch(base + "/api/users/"+createdUser.id+"/sessions",{
+      method:"DELETE",headers:csrfHeaders,body:"{}"
+    });
+    assert.equal(revokeViewerSessions.status,200);
+    assert.equal((await revokeViewerSessions.json()).revokedSessions,1);
+    const revokedByAdmin = await fetch(base + "/api/auth/me",{headers:{cookie:viewerCookie}});
+    assert.equal(revokedByAdmin.status,401);
     const disableViewer = await fetch(base + "/api/users/"+createdUser.id+"/status",{
       method:"PATCH",headers:csrfHeaders,body:JSON.stringify({status:"DISABLED"})
     });
