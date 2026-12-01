@@ -105,3 +105,12 @@ Updated: 2026-12-01
 ## Release decision
 
 **PROSES — NOT PRODUCTION READY.** The current implementation is an early functional foundation, not a complete University Management System. Do not import real student or financial records, expose the local server publicly, or mark the application DONE until every acceptance item in [REQUIREMENTS.md](REQUIREMENTS.md) is tested and evidenced.
+
+## Changes added after the last recorded verification — 2026-12-01
+
+- Added migration `0003_session_auth_version.sql` and bound each login session to the account's authentication version. Changing that version invalidates sessions created under the previous version.
+- Added `POST /api/auth/change-password`: verifies the current password, enforces a 14–256 character new password, stores a fresh scrypt hash, clears the forced-change flag, increments the authentication version, revokes all sessions, and records an audit event.
+- Added integration-test assertions for incorrect current password, short new password, successful password change, old-password rejection, new-password login, and session revocation.
+- Added an account-panel password-change form and connected it to the API.
+- Added a dedicated GitHub Actions workflow at `.github/workflows/university-ci.yml` to run `npm run test:university` for University changes.
+- **Verification status:** source commits are present, but the new workflow/test result has not yet been confirmed. Do not treat these changes as test-passed until a run is observed.
