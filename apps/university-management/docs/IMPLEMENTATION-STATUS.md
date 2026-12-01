@@ -118,3 +118,12 @@ Updated: 2026-12-01
 - Added scoped administrator session listing and revocation API at `/api/users/:id/sessions`; it returns session metadata only (never tokens), enforces campus scope, blocks self-revocation through this endpoint, increments the target account authentication version, and writes an audit event.
 - Added a “Cabut sesi” action to the user administration panel and integration assertions for listing sessions, blocking self-revocation, revoking another user's session, and verifying the revoked cookie is rejected.
 - These latest session-management changes are committed but still await an observed CI execution; production readiness remains unchanged.
+
+
+## Administration UI extension — 2026-12-01
+
+- Added role administration controls to the local workspace: list existing roles, create institution-scoped roles, inspect the available permission catalog, and replace a role's permission set.
+- The UI labels each permission with its server-provided description; server-side permission checks and escalation protection remain authoritative.
+- The protected `UNIVERSITY_ADMIN` role cannot have its permissions changed through the existing API. New roles cannot receive permissions the acting administrator does not possess.
+- Added integration assertions that permission replacement persists and is reflected by the roles API.
+- Browser interaction and full CI execution for these latest commits remain pending observation; do not mark this extension test-passed until CI evidence is available.
