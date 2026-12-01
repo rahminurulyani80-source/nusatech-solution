@@ -166,6 +166,36 @@ const server = createServer(async (req, res) => {
         expiresAt:expires
       }, { "set-cookie":`ums_session=${encodeURIComponent(token)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_HOURS*3600}${req.socket.encrypted ? "; Secure" : ""}` });
     }
+    if (url.pathname === "/api/auth/change-password" && req.method === "POST") {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!csrfValid(session,req)) return send(res,403,{error:"csrf_failed"});
+      const data = await readJson(req);
+      const currentPassword = typeof data.currentPassword==="string" ? data.currentPassword : "";
+      const newPassword = typeof data.newPassword==="string" ? data.newPassword : "";
+      if (!currentPassword || newPassword.length<14 || newPassword.length>256 || newPassword===currentPassword) return send(res,400,{error:"invalid_password"});
+      const user = db.prepare("SELECT password_hash FROM users WHERE institution_id=? AND id=? AND status='ACTIVE'").get(session.institution_id,session.id);
+      let valid = false;
+      if (user?.password_hash?.startsWith("scrypt$")) {
+        const [,salt,expectedHex] = user.password_hash.split("$");
+        try {
+          const expected = Buffer.from(expectedHex,"hex");
+          const actual = scryptSync(currentPassword,salt,expected.length);
+          valid = expected.length===actual.length && timingSafeEqual(expected,actual);
+        } catch { valid = false; }
+      }
+      if (!valid) return send(res,401,{error:"invalid_current_password"});
+      const salt = randomBytes(16).toString("hex");
+      const passwordHash = "scrypt$"+salt+"$"+scryptSync(newPassword,salt,64).toString("hex");
+      withTransaction(() => {
+        db.prepare("UPDATE users SET password_hash=?,must_change_password=0,auth_version=auth_version+1 WHERE institution_id=? AND id=?")
+          .run(passwordHash,session.institution_id,session.id);
+        db.prepare("DELETE FROM auth_sessions WHERE institution_id=? AND user_id=?").run(session.institution_id,session.id);
+        audit(session,"auth.password_changed","user",session.id,{passwordChanged:true,sessionsRevoked:true});
+      });
+      return send(res,200,{ok:true,passwordChanged:true,sessionsRevoked:true},
+        {"set-cookie":"ums_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"});
+    }
     if (url.pathname === "/api/auth/csrf" && req.method === "GET") {
       const session = sessionFor(req);
       if (!session) return send(res, 401, { error:"unauthenticated" });
