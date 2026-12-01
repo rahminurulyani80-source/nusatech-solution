@@ -146,13 +146,13 @@ async function updateOrganizationUserRoles(request, env, claims, actorPermission
 
   const placeholders = body.role_ids.map(() => "?").join(",");
   const roleRows = await env.DB.prepare(
-    "SELECT id FROM roles WHERE organization_id = ? AND id IN (${placeholders})"
+    `SELECT id FROM roles WHERE organization_id = ? AND id IN (${placeholders})`
   ).bind(claims.organization_id, ...body.role_ids).all();
   const validRoleIds = new Set((roleRows.results || []).map(row => row.id));
   if (validRoleIds.size !== body.role_ids.length) return json({ error: "role_not_found" }, 404);
 
   const requestedPermissions = await env.DB.prepare(
-    "SELECT DISTINCT rp.permission_code FROM role_permissions rp WHERE rp.organization_id = ? AND rp.role_id IN (${placeholders})"
+    `SELECT DISTINCT rp.permission_code FROM role_permissions rp WHERE rp.organization_id = ? AND rp.role_id IN (${placeholders})`
   ).bind(claims.organization_id, ...body.role_ids).all();
   const requested = (requestedPermissions.results || []).map(row => row.permission_code);
   const allowed = new Set(actorPermissions || []);
