@@ -153,6 +153,23 @@ function fillUserList(rows) {
     const summary = document.createElement("span");
     summary.textContent = user.full_name + " · " + user.email + " · " + user.status + " · " + (user.roles || []).map(role => role.name).join(", ");
     li.append(summary);
+    const sessions = document.createElement("button");
+    sessions.type = "button";
+    sessions.className = "inline-action";
+    sessions.textContent = "Lihat sesi";
+    sessions.addEventListener("click", async () => {
+      try {
+        const result = await api("/api/users/" + encodeURIComponent(user.id) + "/sessions");
+        const details = (result.items || []).map(item => {
+          const created = new Date(item.created_at).toLocaleString("id-ID");
+          const seen = new Date(item.last_seen_at).toLocaleString("id-ID");
+          const expires = new Date(item.expires_at).toLocaleString("id-ID");
+          return "Dibuat " + created + " · Aktivitas " + seen + " · Berakhir " + expires;
+        });
+        workspaceMessage(details.length ? "Sesi " + user.email + ": " + details.join(" | ") : "Tidak ada sesi aktif untuk " + user.email + ".");
+      } catch (error) { workspaceMessage("Daftar sesi gagal dimuat: " + error.message, true); }
+    });
+    li.append(sessions);
     if (user.id !== currentUserId) {
       const revoke = document.createElement("button");
       revoke.type = "button";
