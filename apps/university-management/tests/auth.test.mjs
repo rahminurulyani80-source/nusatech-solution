@@ -406,6 +406,11 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
     assert.equal(roleListing.status,200);
     const listedRole = (await roleListing.json()).items.find(item=>item.id===role.id);
     assert.deepEqual(listedRole.permissions,["ums:students:read"]);
+    // Restore attendance-read for the lecturer fixture after proving role permission replacement.
+    const lecturerRolePermissions = await fetch(base + "/api/roles/"+encodeURIComponent(role.id)+"/permissions",{
+      method:"PUT",headers:csrfHeaders,body:JSON.stringify({permissions:["ums:students:read","ums:attendance:read"]})
+    });
+    assert.equal(lecturerRolePermissions.status,200);
     const userResponse = await fetch(base + "/api/users",{
       method:"POST",headers:csrfHeaders,body:JSON.stringify({email:"viewer@testu.local",fullName:"Campus Viewer",password:"Viewer-Password-2026!",roleIds:[role.id],campusId:campus.id,campusIds:[campus.id]})
     });
