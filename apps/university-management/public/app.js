@@ -51,6 +51,54 @@ async function api(path, options={}) {
   if (!response.ok) throw new Error(data.error || "Permintaan gagal ("+response.status+")");
   return data;
 }
+function renderRoleEditor(roles, availablePermissions) {
+  const select = $("role-select");
+  const previous = select.value;
+  fillSelect(select, roles, row => row.code + " — " + row.name, "Pilih peran");
+  if (roles.some(role => role.id === previous)) select.value = previous;
+  const list = $("role-permission-list");
+  list.replaceChildren();
+  for (const permission of availablePermissions) {
+    const label = document.createElement("label");
+    label.className = "permission-option";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.name = "permissions";
+    checkbox.value = permission.code;
+    checkbox.dataset.permission = permission.code;
+    const description = document.createElement("span");
+    description.textContent = permission.code + " — " + permission.description;
+    label.append(checkbox, description);
+    list.append(label);
+  }
+  $("role-list").replaceChildren();
+  if (!roles.length) {
+    const empty = document.createElement("li");
+    empty.className = "muted";
+    empty.textContent = "Belum ada peran.";
+    $("role-list").append(empty);
+  } else {
+    for (const role of roles) {
+      const item = document.createElement("li");
+      item.textContent = role.code + " · " + role.name + " · " + (role.permissions || []).length + " hak akses";
+      $("role-list").append(item);
+    }
+  }
+  select.onchange = () => {
+    const role = roles.find(row => row.id === select.value);
+    if (!role) return;
+    $("role-code").value = role.code;
+    $("role-name").value = role.name;
+    const assigned = new Set(role.permissions || []);
+    list.querySelectorAll('input[name="permissions"]').forEach(input => { input.checked = assigned.has(input.value); });
+    $("role-code").readOnly = true;
+    $("role-name").readOnly = true;
+    $("role-update-button").disabled = role.code === "UNIVERSITY_ADMIN";
+  };
+  $("role-code").readOnly = false;
+  $("role-name").readOnly = false;
+  $("role-update-button").disabled = true;
+}
 function fillApplicantList(rows) {
   const list = $("applicant-list");
   list.replaceChildren();
@@ -243,6 +291,7 @@ async function loadWorkspace() {
       fillSelect($("user-role"),roleRows,row=>row.code+" — "+row.name,"Pilih peran");
       fillSelect($("user-campus"),campuses,row=>row.code+" — "+row.name,"Pilih kampus");
       fillUserList(userRows);
+      renderRoleEditor(roleRows, roleData.availablePermissions || []);
       $("user-admin-card").hidden = false;
     } else {
       $("user-admin-card").hidden = true;
@@ -436,6 +485,29 @@ $("applicant-form").addEventListener("submit",async event=>{
   try { await api("/api/applicants",{method:"POST",body:JSON.stringify(form)}); formElement.reset(); await loadWorkspace(); workspaceMessage("Pendaftaran calon mahasiswa berhasil disimpan."); }
   catch(error){workspaceMessage("Gagal menyimpan pendaftaran: "+error.message,true);}
 });
+$("role-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = Object.fromEntries(new FormData(event.currentTarget));
+  const permissions = [...$("role-permission-list").querySelectorAll('input[name="permissions"]:checked')].map(input => input.value);
+  try {
+    await api("/api/roles", {method:"POST",body:JSON.stringify({code:form.code,name:form.name,permissions})});
+    event.currentTarget.reset();
+    await loadWorkspace();
+    workspaceMessage("Peran baru berhasil dibuat beserta hak aksesnya.");
+  } catch (error) { workspaceMessage("Pembuatan peran gagal: " + error.message, true); }
+});
+$("role-update-button").addEventListener("click", async () => {
+  const roleId = $("role-select").value;
+  if (!roleId) return workspaceMessage("Pilih peran yang akan diperbarui.", true);
+  const permissions = [...$("role-permission-list").querySelectorAll('input[name="permissions"]:checked')].map(input => input.value);
+  if (!confirm("Ganti seluruh hak akses untuk peran ini?")) return;
+  try {
+    await api("/api/roles/" + encodeURIComponent(roleId) + "/permissions", {method:"PUT",body:JSON.stringify({permissions})});
+    await loadWorkspace();
+    workspaceMessage("Hak akses peran berhasil diperbarui.");
+  } catch (error) { workspaceMessage("Pembaruan hak akses gagal: " + error.message, true); }
+});
+$("role-select").addEventListener("change", () => $("role-select").dispatchEvent(new Event("change")));
 fetch("/api/health",{headers:{accept:"application/json"}})
   .then(response=>response.json())
   .then(data=>{$("health-status").textContent=data.status==="ok"?"Database lokal siap · "+data.migrations+" migrasi aktif":"Database belum siap";document.documentElement.dataset.api=data.status==="ok"?"ready":"error";})
