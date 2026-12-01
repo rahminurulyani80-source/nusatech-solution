@@ -72,7 +72,7 @@ const sessionFor = req => {
   return db.prepare(`SELECT s.id AS session_id,s.csrf_hash,s.expires_at,u.id,u.institution_id,u.email,u.full_name,u.campus_id,u.auth_version,i.code AS institution_code,i.name AS institution_name
     FROM auth_sessions s JOIN users u ON u.institution_id=s.institution_id AND u.id=s.user_id
     JOIN institutions i ON i.id=u.institution_id
-    WHERE s.token_hash=? AND s.expires_at>? AND u.status='ACTIVE'`).get(hash(token), new Date().toISOString()) || null;
+    WHERE s.token_hash=? AND s.expires_at>? AND s.auth_version=u.auth_version AND u.status='ACTIVE'`).get(hash(token), new Date().toISOString()) || null;
 };
 const permissionsFor = (institutionId, userId) => db.prepare(`SELECT DISTINCT rp.permission_code AS code
   FROM user_roles ur JOIN role_permissions rp ON rp.institution_id=ur.institution_id AND rp.role_id=ur.role_id
@@ -156,8 +156,8 @@ const server = createServer(async (req, res) => {
       const expires = new Date(Date.now() + SESSION_HOURS * 3600 * 1000).toISOString();
       db.prepare("DELETE FROM auth_sessions WHERE expires_at<=?").run(new Date().toISOString());
       db.prepare("DELETE FROM auth_sessions WHERE institution_id=? AND user_id=?").run(user.institution_id,user.id);
-      db.prepare("INSERT INTO auth_sessions(id,institution_id,user_id,token_hash,csrf_hash,expires_at) VALUES(?,?,?,?,?,?)")
-        .run(sessionId, user.institution_id, user.id, hash(token), hash(csrf), expires);
+      db.prepare("INSERT INTO auth_sessions(id,institution_id,user_id,token_hash,csrf_hash,expires_at,auth_version) VALUES(?,?,?,?,?,?,?)")
+        .run(sessionId, user.institution_id, user.id, hash(token), hash(csrf), expires, user.auth_version);
       db.prepare("UPDATE users SET last_login_at=CURRENT_TIMESTAMP WHERE institution_id=? AND id=?").run(user.institution_id,user.id);
       return send(res, 200, {
         user:{ id:user.id,email:user.email,name:user.full_name,institution:{ code:user.institution_code,name:user.institution_name },campusId:user.campus_id },
