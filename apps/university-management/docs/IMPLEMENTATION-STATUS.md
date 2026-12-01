@@ -1,5 +1,14 @@
 # University Management — implementation status
 
+## Latest verification update — 2026-12-01
+
+- Current verified source commit: `b055ffb50ae20bb511fd79be762eb5ca7a6807ce`.
+- Fixed the lecturer-assignment integration fixture: after asserting role permission replacement, the test restores `ums:attendance:read` before creating the lecturer account. The server's rejection of an account without lecturer attendance permission remains unchanged.
+- University Management workflow: https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46585914555 — completed / success. Result: 4 tests passed, 0 failed.
+- Schema/runtime workflow: https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46585914599 — completed / success. JavaScript syntax checks and schema/permission/migration smoke tests passed.
+- This verifies the current automated suite and schema/runtime checks only. It does not satisfy browser E2E, clean-machine owner installation, independent security/accessibility review, privacy/retention policy, or the complete MVP acceptance criteria. Release remains **PROSES — NOT PRODUCTION READY**.
+
+
 Updated: 2026-12-01
 
 ## Verified repository implementation
