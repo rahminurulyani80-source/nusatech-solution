@@ -1,6 +1,7 @@
 const $ = id => document.getElementById(id);
 let csrfToken = null;
 let currentPermissions = [];
+let currentUserId = null;
 const showMessage = (message, error = false) => {
   $("form-message").textContent = message;
   $("form-message").dataset.state = error ? "error" : "success";
@@ -104,6 +105,20 @@ function fillUserList(rows) {
     const summary = document.createElement("span");
     summary.textContent = user.full_name + " · " + user.email + " · " + user.status + " · " + (user.roles || []).map(role => role.name).join(", ");
     li.append(summary);
+    if (user.id !== currentUserId) {
+      const revoke = document.createElement("button");
+      revoke.type = "button";
+      revoke.className = "inline-action";
+      revoke.textContent = "Cabut sesi";
+      revoke.addEventListener("click", async () => {
+        if (!confirm("Cabut semua sesi login milik " + user.email + "?")) return;
+        try {
+          const result = await api("/api/users/" + encodeURIComponent(user.id) + "/sessions", {method:"DELETE",body:"{}"});
+          workspaceMessage(result.revokedSessions + " sesi berhasil dicabut.");
+        } catch (error) { workspaceMessage("Pencabutan sesi gagal: " + error.message, true); }
+      });
+      li.append(revoke);
+    }
     if (user.status !== "DISABLED") {
       const disable = document.createElement("button");
       disable.type = "button";
@@ -264,6 +279,7 @@ async function loadWorkspace() {
 }
 const showAccount = (user, permissions = currentPermissions) => {
   currentPermissions = Array.isArray(permissions) ? permissions : [];
+  currentUserId = user.id || null;
   $("auth-card").hidden = true;
   $("account-card").hidden = false;
   $("workspace").hidden = false;
@@ -279,6 +295,7 @@ const showLogin = () => {
   $("workspace").hidden = true;
   $("system-status").textContent = "LOCAL SYSTEM";
   currentPermissions = [];
+  currentUserId = null;
 };
 async function loadSession() {
   const response = await fetch("/api/auth/me", {headers:{accept:"application/json"},credentials:"same-origin"});
