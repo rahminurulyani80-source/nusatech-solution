@@ -114,3 +114,7 @@ Updated: 2026-12-01
 - Added an account-panel password-change form and connected it to the API.
 - Added a dedicated GitHub Actions workflow at `.github/workflows/university-ci.yml` to run `npm run test:university` for University changes.
 - **Verification status:** source commits are present, but the new workflow/test result has not yet been confirmed. Do not treat these changes as test-passed until a run is observed.
+
+- Added scoped administrator session listing and revocation API at `/api/users/:id/sessions`; it returns session metadata only (never tokens), enforces campus scope, blocks self-revocation through this endpoint, increments the target account authentication version, and writes an audit event.
+- Added a “Cabut sesi” action to the user administration panel and integration assertions for listing sessions, blocking self-revocation, revoking another user's session, and verifying the revoked cookie is rejected.
+- These latest session-management changes are committed but still await an observed CI execution; production readiness remains unchanged.
