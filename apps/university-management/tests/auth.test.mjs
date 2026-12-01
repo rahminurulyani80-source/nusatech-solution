@@ -483,6 +483,21 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
     assert.equal(logout.status,200);
     const after = await fetch(base + "/api/auth/me",{headers:{cookie}});
     assert.equal(after.status,401);
+
+    // Incrementing the account auth version must revoke every older session.
+    const freshLogin = await fetch(base + "/api/auth/login", {
+      method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({institutionCode:"TESTU",email:"admin@testu.local",password})
+    });
+    assert.equal(freshLogin.status,200);
+    const freshCookie = freshLogin.headers.get("set-cookie").split(";")[0];
+    const authDb = new DatabaseSync(dbPath);
+    authDb.exec("PRAGMA busy_timeout=5000");
+    authDb.prepare("UPDATE users SET auth_version=auth_version+1 WHERE institution_id=? AND id=?")
+      .run(institutionId,userId);
+    authDb.close();
+    const revokedByVersion = await fetch(base + "/api/auth/me",{headers:{cookie:freshCookie}});
+    assert.equal(revokedByVersion.status,401);
   } finally {
     child.kill("SIGTERM");
     await Promise.race([new Promise(resolveExit=>child.once("exit",resolveExit)),delay(2000)]);
