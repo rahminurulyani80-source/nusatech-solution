@@ -59,7 +59,7 @@ Open `http://127.0.0.1:8788/`. Sign in using the institution code, administrator
 npm run test:university
 ```
 
-The test suite uses a temporary SQLite database and exercises schema constraints plus the local authentication/session lifecycle. The GitHub Actions workflow runs the same command on relevant changes.
+The automated suite uses temporary on-disk SQLite databases and covers institution-scoped authentication/session/CSRF, role and user permissions, campus/tenant boundaries, admissions and applicant-to-student conversion, private applicant documents, student profiles and guardians, course prerequisites and registration, lecturer assignment and timetable conflicts, class attendance, assessments and grade approval/locking, finance invoices/payments/reversals, transcript and graduation eligibility, first-admin bootstrap, schema migrations, and backup/restore integrity. On the verified commit `b055ffb50ae20bb511fd79be762eb5ca7a6807ce`, GitHub Actions reported 4 test groups passed and 0 failed. This is automated integration coverage, not browser E2E or production acceptance.
 
 ## Operational safety
 
