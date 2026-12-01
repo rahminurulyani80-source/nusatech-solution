@@ -989,6 +989,34 @@ const server = createServer(async (req, res) => {
       }
       return send(res,201,{item:{id,email,fullName,campusId,status:"ACTIVE",roleIds,campusIds:requestedCampuses}});
     }
+    const userSessionsMatch = url.pathname.match(/^\/api\/users\/([^/]+)\/sessions$/);
+    if (userSessionsMatch && (req.method==="GET" || req.method==="DELETE")) {
+      const session = sessionFor(req);
+      if (!session) return send(res,401,{error:"unauthenticated"});
+      if (!hasPermission(session,"ums:users:manage")) return send(res,403,{error:"forbidden"});
+      const userId = decodeURIComponent(userSessionsMatch[1]);
+      const target = db.prepare("SELECT id,campus_id FROM users WHERE institution_id=? AND id=?").get(session.institution_id,userId);
+      if (!target) return send(res,404,{error:"user_not_found"});
+      const scope = campusIdsFor(session);
+      if (scope !== null) {
+        const targetCampuses = db.prepare("SELECT campus_id FROM user_campus_scopes WHERE institution_id=? AND user_id=? UNION SELECT campus_id FROM users WHERE institution_id=? AND id=? AND campus_id IS NOT NULL").all(session.institution_id,userId,session.institution_id,userId).map(x=>x.campus_id);
+        if (!targetCampuses.length || targetCampuses.some(id=>!scope.includes(id))) return send(res,403,{error:"campus_scope_denied"});
+      }
+      if (req.method==="GET") {
+        const items = db.prepare("SELECT id,created_at,last_seen_at,expires_at FROM auth_sessions WHERE institution_id=? AND user_id=? AND expires_at>? ORDER BY created_at DESC")
+          .all(session.institution_id,userId,new Date().toISOString());
+        return send(res,200,{items});
+      }
+      if (userId===session.id) return send(res,409,{error:"cannot_revoke_current_session"});
+      let revoked = 0;
+      withTransaction(() => {
+        revoked = db.prepare("SELECT COUNT(*) AS total FROM auth_sessions WHERE institution_id=? AND user_id=?").get(session.institution_id,userId).total;
+        db.prepare("DELETE FROM auth_sessions WHERE institution_id=? AND user_id=?").run(session.institution_id,userId);
+        db.prepare("UPDATE users SET auth_version=auth_version+1 WHERE institution_id=? AND id=?").run(session.institution_id,userId);
+        audit(session,"user.sessions_revoked","user",userId,{revokedSessions:revoked});
+      });
+      return send(res,200,{userId,revokedSessions:revoked});
+    }
     const userStatusMatch = url.pathname.match(/^\/api\/users\/([^/]+)\/status$/);
     if (userStatusMatch && req.method === "PATCH") {
       const session = sessionFor(req);
