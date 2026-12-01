@@ -507,7 +507,6 @@ $("role-update-button").addEventListener("click", async () => {
     workspaceMessage("Hak akses peran berhasil diperbarui.");
   } catch (error) { workspaceMessage("Pembaruan hak akses gagal: " + error.message, true); }
 });
-$("role-select").addEventListener("change", () => $("role-select").dispatchEvent(new Event("change")));
 fetch("/api/health",{headers:{accept:"application/json"}})
   .then(response=>response.json())
   .then(data=>{$("health-status").textContent=data.status==="ok"?"Database lokal siap · "+data.migrations+" migrasi aktif":"Database belum siap";document.documentElement.dataset.api=data.status==="ok"?"ready":"error";})
