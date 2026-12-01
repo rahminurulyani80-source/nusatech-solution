@@ -179,6 +179,7 @@ function fillUserList(rows) {
         if (!confirm("Cabut semua sesi login milik " + user.email + "?")) return;
         try {
           const result = await api("/api/users/" + encodeURIComponent(user.id) + "/sessions", {method:"DELETE",body:"{}"});
+          await loadWorkspace();
           workspaceMessage(result.revokedSessions + " sesi berhasil dicabut.");
         } catch (error) { workspaceMessage("Pencabutan sesi gagal: " + error.message, true); }
       });
