@@ -490,13 +490,43 @@ test("local auth supports institution-scoped login, session check and CSRF-prote
       body:JSON.stringify({institutionCode:"TESTU",email:"admin@testu.local",password})
     });
     assert.equal(freshLogin.status,200);
+    const freshPayload = await freshLogin.json();
     const freshCookie = freshLogin.headers.get("set-cookie").split(";")[0];
+    const invalidCurrentPassword = await fetch(base + "/api/auth/change-password",{
+      method:"POST",headers:{"content-type":"application/json","x-csrf-token":freshPayload.csrfToken,cookie:freshCookie},
+      body:JSON.stringify({currentPassword:"incorrect",newPassword:"University-New-Password-2026!"})
+    });
+    assert.equal(invalidCurrentPassword.status,401);
+    const invalidNewPassword = await fetch(base + "/api/auth/change-password",{
+      method:"POST",headers:{"content-type":"application/json","x-csrf-token":freshPayload.csrfToken,cookie:freshCookie},
+      body:JSON.stringify({currentPassword:password,newPassword:"short"})
+    });
+    assert.equal(invalidNewPassword.status,400);
+    const changedPassword = await fetch(base + "/api/auth/change-password",{
+      method:"POST",headers:{"content-type":"application/json","x-csrf-token":freshPayload.csrfToken,cookie:freshCookie},
+      body:JSON.stringify({currentPassword:password,newPassword:"University-New-Password-2026!"})
+    });
+    assert.equal(changedPassword.status,200);
+    assert.equal((await changedPassword.json()).sessionsRevoked,true);
+    const revokedAfterPasswordChange = await fetch(base + "/api/auth/me",{headers:{cookie:freshCookie}});
+    assert.equal(revokedAfterPasswordChange.status,401);
+    const oldPasswordLogin = await fetch(base + "/api/auth/login",{
+      method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({institutionCode:"TESTU",email:"admin@testu.local",password})
+    });
+    assert.equal(oldPasswordLogin.status,401);
+    const newPasswordLogin = await fetch(base + "/api/auth/login",{
+      method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({institutionCode:"TESTU",email:"admin@testu.local",password:"University-New-Password-2026!"})
+    });
+    assert.equal(newPasswordLogin.status,200);
+    const newPasswordCookie = newPasswordLogin.headers.get("set-cookie").split(";")[0];
     const authDb = new DatabaseSync(dbPath);
     authDb.exec("PRAGMA busy_timeout=5000");
     authDb.prepare("UPDATE users SET auth_version=auth_version+1 WHERE institution_id=? AND id=?")
       .run(institutionId,userId);
     authDb.close();
-    const revokedByVersion = await fetch(base + "/api/auth/me",{headers:{cookie:freshCookie}});
+    const revokedByVersion = await fetch(base + "/api/auth/me",{headers:{cookie:newPasswordCookie}});
     assert.equal(revokedByVersion.status,401);
   } finally {
     child.kill("SIGTERM");
