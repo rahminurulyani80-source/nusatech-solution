@@ -145,6 +145,65 @@ test("self-hosted SQLite server completes authenticated procurement-to-shipment 
       return payload.data ?? payload;
     };
 
+    // Exercise role creation fixtures, user provisioning, real SQL role reassignment, and least privilege on SQLite.
+    const roleDb = new DatabaseSync(join(dataDir, "garment.sqlite"));
+    const adminRecord = roleDb.prepare("SELECT id, organization_id FROM users WHERE email = ?").get("admin@example.test");
+    assert.ok(adminRecord?.id, "bootstrapped administrator was not persisted");
+    const limitedRoleId = "role-merchandiser-local";
+    roleDb.prepare("INSERT INTO roles (id, organization_id, code, name, is_system) VALUES (?, ?, ?, ?, 0)")
+      .run(limitedRoleId, adminRecord.organization_id, "MERCHANDISER", "Merchandiser");
+    roleDb.prepare("INSERT INTO role_permissions (organization_id, role_id, permission_code) VALUES (?, ?, ?)")
+      .run(adminRecord.organization_id, limitedRoleId, "garment:buyers:read");
+    roleDb.close();
+
+    const merchandiser = await api("/api/v1/garment/users", "POST", {
+      email: "merchandiser@example.test", full_name: "Test Merchandiser",
+      password: "Merchandiser-Local-2026!", role_id: limitedRoleId
+    });
+    assert.ok(merchandiser.id, "organization user provisioning did not return a user ID");
+    const roleAssignment = await api("/api/v1/garment/users/" + merchandiser.id + "/roles", "PATCH", {
+      role_ids: [limitedRoleId]
+    });
+    assert.deepEqual(roleAssignment.role_ids, [limitedRoleId], "role assignment did not persist the selected role");
+
+    const organizationUsers = await api("/api/v1/garment/users");
+    const listedMerchandiser = organizationUsers.find(user => user.id === merchandiser.id);
+    assert.equal(listedMerchandiser?.role_codes, "MERCHANDISER", "user list did not reflect the assigned role");
+
+    const limitedLogin = await fetch(base + "/api/v1/auth/login", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "merchandiser@example.test", password: "Merchandiser-Local-2026!" })
+    });
+    const limitedTokens = await limitedLogin.json();
+    assert.equal(limitedLogin.status, 200, "least-privilege user login failed: " + JSON.stringify(limitedTokens));
+    const allowedBuyerRead = await fetch(base + "/api/v1/garment/buyers", {
+      headers: { authorization: "Bearer " + limitedTokens.access_token }
+    });
+    assert.equal(allowedBuyerRead.status, 200, "assigned buyer-read permission should allow buyer listing");
+    const deniedOrderRead = await fetch(base + "/api/v1/garment/orders", {
+      headers: { authorization: "Bearer " + limitedTokens.access_token }
+    });
+    assert.equal(deniedOrderRead.status, 403, "buyer-only user must not read customer orders");
+    const deniedBuyerWrite = await fetch(base + "/api/v1/garment/buyers", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer " + limitedTokens.access_token },
+      body: JSON.stringify({ code: "BUY-FORBIDDEN", name: "Forbidden Buyer" })
+    });
+    assert.equal(deniedBuyerWrite.status, 403, "buyer-only user must not create buyers");
+
+    const demoteLastAdmin = await fetch(base + "/api/v1/garment/users/" + adminRecord.id + "/roles", {
+      method: "PATCH",
+      headers: { "content-type": "application/json", authorization: "Bearer " + tokens.access_token },
+      body: JSON.stringify({ role_ids: [limitedRoleId] })
+    });
+    assert.equal(demoteLastAdmin.status, 409, "the only active administrator must not lose user-management permission");
+    assert.equal((await demoteLastAdmin.json()).error, "last_active_administrator");
+
+    const roleAuditDb = new DatabaseSync(join(dataDir, "garment.sqlite"));
+    assert.equal(Number(roleAuditDb.prepare("SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'USER_CREATED' AND entity_id = ?").get(merchandiser.id).n), 1);
+    assert.equal(Number(roleAuditDb.prepare("SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'USER_ROLES_UPDATED' AND entity_id = ?").get(merchandiser.id).n), 1);
+    roleAuditDb.close();
+
     const style = await api("/api/v1/garment/styles", "POST", {
       style_code: "ST-LOCAL-01", name: "Local Test Tee", product_type: "T-Shirt"
     });
