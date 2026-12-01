@@ -127,3 +127,6 @@ Updated: 2026-12-01
 - The protected `UNIVERSITY_ADMIN` role cannot have its permissions changed through the existing API. New roles cannot receive permissions the acting administrator does not possess.
 - Added integration assertions that permission replacement persists and is reflected by the roles API.
 - Browser interaction and full CI execution for these latest commits remain pending observation; do not mark this extension test-passed until CI evidence is available.
+
+- Extended the user administration list with a session-inspection action. It displays session creation, last activity and expiry metadata only; session tokens are never exposed. Revocation refreshes the user list after success.
+- Latest UI changes are committed; automated CI for the push commits and browser-level verification have not yet been observed.
