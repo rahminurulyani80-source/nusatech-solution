@@ -315,6 +315,24 @@ $("logout-button").addEventListener("click", async () => {
     showLogin();
   } catch (error) { workspaceMessage("Tidak dapat keluar: "+error.message,true); }
 });
+$("password-change-form").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const formElement=event.currentTarget;
+  const form=Object.fromEntries(new FormData(formElement));
+  const message=$("password-message");
+  message.textContent="Memperbarui kata sandi…";
+  message.dataset.state="success";
+  try {
+    await api("/api/auth/change-password",{method:"POST",body:JSON.stringify(form)});
+    csrfToken=null;
+    formElement.reset();
+    showLogin();
+    showMessage("Kata sandi berhasil diperbarui. Silakan masuk kembali.");
+  } catch(error) {
+    message.textContent=error.message || "Kata sandi gagal diperbarui.";
+    message.dataset.state="error";
+  }
+});
 $("campus-form").addEventListener("submit",async event=>{
   event.preventDefault();
   const formElement=event.currentTarget;
