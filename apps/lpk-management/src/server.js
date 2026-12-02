@@ -85,7 +85,7 @@ const server=http.createServer(async(req,res)=>{try{
  if(req.method==='GET'&&(url.pathname==='/api/reports/finance'||url.pathname==='/api/reports/finance.csv')){
   if(!admin(u))return send(res,403,{error:'Forbidden'});
   const from=String(url.searchParams.get('from')||''),to=String(url.searchParams.get('to')||'');
-  const validDate=v=>{if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(v))return false;const d=new Date(v+'T00:00:00Z');return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===v;};
+  const validDate=v=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const d=new Date(v+'T00:00:00Z');return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===v;};
   if(!validDate(from)||!validDate(to)||from>to)return send(res,400,{error:'Rentang tanggal laporan tidak valid'});
   const sql=`SELECT i.id,i.invoice_no,p.registration_no,p.name participant_name,i.description,i.amount,i.due_date,i.status,
     COALESCE((SELECT SUM(pm.amount) FROM payments pm WHERE pm.invoice_id=i.id),0) paid_amount,
@@ -97,9 +97,9 @@ const server=http.createServer(async(req,res)=>{try{
   const summary={invoice_count:rows.length,invoiced_amount:rows.reduce((n,x)=>n+x.amount,0),received_amount:paymentSummary.received_amount,payment_count:paymentSummary.payment_count,outstanding_amount:rows.reduce((n,x)=>n+x.amount-x.paid_amount,0),overdue_count:rows.filter(x=>x.amount>x.paid_amount&&x.due_date<to).length,overdue_amount:rows.filter(x=>x.amount>x.paid_amount&&x.due_date<to).reduce((n,x)=>n+x.amount-x.paid_amount,0)};
   audit(u,'REPORT','finance',null);
   if(url.pathname.endsWith('.csv')){
-   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+   const q=v=>{const raw=String(v??'');const safe=typeof v==='string'&&/^[=+\-@\t\r]/.test(raw)?"'"+raw:raw;return '"'+safe.replace(/"/g,'""')+'"';};
    const lines=[['No. Tagihan','No. Registrasi','Peserta','Uraian','Nilai Tagihan','Total Dibayar','Diterima pada Periode','Sisa Tagihan','Jatuh Tempo','Status'],...rows.map(x=>[x.invoice_no,x.registration_no,x.participant_name,x.description,x.amount,x.paid_amount,x.period_received,x.amount-x.paid_amount,x.due_date,x.status])];
-   const csv='\\uFEFF'+lines.map(row=>row.map(q).join(',')).join('\\r\\n');
+   const csv='\uFEFF'+lines.map(row=>row.map(q).join(',')).join('\r\n');
    res.writeHead(200,{'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="lpk-rekonsiliasi-'+from+'-'+to+'.csv"','cache-control':'no-store','x-content-type-options':'nosniff'});return res.end(csv);
   }
   return send(res,200,{from,to,summary,items:rows});
