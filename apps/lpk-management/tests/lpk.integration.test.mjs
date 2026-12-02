@@ -110,7 +110,7 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  const submit=await ppost('/attempts/'+attempt.attemptId+'/submit',{answers:[{questionId:attempt.questions[0].id,option:'A'}]});assert.equal(submit.status,200);const result=await submit.json();assert.equal(result.score,100);assert.equal(result.passed,true);
  assert.equal((await fetch(base+'/api/results',{headers:{cookie}})).status,200);
  assert.equal((await fetch(base+'/api/cohorts',{headers:{cookie:pcookie}}).then(r=>r.json()).then(j=>j.items.length)),1);
- assert.equal((await fetch(base+'/api/admin/sessions',{headers:{cookie:pcookie}}).then(r=>r.json()).then(j=>j.items.length)),1);
+ assert.equal((await fetch(base+'/api/sessions',{headers:{cookie:pcookie}}).then(r=>r.json()).then(j=>j.items.length)),1);
  const forgedStart=await ppost('/attempts',{examId:exam.id,participantId:participant.id+999});assert.equal(forgedStart.status,201,'participant identity must come from the authenticated account, not request input');
  const completed=await fetch(base+'/api/participants/'+participant.id+'/status',{method:'PATCH',headers:{'content-type':'application/json','cookie':cookie,'x-csrf-token':csrf},body:JSON.stringify({status:'completed'})});assert.equal(completed.status,200);
  const followup=await post('/alumni/followups',{participantId:participant.id,followupDate:'2026-12-03',employmentStatus:'employed',employerName:'PT Contoh',jobTitle:'Junior Web Developer',industry:'Teknologi',nextFollowupDate:'2027-03-03',notes:'Lulusan telah bekerja'});assert.equal(followup.status,201);
