@@ -21,3 +21,7 @@
 # University local student records and backups (never commit)
 /var/university/
 /var/backups/university/
+
+# LPK local training records and backups (never commit)
+/var/lpk/
+/backups/lpk/
