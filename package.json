@@ -18,6 +18,9 @@
     "test:university": "node --experimental-sqlite --test apps/university-management/tests/*.test.mjs",
     "bootstrap:university-admin": "node --experimental-sqlite apps/university-management/scripts/bootstrap-admin.mjs",
     "backup:university-db": "node --experimental-sqlite apps/university-management/scripts/backup-db.mjs",
-    "restore:university-db": "node --experimental-sqlite apps/university-management/scripts/restore-db.mjs"
+    "restore:university-db": "node --experimental-sqlite apps/university-management/scripts/restore-db.mjs",
+    "start:lpk": "node --experimental-sqlite apps/lpk-management/src/server.js",
+    "bootstrap:lpk-admin": "node --experimental-sqlite apps/lpk-management/scripts/bootstrap-admin.mjs",
+    "test:lpk": "node --experimental-sqlite --test apps/lpk-management/tests/*.test.mjs"
   }
 }
