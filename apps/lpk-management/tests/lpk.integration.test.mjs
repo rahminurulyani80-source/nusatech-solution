@@ -10,11 +10,13 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  const dir=mkdtempSync(join(tmpdir(),'lpk-test-')),port=18000+Math.floor(Math.random()*20000),base='http://127.0.0.1:'+port;
  const env={...process.env,LPK_DATA_DIR:dir,LPK_PORT:String(port),LPK_HOST:'127.0.0.1',LPK_ADMIN_EMAIL:'admin@example.test',LPK_ADMIN_NAME:'Test Admin',LPK_ADMIN_PASSWORD:'Correct-Horse-Battery-42'};
  // Start once to apply migrations, then stop before bootstrapping the administrator.
- const boot=spawn(process.execPath,['--experimental-sqlite','apps/lpk-management/src/server.js'],{cwd:process.cwd(),env:{...env,LPK_PORT:String(port+1)},stdio:'ignore'});
- await new Promise(r=>setTimeout(r,500));boot.kill();await once(boot,'exit');
+ const bootPort=port+1,bootBase='http://127.0.0.1:'+bootPort;
+ const boot=spawn(process.execPath,['--experimental-sqlite','apps/lpk-management/src/server.js'],{cwd:process.cwd(),env:{...env,LPK_PORT:String(bootPort)},stdio:'ignore'});
+ let bootHealthy=false;for(let i=0;i<50;i++){try{bootHealthy=(await fetch(bootBase+'/api/health')).ok;if(bootHealthy)break;}catch{}await new Promise(r=>setTimeout(r,100));}
+ assert.equal(bootHealthy,true,'migration bootstrap server should start');boot.kill();await once(boot,'exit');
  execFileSync(process.execPath,['--experimental-sqlite','apps/lpk-management/scripts/bootstrap-admin.mjs'],{cwd:process.cwd(),env,stdio:'pipe'});
  const child=spawn(process.execPath,['--experimental-sqlite','apps/lpk-management/src/server.js'],{cwd:process.cwd(),env,stdio:'ignore'});
- t.after(()=>{child.kill();rmSync(dir,{recursive:true,force:true});});
+ t.after(async()=>{child.kill();await once(child,'exit');rmSync(dir,{recursive:true,force:true});});
  let healthy=false;for(let i=0;i<50;i++){try{healthy=(await fetch(base+'/api/health')).ok;if(healthy)break;}catch{}await new Promise(r=>setTimeout(r,100));}assert.equal(healthy,true,'server should start');
  const unauth=await fetch(base+'/api/programs');assert.equal(unauth.status,401);
  const login=await fetch(base+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:env.LPK_ADMIN_EMAIL,password:env.LPK_ADMIN_PASSWORD})});
