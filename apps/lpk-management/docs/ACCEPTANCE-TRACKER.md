@@ -24,9 +24,9 @@ This tracker separates implemented capabilities from release acceptance. A green
 
 | Gate | Required evidence | Status |
 |---|---|---|
-| Applicant verification | Email and phone OTP issue, expiry, attempt limits, replay prevention, resend cooldown and verified-state tests | NOT DONE |
-| Application tracking | Applicant-safe status lookup with non-enumerating responses and authorization tests | NOT DONE |
-| Malware scanning | Real scanner integration, fail-closed behavior, quarantine, timeout/error handling and EICAR/infected-file test evidence | NOT DONE |
+| Applicant verification | Email + phone OTP flow, 10-minute expiry, hashed codes, 5 attempts, resend cooldown, provider failure closed; real provider delivery and production secret configuration still required | IMPLEMENTED — PROVIDER ACCEPTANCE PENDING |
+| Application tracking | Applicant status lookup requires application number + matching email + phone; generic mismatch response and IP throttling | IMPLEMENTED — E2E ACCEPTANCE PENDING |
+| Malware scanning | ClamAV adapter, fail-closed quarantine, blocked download/verification, rescan endpoint; EICAR rejection tested with scanner stub; production ClamAV/signature verification still required | IMPLEMENTED — HOST ACCEPTANCE PENDING |
 | Private documents | Preview/download authorization matrix, MIME sniffing defenses, size limits, retention/deletion policy and audit verification | PARTIAL |
 | Exams | Question-bank lifecycle, retake/remedial policy, timer boundary, duplicate/replay and essay moderation acceptance tests | NOT DONE |
 | Practical assessment | Evidence attachment lifecycle, assessor calibration and rubric boundary/consistency tests | NOT DONE |
@@ -49,13 +49,12 @@ This tracker separates implemented capabilities from release acceptance. A green
 
 ## Next implementation order
 
-1. Add a scanner adapter with fail-closed upload quarantine and automated malware-test coverage.
-2. Implement OTP provider abstraction and verified applicant status, with safe local test transport only in test mode.
-3. Implement applicant status tracking without reference-number enumeration.
-4. Add finance-officer role and scholarship/discount ledger rules.
-5. Add exam retake policy, question bank and practical-assessment evidence.
-6. Complete password recovery and authorization matrix tests.
-7. Add browser E2E and clean-clone/rollback/restore drills.
-8. Complete production hardening and obtain institution acceptance.
+1. Configure real email and SMS/WhatsApp provider webhooks and run delivery/failure/replay/expiry acceptance tests.
+2. Install ClamAV on the target host, update signatures and run EICAR acceptance on the host.
+3. Add finance-officer role and scholarship/discount ledger rules.
+4. Add exam retake policy, question bank and practical-assessment evidence.
+5. Complete password recovery and authorization matrix tests.
+6. Add browser E2E and clean-clone/rollback/restore drills.
+7. Complete production hardening and obtain institution acceptance.
 
 Update this tracker only when code and reproducible evidence exist. Do not mark a gate complete based only on a plan, UI presence or a passing unrelated test.
