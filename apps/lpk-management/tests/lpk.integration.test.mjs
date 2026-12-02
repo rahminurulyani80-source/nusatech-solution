@@ -9,10 +9,9 @@ import {once} from 'node:events';
 test('LPK local SQLite API: login, program, participant, attendance and exam scoring',async t=>{
  const dir=mkdtempSync(join(tmpdir(),'lpk-test-')),port=18000+Math.floor(Math.random()*20000),base='http://127.0.0.1:'+port;
  const env={...process.env,LPK_DATA_DIR:dir,LPK_PORT:String(port),LPK_HOST:'127.0.0.1',LPK_ADMIN_EMAIL:'admin@example.test',LPK_ADMIN_NAME:'Test Admin',LPK_ADMIN_PASSWORD:'Correct-Horse-Battery-42'};
- execFileSync(process.execPath,['--experimental-sqlite','apps/lpk-management/src/server.js'],{cwd:process.cwd(),env:{...env,LPK_PORT:String(port+1)},stdio:'ignore',timeout:1000}).toString;
- // The server startup creates the database and migration; stop it immediately.
+ // Start once to apply migrations, then stop before bootstrapping the administrator.
  const boot=spawn(process.execPath,['--experimental-sqlite','apps/lpk-management/src/server.js'],{cwd:process.cwd(),env:{...env,LPK_PORT:String(port+1)},stdio:'ignore'});
- await new Promise(r=>setTimeout(r,500));boot.kill();
+ await new Promise(r=>setTimeout(r,500));boot.kill();await once(boot,'exit');
  execFileSync(process.execPath,['--experimental-sqlite','apps/lpk-management/scripts/bootstrap-admin.mjs'],{cwd:process.cwd(),env,stdio:'pipe'});
  const child=spawn(process.execPath,['--experimental-sqlite','apps/lpk-management/src/server.js'],{cwd:process.cwd(),env,stdio:'ignore'});
  t.after(()=>{child.kill();rmSync(dir,{recursive:true,force:true});});
