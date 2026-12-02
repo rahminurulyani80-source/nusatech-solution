@@ -84,3 +84,7 @@ The document checklist currently records file metadata and private storage refer
 ### Public certificate verification URL
 
 Set `LPK_PUBLIC_URL` to the externally reachable canonical origin (for example `https://lpk.example.org`) before exposing the service publicly. Certificate QR codes encode the absolute verification URL built from this setting. The default loopback URL is for local development only; never use it for certificates distributed outside the host.
+
+
+### Pengaturan identitas institusi
+Admin LPK/Super Admin dapat mengatur nama dan alamat institusi, alamat publik HTTPS, nama/jabatan pejabat, serta mengunggah logo dan tanda tangan PNG/JPEG/WebP (maksimum 500 KiB per gambar). File disimpan di direktori privat `LPK_DATA_DIR/private-assets` (bukan di webroot), menggunakan nama acak dan izin file privat; endpoint pratinjau memerlukan sesi admin. Alamat publik untuk QR sertifikat disimpan di pengaturan dan wajib HTTPS. Status identitas tetap `pending` sampai pengesahan; status `verified` ditolak bila data pejabat atau kedua aset belum tersedia. Logo/tanda tangan yang belum resmi tidak boleh digunakan sebagai identitas resmi.
