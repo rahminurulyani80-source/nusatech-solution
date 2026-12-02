@@ -44,3 +44,12 @@ Use synthetic data only. Keep listener on loopback and never expose it directly 
 - Admins and instructors assigned to the cohort can review submissions, enter a score within the assignment's maximum and save feedback.
 - `GET /api/materials`, `POST /api/materials`, `GET /api/assignments`, `POST /api/assignments`, `POST /api/assignments/:id/submissions`, `GET /api/submissions`, and `POST /api/submissions/:id/grade` implement the workflow with role/cohort checks.
 - Uploaded files, rich-content authoring, rubrics, late-submission policy and assessor competency workflows remain out of scope for this iteration.
+
+ 
+## Practical competency assessment
+- Admins define competency units per training program, including descriptions and assessment criteria.
+- Admins assign active assessor accounts to cohorts, then schedule a competency assessment for an enrolled participant, a unit belonging to that cohort's program, and an assigned assessor.
+- Assigned assessors receive only their scheduled assessment queue and can record a score (0–100), a result (competent / not yet competent), and feedback. A completed assessment cannot be silently overwritten.
+- Participants can view only their own assessment outcomes.
+- API: `POST /api/competency-units`, `GET /api/competency-units`, `POST /api/cohorts/:id/assessors`, `GET /api/cohort-assessors` (admin only), `POST /api/practical-assessments`, `GET /api/practical-assessments`, and `POST /api/practical-assessments/:id/evaluate`.
+- The API enforces program, cohort enrollment, active assessor, assessor assignment, score range, and role boundaries. A dedicated dashboard interface and broader assessor workflow remain in progress.
