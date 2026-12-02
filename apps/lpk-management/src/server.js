@@ -101,9 +101,9 @@ const server=http.createServer(async(req,res)=>{try{
   const b=await body(req),invoiceId=Number(paymentMatch[1]),amount=Number(b.amount),invoice=db.prepare('SELECT * FROM invoices WHERE id=?').get(invoiceId);
   if(!invoice||invoice.status==='cancelled')return send(res,404,{error:'Tagihan tidak ditemukan atau dibatalkan'});
   if(!Number.isSafeInteger(amount)||amount<=0||!/^\d{4}-\d{2}-\d{2}$/.test(String(b.paymentDate||'')))return send(res,400,{error:'Nominal pembayaran dan tanggal pembayaran wajib valid'});
-  const paid=db.prepare('SELECT COALESCE(SUM(amount),0) n FROM payments WHERE invoice_id=?').get(invoiceId).n;
-  if(amount>invoice.amount-paid)return send(res,409,{error:'Pembayaran melebihi sisa tagihan',outstanding:invoice.amount-paid});
   db.exec('BEGIN IMMEDIATE');try{
+   const paid=db.prepare('SELECT COALESCE(SUM(amount),0) n FROM payments WHERE invoice_id=?').get(invoiceId).n;
+   if(amount>invoice.amount-paid){db.exec('ROLLBACK');return send(res,409,{error:'Pembayaran melebihi sisa tagihan',outstanding:invoice.amount-paid});}
    const r=db.prepare('INSERT INTO payments(invoice_id,amount,payment_date,reference,received_by) VALUES(?,?,?,?,?)').run(invoiceId,amount,b.paymentDate,String(b.reference||'').trim(),u.user_id);
    const total=paid+amount,status=total===invoice.amount?'paid':'partial';
    db.prepare('UPDATE invoices SET status=? WHERE id=?').run(status,invoiceId);audit(u,'RECEIVE_PAYMENT','invoice',invoiceId);db.exec('COMMIT');
