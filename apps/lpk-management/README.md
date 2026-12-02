@@ -72,10 +72,15 @@ The restore script validates SQLite integrity and foreign-key integrity and reta
 - Browser E2E covering registration through graduation; clean-clone installation, migration rollback and operational restore drill.
 - Production deployment, HTTPS/reverse-proxy hardening, institution acceptance and evidence.
 
-The document checklist currently records file metadata and private storage references; it does not provide secure file-byte upload or malware scanning. Practical assessments are implemented, but formal rubric/evidence workflows remain outstanding. Certificate expiry and a printable certificate template are implemented. QR image generation/embedding and authorized signature/seal remain outstanding.
+The document checklist currently records file metadata and private storage references; it does not provide secure file-byte upload or malware scanning. Practical assessments are implemented, but formal rubric/evidence workflows remain outstanding. Certificate expiry, a printable certificate template and locally generated SVG QR verification are implemented. Official LPK identity and authorized signature/seal remain outstanding.
 
 ## Release controls
 
 - **Do not mark DONE** until every mandatory acceptance gate in `docs/REQUIREMENTS.md` has passed and evidence is committed.
 - Keep PR #6 Draft until acceptance is complete. Do not merge or deploy based only on passing CI.
 - Use synthetic data only and loopback access until a separate security and production-readiness review is completed.
+
+
+### Public certificate verification URL
+
+Set `LPK_PUBLIC_URL` to the externally reachable canonical origin (for example `https://lpk.example.org`) before exposing the service publicly. Certificate QR codes encode the absolute verification URL built from this setting. The default loopback URL is for local development only; never use it for certificates distributed outside the host.
