@@ -36,6 +36,11 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  assert.equal((await fetch(base+'/api/admin/sessions/'+sessionItems.find(x=>x.email===env.LPK_ADMIN_EMAIL).session_id,{method:'DELETE',headers:{cookie,'x-csrf-token':csrf}})).status,400,'active admin cannot revoke its own session');
 
  const pr=await post('/programs',{code:'WEB01',name:'Web Development',durationHours:40});assert.equal(pr.status,201);const program=await pr.json();
+ const publicPage=await fetch(base+'/apply');assert.equal(publicPage.status,200);assert.match(await publicPage.text(),/Pendaftaran Peserta Pelatihan/);
+ const publicPrograms=await fetch(base+'/api/public/programs').then(r=>r.json());assert.equal(publicPrograms.items.length,1);assert.equal(publicPrograms.items[0].name,'Web Development');
+ const noConsent=await fetch(base+'/api/public/applications',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({applicantName:'Pemohon Web',email:'web@example.test',phone:'08123456789',programId:program.id})});assert.equal(noConsent.status,400,'public application requires explicit data-processing consent');
+ const publicSubmission=await fetch(base+'/api/public/applications',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({applicantName:'Pemohon Web',email:'web@example.test',phone:'08123456789',programId:program.id,education:'SMA',address:'Klaten',consent:true,website:''})});assert.equal(publicSubmission.status,201);const publicApplication=await publicSubmission.json();assert.match(publicApplication.applicationNo,/^WEB-\\d{8}-[A-F0-9]{8}$/);assert.equal(publicApplication.status,'pending');
+
  const pa=await post('/participants',{registrationNo:'LPK-0001',name:'Peserta Uji',email:'peserta@example.test',programId:program.id});assert.equal(pa.status,201);const participant=await pa.json();
  const reqCreate=await post('/application-document-requirements',{programId:program.id,documentCode:'KTP',title:'Kartu Tanda Penduduk'});assert.equal(reqCreate.status,201);const requirement=await reqCreate.json();
  const appCreate=await post('/applications',{applicationNo:'APP-2026-0001',applicantName:'Calon Peserta',email:'calon@example.test',phone:'08123456789',programId:program.id,education:'SMA',address:'Klaten'});assert.equal(appCreate.status,201);const application=await appCreate.json();
