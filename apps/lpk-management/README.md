@@ -72,7 +72,7 @@ The restore script validates SQLite integrity and foreign-key integrity and reta
 - Browser E2E covering registration through graduation; clean-clone installation, migration rollback and operational restore drill.
 - Production deployment, HTTPS/reverse-proxy hardening, institution acceptance and evidence.
 
-The document checklist currently records file metadata and private storage references; it does not provide secure file-byte upload or malware scanning. Practical assessments are implemented, but formal rubric/evidence workflows remain outstanding. Certificate verification/revocation exists; QR and expiry workflows remain outstanding.
+The document checklist currently records file metadata and private storage references; it does not provide secure file-byte upload or malware scanning. Practical assessments are implemented, but formal rubric/evidence workflows remain outstanding. Certificate expiry and a printable certificate template are implemented. QR image generation/embedding and authorized signature/seal remain outstanding.
 
 ## Release controls
 
