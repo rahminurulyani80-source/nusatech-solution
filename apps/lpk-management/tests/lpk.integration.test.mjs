@@ -25,7 +25,11 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  assert.equal((await fetch(base+'/api/programs',{headers:{cookie}})).status,200);
  const pr=await post('/programs',{code:'WEB01',name:'Web Development',durationHours:40});assert.equal(pr.status,201);const program=await pr.json();
  const pa=await post('/participants',{registrationNo:'LPK-0001',name:'Peserta Uji',email:'peserta@example.test',programId:program.id});assert.equal(pa.status,201);const participant=await pa.json();
- const att=await post('/attendance',{participantId:participant.id,date:'2026-12-02',status:'present'});assert.equal(att.status,201);
+ const co=await post('/cohorts',{programId:program.id,code:'WEB-BATCH-1',name:'Batch Web 1',startDate:'2026-12-01',endDate:'2027-01-01'});assert.equal(co.status,201);const cohort=await co.json();
+ assert.equal((await post('/cohorts/'+cohort.id+'/enroll',{participantId:participant.id})).status,201);
+ const instructor=await post('/users',{email:'instructor@example.test',name:'Instruktur Uji',password:'Strong-Instructor-Password-2026',role:'instructor'});assert.equal(instructor.status,201);const instructorUser=await instructor.json();
+ const session=await post('/sessions',{cohortId:cohort.id,title:'Sesi HTML',startsAt:'2026-12-02T09:00:00',endsAt:'2026-12-02T11:00:00',instructorUserId:instructorUser.id});assert.equal(session.status,201);const trainingSession=await session.json();
+ const att=await post('/attendance',{participantId:participant.id,sessionId:trainingSession.id,date:'2026-12-02',status:'present'});assert.equal(att.status,201);
  const ex=await post('/exams',{title:'Tes Dasar',programId:program.id,durationMinutes:30,passingScore:70});assert.equal(ex.status,201);const exam=await ex.json();
  const q=await post('/exams/'+exam.id+'/questions',{prompt:'HTML singkatan?',optionA:'HyperText Markup Language',optionB:'HighText Machine Language',optionC:'Home Tool Markup Language',optionD:'Hyperlinks Text Management Language',correctOption:'A',points:2});assert.equal(q.status,201);
  assert.equal((await post('/exams/'+exam.id+'/publish',{})).status,200);
@@ -36,5 +40,12 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  const start=await ppost('/attempts',{examId:exam.id,participantId:participant.id});assert.equal(start.status,201);const attempt=await start.json();
  const submit=await ppost('/attempts/'+attempt.attemptId+'/submit',{answers:[{questionId:attempt.questions[0].id,option:'A'}]});assert.equal(submit.status,200);const result=await submit.json();assert.equal(result.score,100);assert.equal(result.passed,true);
  assert.equal((await fetch(base+'/api/results',{headers:{cookie}})).status,200);
+ assert.equal((await fetch(base+'/api/cohorts',{headers:{cookie:pcookie}}).then(r=>r.json()).then(j=>j.items.length)),1);
+ assert.equal((await fetch(base+'/api/sessions',{headers:{cookie:pcookie}}).then(r=>r.json()).then(j=>j.items.length)),1);
  assert.equal((await ppost('/attempts',{examId:exam.id,participantId:participant.id+999})).status,404);
+ const completed=await fetch(base+'/api/participants/'+participant.id+'/status',{method:'PATCH',headers:{'content-type':'application/json','cookie','x-csrf-token':csrf},body:JSON.stringify({status:'completed'})});assert.equal(completed.status,200);
+ const issued=await post('/certificates',{participantId:participant.id,certificateNo:'LPK-CERT-0001'});assert.equal(issued.status,201);const certificate=await issued.json();
+ const verified=await fetch(base+'/api/certificates/verify/LPK-CERT-0001').then(r=>r.json());assert.equal(verified.valid,true);
+ assert.equal((await post('/certificates/'+certificate.id+'/revoke',{})).status,200);
+ const revoked=await fetch(base+'/api/certificates/verify/LPK-CERT-0001').then(r=>r.json());assert.equal(revoked.valid,false);
 });
