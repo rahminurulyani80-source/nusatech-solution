@@ -83,6 +83,10 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  assert.equal((await fetch(base+'/api/sessions',{headers:{cookie:pcookie}}).then(r=>r.json()).then(j=>j.items.length)),1);
  const forgedStart=await ppost('/attempts',{examId:exam.id,participantId:participant.id+999});assert.equal(forgedStart.status,201,'participant identity must come from the authenticated account, not request input');
  const completed=await fetch(base+'/api/participants/'+participant.id+'/status',{method:'PATCH',headers:{'content-type':'application/json','cookie':cookie,'x-csrf-token':csrf},body:JSON.stringify({status:'completed'})});assert.equal(completed.status,200);
+ const followup=await post('/alumni/followups',{participantId:participant.id,followupDate:'2026-12-03',employmentStatus:'employed',employerName:'PT Contoh',jobTitle:'Junior Web Developer',industry:'Teknologi',nextFollowupDate:'2027-03-03',notes:'Lulusan telah bekerja'});assert.equal(followup.status,201);
+ const alumniReport=await fetch(base+'/api/reports/alumni?from=2026-12-01&to=2026-12-31',{headers:{cookie}}).then(r=>r.json());assert.equal(alumniReport.summary.followup_count,1);assert.equal(alumniReport.summary.employment_rate,100);
+ const learnerAlumni=await fetch(base+'/api/alumni',{headers:{cookie:pcookie}}).then(r=>r.json());assert.equal(learnerAlumni.items.length,1);
+
  const issued=await post('/certificates',{participantId:participant.id,certificateNo:'LPK-CERT-0001'});assert.equal(issued.status,201);const certificate=await issued.json();
  const verified=await fetch(base+'/api/certificates/verify/LPK-CERT-0001').then(r=>r.json());assert.equal(verified.valid,true);
  assert.equal((await post('/certificates/'+certificate.id+'/revoke',{})).status,200);
