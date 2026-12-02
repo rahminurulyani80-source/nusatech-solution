@@ -53,3 +53,12 @@ Use synthetic data only. Keep listener on loopback and never expose it directly 
 - Participants can view only their own assessment outcomes.
 - API: `POST /api/competency-units`, `GET /api/competency-units`, `POST /api/cohorts/:id/assessors`, `GET /api/cohort-assessors` (admin only), `POST /api/practical-assessments`, `GET /api/practical-assessments`, and `POST /api/practical-assessments/:id/evaluate`.
 - The API enforces program, cohort enrollment, active assessor, assessor assignment, score range, and role boundaries. A dedicated dashboard interface and broader assessor workflow remain in progress.
+
+ 
+## Graduate and alumni follow-up
+- Admins can record follow-up contacts for participants whose training status is completed, with follow-up date, employment status, employer, job title, industry, optional next follow-up date and notes.
+- Alumni follow-up status values are employed, self-employed, unemployed, continuing study and unknown. Duplicate records for the same graduate/date are prevented.
+- Graduates can view only their own follow-up history; admins can view all records.
+- Admin-only `GET /api/reports/alumni?from=YYYY-MM-DD&to=YYYY-MM-DD` summarizes follow-up counts and employment rate for the selected date range.
+- API: `GET /api/alumni` and `POST /api/alumni/followups`.
+- The employment rate is a follow-up-record ratio (employed + self-employed / all follow-ups in the date range), not a unique-graduate or national placement statistic.
