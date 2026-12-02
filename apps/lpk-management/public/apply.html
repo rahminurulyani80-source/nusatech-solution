@@ -32,8 +32,22 @@
 <button id="submitButton" type="submit">Kirim pendaftaran</button>
 <p id="notice" class="notice hidden" role="status" aria-live="polite"></p>
 </form>
+<hr style="border:0;border-top:1px solid #dce8df;margin:28px 0">
+<section aria-labelledby="statusHeading">
+<h2 id="statusHeading">Periksa status pendaftaran</h2>
+<p class="intro">Masukkan nomor pendaftaran, email dan nomor telepon yang digunakan saat mendaftar.</p>
+<form id="statusForm">
+<div class="field"><label for="statusApplicationNo">Nomor pendaftaran</label><input id="statusApplicationNo" required maxlength="80"></div>
+<div class="field"><label for="statusEmail">Email pendaftar</label><input id="statusEmail" type="email" required maxlength="254"></div>
+<div class="field"><label for="statusPhone">Nomor telepon/WhatsApp</label><input id="statusPhone" type="tel" required maxlength="24"></div>
+<button id="statusButton" type="submit">Periksa status</button>
+<p id="statusNotice" class="notice hidden" role="status" aria-live="polite"></p>
+</form>
+</section>
 </main>
 <script>
+const statusForm=document.getElementById('statusForm'),statusNotice=document.getElementById('statusNotice'),statusButton=document.getElementById('statusButton');
+statusForm.addEventListener('submit',async event=>{event.preventDefault();statusButton.disabled=true;statusNotice.classList.add('hidden');const payload={applicationNo:document.getElementById('statusApplicationNo').value,email:document.getElementById('statusEmail').value,phone:document.getElementById('statusPhone').value};try{const response=await fetch('/api/public/application-status',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});const data=await response.json();if(!response.ok)throw new Error(data.error||'Status tidak dapat diperiksa');statusNotice.className='notice';statusNotice.textContent='Status: '+data.status+'\\nProgram: '+data.program+'\\nTanggal pengajuan: '+data.submittedAt;}catch(error){statusNotice.className='notice error';statusNotice.textContent=error.message;}finally{statusNotice.classList.remove('hidden');statusButton.disabled=false;}});
 const form=document.getElementById('applicationForm'),program=document.getElementById('programId'),notice=document.getElementById('notice'),button=document.getElementById('submitButton');
 const requestOtp=document.getElementById('requestOtp'),verifyEmail=document.getElementById('verifyEmail'),verifyPhone=document.getElementById('verifyPhone');
 let verificationId='',emailVerified=false,phoneVerified=false;
