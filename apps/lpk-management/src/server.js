@@ -9,6 +9,7 @@ import {DatabaseSync} from 'node:sqlite';
 const ROOT=resolve(dirname(fileURLToPath(import.meta.url)),'..'),DATA=resolve(process.env.LPK_DATA_DIR||resolve(ROOT,'../../var/lpk'));
 mkdirSync(DATA,{recursive:true,mode:0o700});const PRIVATE_ASSETS=resolve(DATA,'private-assets'),PRIVATE_DOCUMENTS=resolve(DATA,'private-documents');mkdirSync(PRIVATE_ASSETS,{recursive:true,mode:0o700});mkdirSync(PRIVATE_DOCUMENTS,{recursive:true,mode:0o700});
 const db=new DatabaseSync(resolve(DATA,'lpk.sqlite'));db.exec(readFileSync(resolve(ROOT,'migrations/001_initial.sql'),'utf8'));db.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL;');
+const userColumns=new Set(db.prepare('PRAGMA table_info(users)').all().map(x=>x.name));if(!userColumns.has('finance_only'))db.exec('ALTER TABLE users ADD COLUMN finance_only INTEGER NOT NULL DEFAULT 0 CHECK(finance_only IN (0,1))');
 const applicationColumns=new Set(db.prepare('PRAGMA table_info(applications)').all().map(x=>x.name));if(!applicationColumns.has('consent_at'))db.exec('ALTER TABLE applications ADD COLUMN consent_at TEXT');if(!applicationColumns.has('consent_version'))db.exec('ALTER TABLE applications ADD COLUMN consent_version TEXT');
 const applicationDocumentColumns=new Set(db.prepare('PRAGMA table_info(application_documents)').all().map(x=>x.name));for(const [name,sql] of [['file_key',"ALTER TABLE application_documents ADD COLUMN file_key TEXT NOT NULL DEFAULT ''"],['mime_type',"ALTER TABLE application_documents ADD COLUMN mime_type TEXT NOT NULL DEFAULT ''"],['file_size',"ALTER TABLE application_documents ADD COLUMN file_size INTEGER NOT NULL DEFAULT 0"],['sha256',"ALTER TABLE application_documents ADD COLUMN sha256 TEXT NOT NULL DEFAULT ''"],['scan_status',"ALTER TABLE application_documents ADD COLUMN scan_status TEXT NOT NULL DEFAULT 'not_scanned'"]])if(!applicationDocumentColumns.has(name))db.exec(sql);
 const certificateColumns=new Set(db.prepare('PRAGMA table_info(certificates)').all().map(x=>x.name));if(!certificateColumns.has('expires_on'))db.exec('ALTER TABLE certificates ADD COLUMN expires_on TEXT');
@@ -31,9 +32,9 @@ const body=req=>new Promise((ok,no)=>{let s='',tooLarge=false;req.on('data',c=>{
 const cookies=s=>Object.fromEntries((s||'').split(';').map(x=>x.trim().split('=').map(decodeURIComponent)).filter(x=>x.length===2));
 const verify=(pw,stored)=>{const [salt,h]=stored.split(':');const a=scryptSync(pw,salt,64),b=Buffer.from(h,'hex');return a.length===b.length&&timingSafeEqual(a,b);};
 const audit=(u,action,entity,id)=>db.prepare('INSERT INTO audit_log(user_id,action,entity,entity_id) VALUES(?,?,?,?)').run(u?.user_id||null,action,entity,id??null);
-const admin=u=>['super_admin','lpk_admin'].includes(u.role);
-const finance=u=>admin(u)||u.role==='finance_officer';
-const auth=req=>{const t=cookies(req.headers.cookie)[COOKIE];return t?db.prepare('SELECT s.*,u.id user_id,u.email,u.name,u.role,u.participant_id FROM sessions s JOIN users u ON u.id=s.user_id WHERE token_hash=? AND expires_at>? AND u.active=1').get(hash(t),new Date().toISOString()):null;};
+const admin=u=>['super_admin','lpk_admin'].includes(u.role)&&u.finance_only!==1;
+const finance=u=>admin(u)||u.finance_only===1;
+const auth=req=>{const t=cookies(req.headers.cookie)[COOKIE];return t?db.prepare('SELECT s.*,u.id user_id,u.email,u.name,u.role,u.finance_only,u.participant_id FROM sessions s JOIN users u ON u.id=s.user_id WHERE token_hash=? AND expires_at>? AND u.active=1').get(hash(t),new Date().toISOString()):null;};
 const staticFile=(res)=>{const p=resolve(ROOT,'public/index.html');res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','content-security-policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"});res.end(readFileSync(p));};
 const server=http.createServer(async(req,res)=>{try{
  const url=new URL(req.url,'http://localhost');
@@ -131,17 +132,17 @@ const server=http.createServer(async(req,res)=>{try{
  if(req.method==='GET'&&url.pathname==='/api/admin/sessions'){if(u.role!=='super_admin')return send(res,403,{error:'Forbidden'});return send(res,200,{items:db.prepare('SELECT s.token_hash session_id,s.user_id,u.name user_name,u.email,u.role,s.expires_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.expires_at>? ORDER BY s.expires_at DESC').all(new Date().toISOString())});}
  const revokeSession=url.pathname.match(/^\/api\/admin\/sessions\/([a-f0-9]{64})$/);
  if(req.method==='DELETE'&&revokeSession){if(u.role!=='super_admin')return send(res,403,{error:'Forbidden'});const sessionId=revokeSession[1];if(sessionId===u.token_hash)return send(res,400,{error:'Tidak dapat mencabut sesi yang sedang digunakan'});const result=db.prepare('DELETE FROM sessions WHERE token_hash=?').run(sessionId);if(!result.changes)return send(res,404,{error:'Sesi tidak ditemukan'});audit(u,'REVOKE','session',null);return send(res,200,{ok:true});}
- if(req.method==='GET'&&url.pathname==='/api/users'){if(!admin(u))return send(res,403,{error:'Forbidden'});return send(res,200,{items:db.prepare('SELECT id,email,name,role,participant_id,active FROM users ORDER BY name').all()});}
+ if(req.method==='GET'&&url.pathname==='/api/users'){if(!admin(u))return send(res,403,{error:'Forbidden'});return send(res,200,{items:db.prepare("SELECT id,email,name,CASE WHEN finance_only=1 THEN 'finance_officer' ELSE role END role,participant_id,active FROM users ORDER BY name").all()});}
  if(req.method==='GET'&&url.pathname==='/api/dashboard'){const n=t=>db.prepare('SELECT COUNT(*) n FROM '+t).get().n;return send(res,200,{programs:n('programs'),participants:n('participants'),attendanceToday:db.prepare("SELECT COUNT(*) n FROM attendance WHERE class_date=date('now','localtime') AND status='present'").get().n,exams:n('exams'),certificates:n('certificates')});}
  if(req.method==='POST'&&url.pathname==='/api/users'){
   if(!admin(u))return send(res,403,{error:'Forbidden'});
   const b=await body(req),role=String(b.role||'');
   if(!b.email||!b.name||!b.password||String(b.password).length<14||!['lpk_admin','instructor','assessor','participant','finance_officer'].includes(role))return send(res,400,{error:'Email, nama, password minimal 14 karakter dan role valid wajib diisi'});
   if(u.role!=='super_admin'&&role==='lpk_admin')return send(res,403,{error:'Hanya super admin dapat membuat admin LPK'});
-  const salt=randomBytes(16).toString('hex'),pw=salt+':'+scryptSync(String(b.password),salt,64).toString('hex');
+  const salt=randomBytes(16).toString('hex'),pw=salt+':'+scryptSync(String(b.password),salt,64).toString('hex'),storedRole=role==='finance_officer'?'lpk_admin':role,financeOnly=role==='finance_officer'?1:0;
   const participantId=role==='participant'?Number(b.participantId):null;
   if(role==='participant'&&!participantId)return send(res,400,{error:'Akun peserta wajib terhubung ke data peserta'});
-  const r=db.prepare('INSERT INTO users(email,name,password_hash,role,participant_id) VALUES(?,?,?,?,?)').run(String(b.email).trim(),String(b.name).trim(),pw,role,participantId);
+  const r=db.prepare('INSERT INTO users(email,name,password_hash,role,participant_id,finance_only) VALUES(?,?,?,?,?,?)').run(String(b.email).trim(),String(b.name).trim(),pw,storedRole,participantId,financeOnly);
   audit(u,'CREATE','user',r.lastInsertRowid);return send(res,201,{id:Number(r.lastInsertRowid)});
  }
  if(req.method==='GET'&&url.pathname==='/api/programs')return send(res,200,{items:db.prepare('SELECT * FROM programs ORDER BY name').all()});
