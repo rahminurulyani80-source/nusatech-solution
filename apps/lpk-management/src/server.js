@@ -79,6 +79,23 @@ const server=http.createServer(async(req,res)=>{try{
   const updated=db.prepare('SELECT verified_email_at,verified_phone_at FROM applicant_verifications WHERE id=?').get(id);
   return send(res,200,{ok:true,channel,verified:true,complete:Boolean(updated.verified_email_at&&updated.verified_phone_at)});
  }
+ if(req.method==='POST'&&url.pathname==='/api/public/password-reset/request'){
+  const b=await body(req),email=String(b.email||'').trim().toLowerCase(),ip=req.socket.remoteAddress||'unknown';
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return send(res,202,{ok:true,message:'Jika email terdaftar, instruksi pemulihan akan dikirim.'});
+  const key=hash('password-reset|'+ip+'|'+email),now=new Date(),old=db.prepare('SELECT * FROM login_attempts WHERE attempt_key=?').get(key),same=old&&now.getTime()-Date.parse(old.window_started_at)<15*60*1000,count=same?old.failures+1:1,start=same?old.window_started_at:now.toISOString(),locked=count>=3?new Date(now.getTime()+15*60*1000).toISOString():null;
+  db.prepare('INSERT INTO login_attempts(attempt_key,failures,window_started_at,locked_until) VALUES(?,?,?,?) ON CONFLICT(attempt_key) DO UPDATE SET failures=excluded.failures,window_started_at=excluded.window_started_at,locked_until=excluded.locked_until').run(key,count,start,locked);
+  if(!locked){const user=db.prepare('SELECT id,email FROM users WHERE email=? COLLATE NOCASE AND active=1').get(email);if(user){const id=randomUUID(),code=String(randomInt(100000,999999)),expires=new Date(Date.now()+600000).toISOString();const sent=await deliverApplicantOtp('email',email,code,'lpk-password-reset');if(sent){db.prepare('DELETE FROM password_reset_requests WHERE user_id=?').run(user.id);db.prepare('INSERT INTO password_reset_requests(id,user_id,email,code_hash,expires_at) VALUES(?,?,?,?,?)').run(id,user.id,email,otpHash(id,'password_reset',code),expires);}}}
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return send(res,202,{ok:true,message:'Jika email terdaftar, instruksi pemulihan akan dikirim.'});
+ }
+ if(req.method==='POST'&&url.pathname==='/api/public/password-reset/confirm'){
+  const b=await body(req),email=String(b.email||'').trim().toLowerCase(),code=String(b.code||''),password=String(b.newPassword||'');
+  if(password.length<14||password.length>256||!/^\d{6}$/.test(code))return send(res,400,{error:'Kode valid dan password baru minimal 14 karakter wajib diisi'});
+  const reset=db.prepare('SELECT r.*,u.active FROM password_reset_requests r JOIN users u ON u.id=r.user_id WHERE r.email=? COLLATE NOCASE ORDER BY r.created_at DESC LIMIT 1').get(email);
+  if(!reset||!reset.active||reset.attempts>=5||Date.now()>Date.parse(reset.expires_at)||otpHash(reset.id,'password_reset',code)!==reset.code_hash){if(reset)db.prepare('UPDATE password_reset_requests SET attempts=attempts+1 WHERE id=?').run(reset.id);return send(res,400,{error:'Kode tidak valid atau kedaluwarsa'});}
+  const salt=randomBytes(16).toString('hex'),passwordHash=salt+':'+scryptSync(password,salt,64).toString('hex');
+  db.exec('BEGIN IMMEDIATE');try{db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(passwordHash,reset.user_id);db.prepare('DELETE FROM sessions WHERE user_id=?').run(reset.user_id);db.prepare('DELETE FROM password_reset_requests WHERE id=?').run(reset.id);audit({user_id:reset.user_id},'PASSWORD_RESET','user',reset.user_id);db.exec('COMMIT');}catch(err){db.exec('ROLLBACK');throw err;}
+  return send(res,200,{ok:true,message:'Password berhasil diperbarui. Silakan masuk kembali.'});
+ }
  if(req.method==='POST'&&url.pathname==='/api/public/application-status'){
   const b=await body(req),ip=req.socket.remoteAddress||'unknown',key=hash('public-application-status|'+ip),now=new Date(),attempt=db.prepare('SELECT * FROM login_attempts WHERE attempt_key=?').get(key);
   const same=attempt&&now.getTime()-Date.parse(attempt.window_started_at)<15*60*1000,count=same?attempt.failures+1:1,start=same?attempt.window_started_at:now.toISOString(),locked=count>=10?new Date(now.getTime()+15*60*1000).toISOString():null;
@@ -112,23 +129,6 @@ const server=http.createServer(async(req,res)=>{try{
   return send(res,201,{ok:true,applicationNo,status:'pending',message:'Pendaftaran diterima. Simpan nomor pendaftaran untuk komunikasi dengan LPK.'});
  }
 
- if(req.method==='POST'&&url.pathname==='/api/public/password-reset/request'){
-  const b=await body(req),email=String(b.email||'').trim().toLowerCase(),ip=req.socket.remoteAddress||'unknown';
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return send(res,202,{ok:true,message:'Jika email terdaftar, instruksi pemulihan akan dikirim.'});
-  const key=hash('password-reset|'+ip+'|'+email),now=new Date(),old=db.prepare('SELECT * FROM login_attempts WHERE attempt_key=?').get(key),same=old&&now.getTime()-Date.parse(old.window_started_at)<15*60*1000,count=same?old.failures+1:1,start=same?old.window_started_at:now.toISOString(),locked=count>=3?new Date(now.getTime()+15*60*1000).toISOString():null;
-  db.prepare('INSERT INTO login_attempts(attempt_key,failures,window_started_at,locked_until) VALUES(?,?,?,?) ON CONFLICT(attempt_key) DO UPDATE SET failures=excluded.failures,window_started_at=excluded.window_started_at,locked_until=excluded.locked_until').run(key,count,start,locked);
-  if(!locked){const user=db.prepare('SELECT id,email FROM users WHERE email=? COLLATE NOCASE AND active=1').get(email);if(user){const id=randomUUID(),code=String(randomInt(100000,999999)),expires=new Date(Date.now()+600000).toISOString();const sent=await deliverApplicantOtp('email',email,code,'lpk-password-reset');if(sent){db.prepare('DELETE FROM password_reset_requests WHERE user_id=?').run(user.id);db.prepare('INSERT INTO password_reset_requests(id,user_id,email,code_hash,expires_at) VALUES(?,?,?,?,?)').run(id,user.id,email,otpHash(id,'password_reset',code),expires);}}}
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return send(res,202,{ok:true,message:'Jika email terdaftar, instruksi pemulihan akan dikirim.'});
- }
- if(req.method==='POST'&&url.pathname==='/api/public/password-reset/confirm'){
-  const b=await body(req),email=String(b.email||'').trim().toLowerCase(),code=String(b.code||''),password=String(b.newPassword||'');
-  if(password.length<14||password.length>256||!/^\d{6}$/.test(code))return send(res,400,{error:'Kode valid dan password baru minimal 14 karakter wajib diisi'});
-  const reset=db.prepare('SELECT r.*,u.active FROM password_reset_requests r JOIN users u ON u.id=r.user_id WHERE r.email=? COLLATE NOCASE ORDER BY r.created_at DESC LIMIT 1').get(email);
-  if(!reset||!reset.active||reset.attempts>=5||Date.now()>Date.parse(reset.expires_at)||otpHash(reset.id,'password_reset',code)!==reset.code_hash){if(reset)db.prepare('UPDATE password_reset_requests SET attempts=attempts+1 WHERE id=?').run(reset.id);return send(res,400,{error:'Kode tidak valid atau kedaluwarsa'});}
-  const salt=randomBytes(16).toString('hex'),passwordHash=salt+':'+scryptSync(password,salt,64).toString('hex');
-  db.exec('BEGIN IMMEDIATE');try{db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(passwordHash,reset.user_id);db.prepare('DELETE FROM sessions WHERE user_id=?').run(reset.user_id);db.prepare('DELETE FROM password_reset_requests WHERE id=?').run(reset.id);audit({user_id:reset.user_id},'PASSWORD_RESET','user',reset.user_id);db.exec('COMMIT');}catch(err){db.exec('ROLLBACK');throw err;}
-  return send(res,200,{ok:true,message:'Password berhasil diperbarui. Silakan masuk kembali.'});
- }
  if(req.method==='POST'&&url.pathname==='/api/login'){
   const b=await body(req),email=String(b.email||'').trim(),attemptKey=hash(email.toLowerCase()+'|'+(req.socket.remoteAddress||'unknown')),now=new Date(),record=db.prepare('SELECT * FROM login_attempts WHERE attempt_key=?').get(attemptKey);
   if(record?.locked_until&&Date.parse(record.locked_until)>now.getTime())return send(res,429,{error:'Terlalu banyak percobaan login. Coba lagi 15 menit.'});
