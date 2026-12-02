@@ -29,7 +29,12 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  assert.equal((await fetch(base+'/api/programs',{headers:{cookie}})).status,200);
  const pr=await post('/programs',{code:'WEB01',name:'Web Development',durationHours:40});assert.equal(pr.status,201);const program=await pr.json();
  const pa=await post('/participants',{registrationNo:'LPK-0001',name:'Peserta Uji',email:'peserta@example.test',programId:program.id});assert.equal(pa.status,201);const participant=await pa.json();
+ const reqCreate=await post('/application-document-requirements',{programId:program.id,documentCode:'KTP',title:'Kartu Tanda Penduduk'});assert.equal(reqCreate.status,201);const requirement=await reqCreate.json();
  const appCreate=await post('/applications',{applicationNo:'APP-2026-0001',applicantName:'Calon Peserta',email:'calon@example.test',phone:'08123456789',programId:program.id,education:'SMA',address:'Klaten'});assert.equal(appCreate.status,201);const application=await appCreate.json();
+ const missingDocs=await post('/applications/'+application.id+'/decision',{decision:'accepted',registrationNo:'LPK-ADM-0001'});assert.equal(missingDocs.status,422);assert.deepEqual((await missingDocs.json()).missingDocuments,['Kartu Tanda Penduduk']);
+ const docCreate=await post('/applications/'+application.id+'/documents',{requirementId:requirement.id,fileName:'ktp-pemohon.pdf',fileReference:'private-storage/applications/APP-2026-0001/ktp-pemohon.pdf'});assert.equal(docCreate.status,201);const applicationDoc=await docCreate.json();
+ assert.equal((await post('/application-documents/'+applicationDoc.id+'/status',{status:'verified',note:'Nama dan nomor sesuai'})).status,200);
+
 
  assert.equal((await post('/applications/'+application.id+'/decision',{decision:'accepted'})).status,400,'acceptance requires a unique participant registration number');
  const accepted=await post('/applications/'+application.id+'/decision',{decision:'accepted',registrationNo:'LPK-ADM-0001',note:'Dokumen diverifikasi'});assert.equal(accepted.status,200);const acceptedData=await accepted.json();assert.equal(acceptedData.status,'accepted');
