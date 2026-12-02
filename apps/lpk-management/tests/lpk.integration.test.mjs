@@ -112,4 +112,16 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  assert.equal((await fetch(base+'/api/reports/finance?from=2026-02-30&to=2026-12-31',{headers:{cookie}})).status,400,'invalid calendar dates must be rejected');
  const csv=await fetch(base+'/api/reports/finance.csv?from=2026-12-01&to=2026-12-31',{headers:{cookie}});assert.equal(csv.status,200);assert.ok(csv.headers.get('content-type').includes('text/csv'));assert.match(await csv.text(),/INV-LPK-0001/);
 
+
+ const opsUrl=base+'/api/reports/operations?from=2026-12-01&to=2026-12-31';
+ const ops=await fetch(opsUrl,{headers:{cookie}});
+ assert.equal(ops.status,200);const opsReport=await ops.json();
+ assert.equal(opsReport.participants.find(x=>x.status==='completed').count,1);
+ assert.equal(opsReport.attendance.find(x=>x.status==='present').count,1);
+ assert.equal(opsReport.exams.attempt_count,1);
+ assert.equal(opsReport.exams.passed_count,1);
+ assert.equal(opsReport.exams.pass_rate,100);
+ assert.equal((await fetch(opsUrl,{headers:{cookie:pcookie}})).status,403,'participants cannot access operational reports');
+ assert.equal((await fetch(base+'/api/reports/operations?from=2026-02-30&to=2026-12-31',{headers:{cookie}})).status,400,'invalid operational report dates must be rejected');
+
 });
