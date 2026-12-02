@@ -106,12 +106,12 @@ const server=http.createServer(async(req,res)=>{try{
  if(req.method==='POST'&&url.pathname==='/api/assignments'){
   if(!admin(u)&&u.role!=='instructor')return send(res,403,{error:'Forbidden'});
   const b=await body(req),cohortId=Number(b.cohortId),title=String(b.title||'').trim(),instructions=String(b.instructions||'').trim(),dueDate=String(b.dueDate||''),maxScore=Number(b.maxScore||100);
-  const valid=/^\\d{4}-\\d{2}-\\d{2}$/.test(dueDate)&&new Date(dueDate+'T00:00:00Z').toISOString?.().slice(0,10)===dueDate;
+  const dueDateObject=new Date(dueDate+'T00:00:00Z');const valid=/^\d{4}-\d{2}-\d{2}$/.test(dueDate)&&!Number.isNaN(dueDateObject.getTime())&&dueDateObject.toISOString().slice(0,10)===dueDate;
   if(!cohortId||!db.prepare('SELECT id FROM cohorts WHERE id=?').get(cohortId)||!title||!instructions||!valid||!Number.isFinite(maxScore)||maxScore<=0||maxScore>10000)return send(res,400,{error:'Kelas, judul, instruksi, tenggat dan nilai maksimal wajib valid'});
   if(u.role==='instructor'&&!db.prepare('SELECT id FROM training_sessions WHERE cohort_id=? AND instructor_user_id=?').get(cohortId,u.user_id))return send(res,403,{error:'Instruktur hanya dapat membuat tugas pada kelas yang ditugaskan'});
   const r=db.prepare('INSERT INTO assignments(cohort_id,title,instructions,due_date,max_score,created_by) VALUES(?,?,?,?,?,?)').run(cohortId,title,instructions,dueDate,maxScore,u.user_id);audit(u,'CREATE','assignment',r.lastInsertRowid);return send(res,201,{id:Number(r.lastInsertRowid)});
  }
- if(req.method==='POST'&&/^\\/api\\/assignments\\/\\d+\\/submissions$/.test(url.pathname)){
+ if(req.method==='POST'&&url.pathname.startsWith('/api/assignments/')&&url.pathname.endsWith('/submissions')){
   if(u.role!=='participant')return send(res,403,{error:'Hanya peserta yang dapat mengirim tugas'});
   const id=Number(url.pathname.split('/')[3]),b=await body(req),assignment=db.prepare('SELECT * FROM assignments WHERE id=?').get(id),value=String(b.submissionText||'').trim();
   if(!assignment||!db.prepare('SELECT id FROM cohort_members WHERE cohort_id=? AND participant_id=?').get(assignment.cohort_id,u.participant_id||-1))return send(res,404,{error:'Tugas tidak ditemukan untuk peserta ini'});
@@ -128,8 +128,8 @@ const server=http.createServer(async(req,res)=>{try{
   const items=u.role==='participant'?db.prepare(base+' WHERE s.participant_id=? ORDER BY s.submitted_at DESC').all(u.participant_id||-1):u.role==='instructor'?db.prepare(base+' WHERE EXISTS(SELECT 1 FROM training_sessions ts WHERE ts.cohort_id=a.cohort_id AND ts.instructor_user_id=?) ORDER BY s.submitted_at DESC').all(u.user_id):admin(u)?db.prepare(base+' ORDER BY s.submitted_at DESC').all():null;
   if(!items)return send(res,403,{error:'Forbidden'});return send(res,200,{items});
  }
- const gradeMatch=url.pathname.match(/^\\/api\\/submissions\\/(\\d+)\\/grade$/);
- if(req.method==='POST'&&gradeMatch){
+ const gradeParts=url.pathname.split('/');
+ if(req.method==='POST'&&gradeParts[1]==='api'&&gradeParts[2]==='submissions'&&gradeParts[4]==='grade'&&/^\d+$/.test(gradeParts[3]||'')){
   if(!admin(u)&&u.role!=='instructor')return send(res,403,{error:'Forbidden'});
   const id=Number(gradeParts[3]),b=await body(req),submission=db.prepare('SELECT s.*,a.cohort_id,a.max_score FROM assignment_submissions s JOIN assignments a ON a.id=s.assignment_id WHERE s.id=?').get(id);
   if(!submission)return send(res,404,{error:'Pengumpulan tidak ditemukan'});
