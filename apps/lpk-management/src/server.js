@@ -137,6 +137,60 @@ const server=http.createServer(async(req,res)=>{try{
   const score=Number(b.score);if(!Number.isFinite(score)||score<0||score>submission.max_score)return send(res,400,{error:'Nilai harus berada dalam rentang 0 sampai nilai maksimal'});
   db.prepare("UPDATE assignment_submissions SET score=?,feedback=?,graded_by=?,graded_at=CURRENT_TIMESTAMP,status='graded' WHERE id=?").run(score,String(b.feedback||'').slice(0,5000),u.user_id,id);audit(u,'GRADE','assignment_submission',id);return send(res,200,{ok:true});
  }
+
+ if(req.method==='GET'&&url.pathname==='/api/competency-units'){
+  if(!['super_admin','lpk_admin','instructor','assessor','participant'].includes(u.role))return send(res,403,{error:'Forbidden'});
+  const items=u.role==='participant'?db.prepare("SELECT cu.* FROM competency_units cu JOIN cohorts c ON c.program_id=cu.program_id JOIN cohort_members cm ON cm.cohort_id=c.id WHERE cm.participant_id=? AND cu.active=1 GROUP BY cu.id ORDER BY cu.title").all(u.participant_id||-1):u.role==='assessor'?db.prepare("SELECT cu.* FROM competency_units cu JOIN cohorts c ON c.program_id=cu.program_id JOIN cohort_assessors ca ON ca.cohort_id=c.id WHERE ca.assessor_user_id=? AND cu.active=1 GROUP BY cu.id ORDER BY cu.title").all(u.user_id):db.prepare('SELECT * FROM competency_units WHERE active=1 ORDER BY program_id,title').all();
+  return send(res,200,{items});
+ }
+ if(req.method==='POST'&&url.pathname==='/api/competency-units'){
+  if(!admin(u))return send(res,403,{error:'Forbidden'});
+  const b=await body(req),programId=Number(b.programId),code=String(b.code||'').trim(),title=String(b.title||'').trim();
+  if(!db.prepare('SELECT id FROM programs WHERE id=?').get(programId)||!code||!title||code.length>40||title.length>160)return send(res,400,{error:'Program, kode (maks. 40) dan nama unit kompetensi (maks. 160) wajib valid'});
+  const result=db.prepare('INSERT INTO competency_units(program_id,code,title,description,criteria) VALUES(?,?,?,?,?)').run(programId,code,title,String(b.description||'').slice(0,4000),String(b.criteria||'').slice(0,10000));
+  audit(u,'CREATE','competency_unit',result.lastInsertRowid);return send(res,201,{id:Number(result.lastInsertRowid)});
+ }
+ const assessorAssign=url.pathname.match(/^\/api\/cohorts\/(\d+)\/assessors$/);
+ if(req.method==='POST'&&assessorAssign){
+  if(!admin(u))return send(res,403,{error:'Forbidden'});
+  const cohortId=Number(assessorAssign[1]),b=await body(req),assessorId=Number(b.assessorUserId);
+  const cohort=db.prepare('SELECT * FROM cohorts WHERE id=?').get(cohortId),assessorUser=db.prepare("SELECT id FROM users WHERE id=? AND role='assessor' AND active=1").get(assessorId);
+  if(!cohort||!assessorUser)return send(res,400,{error:'Kelas dan akun asesor aktif wajib valid'});
+  const result=db.prepare('INSERT INTO cohort_assessors(cohort_id,assessor_user_id,assigned_by) VALUES(?,?,?)').run(cohortId,assessorId,u.user_id);
+  audit(u,'ASSIGN','cohort_assessor',result.lastInsertRowid);return send(res,201,{id:Number(result.lastInsertRowid)});
+ }
+ if(req.method==='GET'&&url.pathname==='/api/cohort-assessors'){
+  if(!admin(u))return send(res,403,{error:'Forbidden'});
+  return send(res,200,{items:db.prepare('SELECT ca.*,c.name cohort_name,u.name assessor_name,u.email assessor_email FROM cohort_assessors ca JOIN cohorts c ON c.id=ca.cohort_id JOIN users u ON u.id=ca.assessor_user_id ORDER BY ca.assigned_at DESC').all()});
+ }
+ if(req.method==='POST'&&url.pathname==='/api/practical-assessments'){
+  if(!admin(u))return send(res,403,{error:'Hanya admin dapat menjadwalkan asesmen'});
+  const b=await body(req),cohortId=Number(b.cohortId),participantId=Number(b.participantId),unitId=Number(b.competencyUnitId),assessorId=Number(b.assessorUserId),date=String(b.assessmentDate||'');
+  const validDate=/^\d{4}-\d{2}-\d{2}$/.test(date)&&!Number.isNaN(Date.parse(date+'T00:00:00Z'))&&new Date(date+'T00:00:00Z').toISOString().slice(0,10)===date;
+  const cohort=db.prepare('SELECT * FROM cohorts WHERE id=?').get(cohortId),participant=db.prepare('SELECT * FROM participants WHERE id=?').get(participantId),unit=db.prepare('SELECT * FROM competency_units WHERE id=? AND active=1').get(unitId);
+  const assigned=db.prepare('SELECT id FROM cohort_assessors WHERE cohort_id=? AND assessor_user_id=?').get(cohortId,assessorId);
+  if(!cohort||!participant||!unit||unit.program_id!==cohort.program_id||participant.program_id!==cohort.program_id||!db.prepare('SELECT id FROM cohort_members WHERE cohort_id=? AND participant_id=?').get(cohortId,participantId)||!assigned||!validDate)return send(res,400,{error:'Kelas, peserta terdaftar, unit kompetensi program, asesor yang ditugaskan dan tanggal wajib valid'});
+  const result=db.prepare('INSERT INTO practical_assessments(cohort_id,participant_id,competency_unit_id,assessor_user_id,assessment_date,created_by) VALUES(?,?,?,?,?,?)').run(cohortId,participantId,unitId,assessorId,date,u.user_id);
+  audit(u,'SCHEDULE','practical_assessment',result.lastInsertRowid);return send(res,201,{id:Number(result.lastInsertRowid)});
+ }
+ if(req.method==='GET'&&url.pathname==='/api/practical-assessments'){
+  const base='SELECT pa.*,c.name cohort_name,p.registration_no,p.name participant_name,cu.code competency_code,cu.title competency_title,u.name assessor_name FROM practical_assessments pa JOIN cohorts c ON c.id=pa.cohort_id JOIN participants p ON p.id=pa.participant_id JOIN competency_units cu ON cu.id=pa.competency_unit_id JOIN users u ON u.id=pa.assessor_user_id';
+  const items=u.role==='participant'?db.prepare(base+' WHERE pa.participant_id=? ORDER BY pa.assessment_date DESC').all(u.participant_id||-1):u.role==='assessor'?db.prepare(base+' WHERE pa.assessor_user_id=? ORDER BY pa.assessment_date,pa.id').all(u.user_id):admin(u)?db.prepare(base+' ORDER BY pa.assessment_date DESC,pa.id DESC').all():null;
+  if(!items)return send(res,403,{error:'Forbidden'});return send(res,200,{items});
+ }
+ const evaluateMatch=url.pathname.match(/^\/api\/practical-assessments\/(\d+)\/evaluate$/);
+ if(req.method==='POST'&&evaluateMatch){
+  if(!admin(u)&&u.role!=='assessor')return send(res,403,{error:'Forbidden'});
+  const id=Number(evaluateMatch[1]),b=await body(req),assessment=db.prepare('SELECT * FROM practical_assessments WHERE id=?').get(id);
+  if(!assessment)return send(res,404,{error:'Jadwal asesmen tidak ditemukan'});
+  if(u.role==='assessor'&&(assessment.assessor_user_id!==u.user_id||!db.prepare('SELECT id FROM cohort_assessors WHERE cohort_id=? AND assessor_user_id=?').get(assessment.cohort_id,u.user_id)))return send(res,403,{error:'Asesor tidak ditugaskan pada asesmen ini'});
+  if(assessment.status!=='scheduled')return send(res,409,{error:'Asesmen sudah dinilai; hubungi admin untuk koreksi'});
+  const score=Number(b.score),status=String(b.status||''),feedback=String(b.feedback||'').trim();
+  if(!Number.isFinite(score)||score<0||score>100||!['competent','not_yet_competent'].includes(status)||feedback.length>5000)return send(res,400,{error:'Nilai 0–100, hasil kompeten/belum kompeten, dan umpan balik maksimal 5.000 karakter wajib valid'});
+  db.prepare("UPDATE practical_assessments SET score=?,status=?,feedback=?,assessed_at=CURRENT_TIMESTAMP WHERE id=? AND status='scheduled'").run(score,status,feedback,id);
+  audit(u,'ASSESS','practical_assessment',id);return send(res,200,{ok:true});
+ }
+
  if(req.method==='GET'&&(url.pathname==='/api/reports/finance'||url.pathname==='/api/reports/finance.csv')){
   if(!admin(u))return send(res,403,{error:'Forbidden'});
   const from=String(url.searchParams.get('from')||''),to=String(url.searchParams.get('to')||'');
