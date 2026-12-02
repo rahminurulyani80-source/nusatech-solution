@@ -21,3 +21,11 @@ test('finance officer UI is scoped to billing and finance workflows',()=>{
  assert.ok(html.includes("api('/finance/participants')"));
  assert.match(html,/financeReportForm/);
 });
+
+test('login page exposes secure password recovery controls',()=>{
+ const html=readFileSync('apps/lpk-management/public/index.html','utf8');
+ assert.match(html,/passwordResetRequestForm/);
+ assert.match(html,/passwordResetConfirmForm/);
+ assert.ok(html.includes('/api/public/password-reset/request'));
+ assert.ok(html.includes('/api/public/password-reset/confirm'));
+});
