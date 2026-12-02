@@ -34,6 +34,16 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  const instructorLogin=await fetch(base+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'instructor@example.test',password:'Strong-Instructor-Password-2026'})});assert.equal(instructorLogin.status,200);const il=await instructorLogin.json(),icookie=instructorLogin.headers.get('set-cookie').split(';')[0];
  const assessor=await post('/users',{email:'assessor@example.test',name:'Asesor Uji',password:'Strong-Assessor-Password-2026',role:'assessor'});assert.equal(assessor.status,201);
  const assessorLogin=await fetch(base+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'assessor@example.test',password:'Strong-Assessor-Password-2026'})});assert.equal(assessorLogin.status,200);const al=await assessorLogin.json(),acookie=assessorLogin.headers.get('set-cookie').split(';')[0];
+
+ const unit=await post('/competency-units',{programId:program.id,code:'WEB-01',title:'Membuat Halaman Web',description:'Praktik dasar HTML',criteria:'Struktur valid; semantic HTML; aksesibilitas dasar'});assert.equal(unit.status,201);const competency=await unit.json();
+ assert.equal((await post('/cohorts/'+cohort.id+'/assessors',{assessorUserId:(await assessor.json()).id})).status,201,'admin can assign an assessor to a cohort');
+ const scheduled=await post('/practical-assessments',{cohortId:cohort.id,participantId:participant.id,competencyUnitId:competency.id,assessorUserId:(await assessor.json()).id,assessmentDate:'2026-12-20'});assert.equal(scheduled.status,201);const practical=await scheduled.json();
+ const assessorAssessments=await fetch(base+'/api/practical-assessments',{headers:{cookie:acookie}}).then(r=>r.json());assert.equal(assessorAssessments.items.length,1);
+ const assessPost=(path,data)=>fetch(base+'/api'+path,{method:'POST',headers:{'content-type':'application/json','cookie':acookie,'x-csrf-token':al.csrfToken},body:JSON.stringify(data)});
+ assert.equal((await assessPost('/practical-assessments/'+practical.id+'/evaluate',{score:88,status:'competent',feedback:'Memenuhi seluruh kriteria'})).status,200);
+ assert.equal((await assessPost('/practical-assessments/'+practical.id+'/evaluate',{score:90,status:'competent',feedback:'Percobaan kedua'})).status,409,'assessment result is immutable after grading');
+ const learnerPractical=await fetch(base+'/api/practical-assessments',{headers:{cookie:pcookie}}).then(r=>r.json());assert.equal(learnerPractical.items.length,1);assert.equal(learnerPractical.items[0].score,88);
+
  for(const path of ['/participants','/cohorts','/sessions','/attendance','/certificates','/results'])assert.equal((await fetch(base+'/api'+path,{headers:{cookie:acookie}})).status,403,'unassigned assessor must not read '+path);
  const ipost=(path,data)=>fetch(base+'/api'+path,{method:'POST',headers:{'content-type':'application/json','cookie':icookie,'x-csrf-token':il.csrfToken},body:JSON.stringify(data)});
  assert.equal((await fetch(base+'/api/participants',{headers:{cookie:icookie}}).then(r=>r.json()).then(j=>j.items.length)),1);
