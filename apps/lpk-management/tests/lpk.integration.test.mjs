@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,rmSync,readdirSync,statSync} from 'node:fs';
+import {mkdtempSync,rmSync,readdirSync,statSync,writeFileSync,chmodSync} from 'node:fs';
+import {createServer} from 'node:http';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawn,execFileSync} from 'node:child_process';
@@ -8,7 +9,9 @@ import {once} from 'node:events';
 
 test('LPK local SQLite API: login, program, participant, attendance and exam scoring',async t=>{
  const dir=mkdtempSync(join(tmpdir(),'lpk-test-')),port=18000+Math.floor(Math.random()*20000),base='http://127.0.0.1:'+port;
- const env={...process.env,LPK_DATA_DIR:dir,LPK_PORT:String(port),LPK_HOST:'127.0.0.1',LPK_ADMIN_EMAIL:'admin@example.test',LPK_ADMIN_NAME:'Test Admin',LPK_ADMIN_PASSWORD:'Correct-Horse-Battery-42'};
+ const delivered=[];const webhook=createServer(async(req,res)=>{let raw='';for await(const chunk of req)raw+=chunk;delivered.push(JSON.parse(raw));res.writeHead(202);res.end();});webhook.listen(0,'127.0.0.1');await once(webhook,'listening');const webhookUrl='http://127.0.0.1:'+webhook.address().port;
+ const scanner=join(dir,'test-clamscan');writeFileSync(scanner,'#!/bin/sh\nif grep -q EICAR "$2"; then exit 1; fi\nexit 0\n');chmodSync(scanner,0o700);
+ const env={...process.env,LPK_DATA_DIR:dir,LPK_PORT:String(port),LPK_HOST:'127.0.0.1',LPK_ADMIN_EMAIL:'admin@example.test',LPK_ADMIN_NAME:'Test Admin',LPK_ADMIN_PASSWORD:'Correct-Horse-Battery-42',LPK_CLAMSCAN_PATH:scanner,LPK_EMAIL_OTP_WEBHOOK:webhookUrl,LPK_SMS_OTP_WEBHOOK:webhookUrl,LPK_OTP_WEBHOOK_TOKEN:'test-secret'};
  // Start once to apply migrations, then stop before bootstrapping the administrator.
  const bootPort=port+1,bootBase='http://127.0.0.1:'+bootPort;
  const boot=spawn(process.execPath,['--experimental-sqlite','apps/lpk-management/src/server.js'],{cwd:process.cwd(),env:{...env,LPK_PORT:String(bootPort)},stdio:'ignore'});
@@ -16,7 +19,7 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  assert.equal(bootHealthy,true,'migration bootstrap server should start');boot.kill();await once(boot,'exit');
  execFileSync(process.execPath,['--experimental-sqlite','apps/lpk-management/scripts/bootstrap-admin.mjs'],{cwd:process.cwd(),env,stdio:'pipe'});
  const child=spawn(process.execPath,['--experimental-sqlite','apps/lpk-management/src/server.js'],{cwd:process.cwd(),env,stdio:'ignore'});
- t.after(async()=>{child.kill();await once(child,'exit');rmSync(dir,{recursive:true,force:true});});
+ t.after(async()=>{child.kill();await once(child,'exit');await new Promise(resolve=>webhook.close(resolve));rmSync(dir,{recursive:true,force:true});});
  let healthy=false;for(let i=0;i<50;i++){try{healthy=(await fetch(base+'/api/health')).ok;if(healthy)break;}catch{}await new Promise(r=>setTimeout(r,100));}assert.equal(healthy,true,'server should start');
  const unauth=await fetch(base+'/api/programs');assert.equal(unauth.status,401);
  for(let i=0;i<5;i++){const failed=await fetch(base+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'throttle@example.test',password:'wrong-password'})});assert.equal(failed.status,401);}
@@ -52,7 +55,7 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  const publicPage=await fetch(base+'/apply');assert.equal(publicPage.status,200);assert.match(await publicPage.text(),/Pendaftaran Peserta Pelatihan/);const privacyPage=await fetch(base+'/privacy');assert.equal(privacyPage.status,200);assert.match(await privacyPage.text(),/Masa simpan dan permintaan data/);
  const publicPrograms=await fetch(base+'/api/public/programs').then(r=>r.json());assert.equal(publicPrograms.items.length,1);assert.equal(publicPrograms.items[0].name,'Web Development');
  const noConsent=await fetch(base+'/api/public/applications',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({applicantName:'Pemohon Web',email:'web@example.test',phone:'08123456789',programId:program.id})});assert.equal(noConsent.status,400,'public application requires explicit data-processing consent');
- const publicSubmission=await fetch(base+'/api/public/applications',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({applicantName:'Pemohon Web',email:'web@example.test',phone:'08123456789',programId:program.id,education:'SMA',address:'Klaten',consent:true,website:''})});assert.equal(publicSubmission.status,201);const publicApplication=await publicSubmission.json();assert.match(publicApplication.applicationNo,/^WEB-\d{8}-[A-F0-9]{8}$/);assert.equal(publicApplication.status,'pending');
+ const otpRequest=await fetch(base+'/api/public/verification/request',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'web@example.test',phone:'08123456789'})});assert.equal(otpRequest.status,201);const otpData=await otpRequest.json();assert.equal(delivered.length,2,'email and SMS/WhatsApp providers both receive OTP');assert.equal((await fetch(base+'/api/public/verification/confirm',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({verificationId:otpData.verificationId,channel:'email',code:'000000'})})).status,400,'incorrect OTP is rejected');const emailCode=delivered.find(x=>x.to==='web@example.test').code,phoneCode=delivered.find(x=>x.to==='08123456789').code;for(const [channel,code] of [['email',emailCode],['phone',phoneCode]]){const verified=await fetch(base+'/api/public/verification/confirm',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({verificationId:otpData.verificationId,channel,code})});assert.equal(verified.status,200);assert.equal((await verified.json()).verified,true);}const publicSubmission=await fetch(base+'/api/public/applications',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({applicantName:'Pemohon Web',email:'web@example.test',phone:'08123456789',programId:program.id,education:'SMA',address:'Klaten',consent:true,website:'',verificationId:otpData.verificationId})});assert.equal(publicSubmission.status,201);const publicApplication=await publicSubmission.json();assert.match(publicApplication.applicationNo,/^WEB-\\d{8}-[A-F0-9]{8}$/);assert.equal(publicApplication.status,'pending');const statusOk=await fetch(base+'/api/public/application-status',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({applicationNo:publicApplication.applicationNo,email:'web@example.test',phone:'08123456789'})});assert.equal(statusOk.status,200);assert.equal((await statusOk.json()).status,'pending');const statusMismatch=await fetch(base+'/api/public/application-status',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({applicationNo:publicApplication.applicationNo,email:'wrong@example.test',phone:'08123456789'})});assert.equal(statusMismatch.status,404,'status lookup must not reveal records to mismatched contacts');
 
  const pa=await post('/participants',{registrationNo:'LPK-0001',name:'Peserta Uji',email:'peserta@example.test',programId:program.id});assert.equal(pa.status,201);const participant=await pa.json();
  const reqCreate=await post('/application-document-requirements',{programId:program.id,documentCode:'KTP',title:'Kartu Tanda Penduduk'});assert.equal(reqCreate.status,201);const requirement=await reqCreate.json();
