@@ -29,3 +29,10 @@ test('admissions dashboard exposes staff intake, requirements and document revie
  assert.match(applicationScript,/acceptApplication/);
  assert.match(applicationScript,/data-tab="admissions"/);
 });
+
+test('super-admin session dashboard has a guarded revoke control',()=>{
+ assert.match(html,/id="sessionAdmin"/);
+ assert.match(applicationScript,/api\/admin\/sessions/);
+ assert.match(applicationScript,/revokeAdminSession/);
+ assert.match(applicationScript,/me\?\.role!=='super_admin'/);
+});
