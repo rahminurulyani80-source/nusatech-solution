@@ -82,6 +82,61 @@ const server=http.createServer(async(req,res)=>{try{
  const statusMatch=url.pathname.match(/^\/api\/participants\/(\d+)\/status$/);
  if(req.method==='PATCH'&&statusMatch){if(!admin(u))return send(res,403,{error:'Forbidden'});const b=await body(req);if(!['registered','active','completed','withdrawn'].includes(b.status))return send(res,400,{error:'Status tidak valid'});const id=Number(statusMatch[1]),r=db.prepare('UPDATE participants SET status=? WHERE id=?').run(b.status,id);if(!r.changes)return send(res,404,{error:'Peserta tidak ditemukan'});audit(u,'STATUS_CHANGE','participant',id);return send(res,200,{ok:true});}
  if(req.method==='GET'&&url.pathname==='/api/results'){const sql='SELECT a.id,a.score,a.passed,a.started_at,a.submitted_at,e.title exam_title,p.registration_no,p.name participant_name FROM attempts a JOIN exams e ON e.id=a.exam_id JOIN participants p ON p.id=a.participant_id WHERE a.submitted_at IS NOT NULL';let items;if(u.role==='participant')items=db.prepare(sql+' AND p.id=? ORDER BY a.id DESC').all(u.participant_id||-1);else if(u.role==='instructor')items=db.prepare(sql+' AND p.id IN (SELECT m.participant_id FROM cohort_members m JOIN training_sessions s ON s.cohort_id=m.cohort_id WHERE s.instructor_user_id=?) ORDER BY a.id DESC').all(u.user_id);else if(admin(u))items=db.prepare(sql+' ORDER BY a.id DESC').all();else return send(res,403,{error:'Forbidden'});return send(res,200,{items});}
+ if(req.method==='GET'&&url.pathname==='/api/materials'){
+  if(u.role==='assessor')return send(res,403,{error:'Akses materi asesor belum tersedia'});
+  const base='SELECT m.*,c.name cohort_name FROM learning_materials m JOIN cohorts c ON c.id=m.cohort_id';
+  const items=u.role==='participant'?db.prepare(base+' JOIN cohort_members cm ON cm.cohort_id=m.cohort_id WHERE cm.participant_id=? ORDER BY m.created_at DESC').all(u.participant_id||-1):u.role==='instructor'?db.prepare(base+' WHERE EXISTS(SELECT 1 FROM training_sessions ts WHERE ts.cohort_id=m.cohort_id AND ts.instructor_user_id=?) ORDER BY m.created_at DESC').all(u.user_id):db.prepare(base+' ORDER BY m.created_at DESC').all();
+  return send(res,200,{items});
+ }
+ if(req.method==='POST'&&url.pathname==='/api/materials'){
+  if(!admin(u)&&u.role!=='instructor')return send(res,403,{error:'Forbidden'});
+  const b=await body(req),cohortId=Number(b.cohortId),title=String(b.title||'').trim(),content=String(b.content||''),resourceUrl=String(b.resourceUrl||'').trim();
+  if(!cohortId||!db.prepare('SELECT id FROM cohorts WHERE id=?').get(cohortId)||!title||title.length>200||content.length>30000)return send(res,400,{error:'Kelas, judul maksimal 200 karakter dan isi materi maksimal 30.000 karakter wajib valid'});
+  if(resourceUrl){try{const link=new URL(resourceUrl);if(!['http:','https:'].includes(link.protocol))throw Error();}catch{return send(res,400,{error:'Tautan materi harus URL HTTP/HTTPS yang valid'});}}
+  if(u.role==='instructor'&&!db.prepare('SELECT id FROM training_sessions WHERE cohort_id=? AND instructor_user_id=?').get(cohortId,u.user_id))return send(res,403,{error:'Instruktur hanya dapat menambahkan materi pada kelas yang ditugaskan'});
+  const r=db.prepare('INSERT INTO learning_materials(cohort_id,title,content,resource_url,created_by) VALUES(?,?,?,?,?)').run(cohortId,title,content,resourceUrl,u.user_id);audit(u,'CREATE','learning_material',r.lastInsertRowid);return send(res,201,{id:Number(r.lastInsertRowid)});
+ }
+ if(req.method==='GET'&&url.pathname==='/api/assignments'){
+  if(u.role==='assessor')return send(res,403,{error:'Akses tugas asesor belum tersedia'});
+  const base='SELECT a.*,c.name cohort_name,cm.participant_id,sub.id submission_id,sub.submission_text,sub.submitted_at,sub.score,sub.feedback,sub.status submission_status FROM assignments a JOIN cohorts c ON c.id=a.cohort_id LEFT JOIN cohort_members cm ON cm.cohort_id=a.cohort_id LEFT JOIN assignment_submissions sub ON sub.assignment_id=a.id AND sub.participant_id=?';
+  const pid=u.role==='participant'?(u.participant_id||-1):-1;
+  const items=u.role==='participant'?db.prepare(base+' WHERE cm.participant_id=? ORDER BY a.due_date').all(pid,pid):u.role==='instructor'?db.prepare('SELECT a.*,c.name cohort_name,NULL participant_id,NULL submission_id,NULL submission_text,NULL submitted_at,NULL score,NULL feedback,NULL submission_status FROM assignments a JOIN cohorts c ON c.id=a.cohort_id WHERE EXISTS(SELECT 1 FROM training_sessions ts WHERE ts.cohort_id=a.cohort_id AND ts.instructor_user_id=?) ORDER BY a.due_date').all(u.user_id):db.prepare('SELECT a.*,c.name cohort_name,NULL participant_id,NULL submission_id,NULL submission_text,NULL submitted_at,NULL score,NULL feedback,NULL submission_status FROM assignments a JOIN cohorts c ON c.id=a.cohort_id ORDER BY a.due_date').all();
+  return send(res,200,{items});
+ }
+ if(req.method==='POST'&&url.pathname==='/api/assignments'){
+  if(!admin(u)&&u.role!=='instructor')return send(res,403,{error:'Forbidden'});
+  const b=await body(req),cohortId=Number(b.cohortId),title=String(b.title||'').trim(),instructions=String(b.instructions||'').trim(),dueDate=String(b.dueDate||''),maxScore=Number(b.maxScore||100);
+  const valid=/^\\d{4}-\\d{2}-\\d{2}$/.test(dueDate)&&new Date(dueDate+'T00:00:00Z').toISOString?.().slice(0,10)===dueDate;
+  if(!cohortId||!db.prepare('SELECT id FROM cohorts WHERE id=?').get(cohortId)||!title||!instructions||!valid||!Number.isFinite(maxScore)||maxScore<=0||maxScore>10000)return send(res,400,{error:'Kelas, judul, instruksi, tenggat dan nilai maksimal wajib valid'});
+  if(u.role==='instructor'&&!db.prepare('SELECT id FROM training_sessions WHERE cohort_id=? AND instructor_user_id=?').get(cohortId,u.user_id))return send(res,403,{error:'Instruktur hanya dapat membuat tugas pada kelas yang ditugaskan'});
+  const r=db.prepare('INSERT INTO assignments(cohort_id,title,instructions,due_date,max_score,created_by) VALUES(?,?,?,?,?,?)').run(cohortId,title,instructions,dueDate,maxScore,u.user_id);audit(u,'CREATE','assignment',r.lastInsertRowid);return send(res,201,{id:Number(r.lastInsertRowid)});
+ }
+ if(req.method==='POST'&&/^\\/api\\/assignments\\/\\d+\\/submissions$/.test(url.pathname)){
+  if(u.role!=='participant')return send(res,403,{error:'Hanya peserta yang dapat mengirim tugas'});
+  const id=Number(url.pathname.split('/')[3]),b=await body(req),assignment=db.prepare('SELECT * FROM assignments WHERE id=?').get(id),value=String(b.submissionText||'').trim();
+  if(!assignment||!db.prepare('SELECT id FROM cohort_members WHERE cohort_id=? AND participant_id=?').get(assignment.cohort_id,u.participant_id||-1))return send(res,404,{error:'Tugas tidak ditemukan untuk peserta ini'});
+  if(!value||value.length>20000)return send(res,400,{error:'Jawaban wajib diisi dan maksimal 20.000 karakter'});
+  const prior=db.prepare('SELECT * FROM assignment_submissions WHERE assignment_id=? AND participant_id=?').get(id,u.participant_id);
+  if(prior?.status==='graded')return send(res,409,{error:'Tugas sudah dinilai dan tidak dapat dikirim ulang'});
+  if(prior)db.prepare("UPDATE assignment_submissions SET submission_text=?,submitted_at=CURRENT_TIMESTAMP,status='submitted' WHERE id=?").run(value,prior.id);
+  else db.prepare('INSERT INTO assignment_submissions(assignment_id,participant_id,submission_text) VALUES(?,?,?)').run(id,u.participant_id,value);
+  audit(u,'SUBMIT','assignment',id);return send(res,201,{ok:true});
+ }
+ if(req.method==='GET'&&url.pathname==='/api/submissions'){
+  if(u.role==='assessor')return send(res,403,{error:'Akses pengumpulan asesor belum tersedia'});
+  const base='SELECT s.*,a.title assignment_title,a.max_score,a.due_date,p.registration_no,p.name participant_name,c.name cohort_name FROM assignment_submissions s JOIN assignments a ON a.id=s.assignment_id JOIN cohorts c ON c.id=a.cohort_id JOIN participants p ON p.id=s.participant_id';
+  const items=u.role==='participant'?db.prepare(base+' WHERE s.participant_id=? ORDER BY s.submitted_at DESC').all(u.participant_id||-1):u.role==='instructor'?db.prepare(base+' WHERE EXISTS(SELECT 1 FROM training_sessions ts WHERE ts.cohort_id=a.cohort_id AND ts.instructor_user_id=?) ORDER BY s.submitted_at DESC').all(u.user_id):admin(u)?db.prepare(base+' ORDER BY s.submitted_at DESC').all():null;
+  if(!items)return send(res,403,{error:'Forbidden'});return send(res,200,{items});
+ }
+ const gradeMatch=url.pathname.match(/^\\/api\\/submissions\\/(\\d+)\\/grade$/);
+ if(req.method==='POST'&&gradeMatch){
+  if(!admin(u)&&u.role!=='instructor')return send(res,403,{error:'Forbidden'});
+  const id=Number(gradeMatch[1]),b=await body(req),submission=db.prepare('SELECT s.*,a.cohort_id,a.max_score FROM assignment_submissions s JOIN assignments a ON a.id=s.assignment_id WHERE s.id=?').get(id);
+  if(!submission)return send(res,404,{error:'Pengumpulan tidak ditemukan'});
+  if(u.role==='instructor'&&!db.prepare('SELECT id FROM training_sessions WHERE cohort_id=? AND instructor_user_id=?').get(submission.cohort_id,u.user_id))return send(res,403,{error:'Instruktur tidak ditugaskan pada kelas ini'});
+  const score=Number(b.score);if(!Number.isFinite(score)||score<0||score>submission.max_score)return send(res,400,{error:'Nilai harus berada dalam rentang 0 sampai nilai maksimal'});
+  db.prepare("UPDATE assignment_submissions SET score=?,feedback=?,graded_by=?,graded_at=CURRENT_TIMESTAMP,status='graded' WHERE id=?").run(score,String(b.feedback||'').slice(0,5000),u.user_id,id);audit(u,'GRADE','assignment_submission',id);return send(res,200,{ok:true});
+ }
  if(req.method==='GET'&&(url.pathname==='/api/reports/finance'||url.pathname==='/api/reports/finance.csv')){
   if(!admin(u))return send(res,403,{error:'Forbidden'});
   const from=String(url.searchParams.get('from')||''),to=String(url.searchParams.get('to')||'');
