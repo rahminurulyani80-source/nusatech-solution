@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,rmSync} from 'node:fs';
+import {mkdtempSync,rmSync,readdirSync,statSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawn,execFileSync} from 'node:child_process';
@@ -58,7 +58,14 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  const reqCreate=await post('/application-document-requirements',{programId:program.id,documentCode:'KTP',title:'Kartu Tanda Penduduk'});assert.equal(reqCreate.status,201);const requirement=await reqCreate.json();
  const appCreate=await post('/applications',{applicationNo:'APP-2026-0001',applicantName:'Calon Peserta',email:'calon@example.test',phone:'08123456789',programId:program.id,education:'SMA',address:'Klaten'});assert.equal(appCreate.status,201);const application=await appCreate.json();
  const missingDocs=await post('/applications/'+application.id+'/decision',{decision:'accepted',registrationNo:'LPK-ADM-0001'});assert.equal(missingDocs.status,422);assert.deepEqual((await missingDocs.json()).missingDocuments,['Kartu Tanda Penduduk']);
- const docCreate=await post('/applications/'+application.id+'/documents',{requirementId:requirement.id,fileName:'ktp-pemohon.pdf',fileReference:'private-storage/applications/APP-2026-0001/ktp-pemohon.pdf'});assert.equal(docCreate.status,201);const applicationDoc=await docCreate.json();
+ const spoofedDoc=await post('/applications/'+application.id+'/documents',{requirementId:requirement.id,fileName:'ktp.png',fileData:'data:image/png;base64,SGVsbG8='});assert.equal(spoofedDoc.status,400,'document magic bytes must match declared MIME');
+ const wrongExtension=await post('/applications/'+application.id+'/documents',{requirementId:requirement.id,fileName:'ktp.pdf',fileData:tinyPng});assert.equal(wrongExtension.status,400,'file extension must match actual content');
+ const tooLargeBytes=Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),Buffer.alloc(512*1024)]);const tooLargeDoc=await post('/applications/'+application.id+'/documents',{requirementId:requirement.id,fileName:'oversize.png',fileData:'data:image/png;base64,'+tooLargeBytes.toString('base64')});assert.equal(tooLargeDoc.status,400,'documents larger than 512 KiB must be rejected');
+ const docCreate=await post('/applications/'+application.id+'/documents',{requirementId:requirement.id,fileName:'../../ktp-pemohon.png',fileData:tinyPng});assert.equal(docCreate.status,201);const applicationDoc=await docCreate.json();assert.equal(applicationDoc.scanStatus,'not_scanned');
+ assert.equal((await fetch(base+'/api/application-documents/'+applicationDoc.id+'/file')).status,401,'private document download requires authentication');
+ const privateDocument=await fetch(base+'/api/application-documents/'+applicationDoc.id+'/file',{headers:{cookie}});assert.equal(privateDocument.status,200);assert.match(privateDocument.headers.get('content-disposition'),/attachment/);assert.equal(privateDocument.headers.get('content-type'),'image/png');assert.deepEqual(Buffer.from(await privateDocument.arrayBuffer()).subarray(0,8),Buffer.from([137,80,78,71,13,10,26,10]));
+ const storedDocumentFiles=readdirSync(join(dir,'private-documents'));assert.equal(storedDocumentFiles.length,1);assert.match(storedDocumentFiles[0],/^[a-f0-9-]{36}\\.png$/);assert.equal(statSync(join(dir,'private-documents',storedDocumentFiles[0])).mode&0o777,0o600,'private document file permissions must be 0600');
+ const docList=await fetch(base+'/api/applications/'+application.id+'/documents',{headers:{cookie}}).then(r=>r.json());assert.equal(docList.items[0].file_name,'ktp-pemohon.png','path components are removed from original filename');assert.equal(docList.items[0].scan_status,'not_scanned');
  assert.equal((await fetch(base+'/api/application-documents/'+applicationDoc.id+'/status',{method:'PATCH',headers:{'content-type':'application/json',cookie,'x-csrf-token':csrf},body:JSON.stringify({status:'verified',note:'Nama dan nomor sesuai'})})).status,200);
 
 
@@ -76,7 +83,7 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  const instructor=await post('/users',{email:'instructor@example.test',name:'Instruktur Uji',password:'Strong-Instructor-Password-2026',role:'instructor'});assert.equal(instructor.status,201);const instructorUser=await instructor.json();
  const session=await post('/sessions',{cohortId:cohort.id,title:'Sesi HTML',startsAt:'2026-12-02T09:00:00',endsAt:'2026-12-02T11:00:00',instructorUserId:instructorUser.id});assert.equal(session.status,201);const trainingSession=await session.json();
  const instructorLogin=await fetch(base+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'instructor@example.test',password:'Strong-Instructor-Password-2026'})});assert.equal(instructorLogin.status,200);const il=await instructorLogin.json(),icookie=instructorLogin.headers.get('set-cookie').split(';')[0];
- assert.equal((await fetch(base+'/api/applications',{headers:{cookie:icookie}})).status,403,'instructors cannot view admissions');
+ assert.equal((await fetch(base+'/api/applications',{headers:{cookie:icookie}})).status,403,'instructors cannot view admissions');assert.equal((await fetch(base+'/api/application-documents/'+applicationDoc.id+'/file',{headers:{cookie:icookie}})).status,403,'instructors cannot download private admission documents');
  const assessor=await post('/users',{email:'assessor@example.test',name:'Asesor Uji',password:'Strong-Assessor-Password-2026',role:'assessor'});assert.equal(assessor.status,201);
  const assessorLogin=await fetch(base+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'assessor@example.test',password:'Strong-Assessor-Password-2026'})});assert.equal(assessorLogin.status,200);const al=await assessorLogin.json(),acookie=assessorLogin.headers.get('set-cookie').split(';')[0];
 
