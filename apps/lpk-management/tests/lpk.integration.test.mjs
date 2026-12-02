@@ -30,7 +30,7 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  const pr=await post('/programs',{code:'WEB01',name:'Web Development',durationHours:40});assert.equal(pr.status,201);const program=await pr.json();
  const pa=await post('/participants',{registrationNo:'LPK-0001',name:'Peserta Uji',email:'peserta@example.test',programId:program.id});assert.equal(pa.status,201);const participant=await pa.json();
  const appCreate=await post('/applications',{applicationNo:'APP-2026-0001',applicantName:'Calon Peserta',email:'calon@example.test',phone:'08123456789',programId:program.id,education:'SMA',address:'Klaten'});assert.equal(appCreate.status,201);const application=await appCreate.json();
- assert.equal((await fetch(base+'/api/applications',{headers:{cookie:icookie}})).status,403,'instructors cannot view admissions');
+
  assert.equal((await post('/applications/'+application.id+'/decision',{decision:'accepted'})).status,400,'acceptance requires a unique participant registration number');
  const accepted=await post('/applications/'+application.id+'/decision',{decision:'accepted',registrationNo:'LPK-ADM-0001',note:'Dokumen diverifikasi'});assert.equal(accepted.status,200);const acceptedData=await accepted.json();assert.equal(acceptedData.status,'accepted');
  const acceptedList=await fetch(base+'/api/applications',{headers:{cookie}}).then(r=>r.json());const acceptedRow=acceptedList.items.find(x=>x.id===application.id);assert.equal(acceptedRow.status,'accepted');assert.equal(acceptedRow.participant_id,acceptedData.participantId);
@@ -45,6 +45,7 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  const instructor=await post('/users',{email:'instructor@example.test',name:'Instruktur Uji',password:'Strong-Instructor-Password-2026',role:'instructor'});assert.equal(instructor.status,201);const instructorUser=await instructor.json();
  const session=await post('/sessions',{cohortId:cohort.id,title:'Sesi HTML',startsAt:'2026-12-02T09:00:00',endsAt:'2026-12-02T11:00:00',instructorUserId:instructorUser.id});assert.equal(session.status,201);const trainingSession=await session.json();
  const instructorLogin=await fetch(base+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'instructor@example.test',password:'Strong-Instructor-Password-2026'})});assert.equal(instructorLogin.status,200);const il=await instructorLogin.json(),icookie=instructorLogin.headers.get('set-cookie').split(';')[0];
+ assert.equal((await fetch(base+'/api/applications',{headers:{cookie:icookie}})).status,403,'instructors cannot view admissions');
  const assessor=await post('/users',{email:'assessor@example.test',name:'Asesor Uji',password:'Strong-Assessor-Password-2026',role:'assessor'});assert.equal(assessor.status,201);
  const assessorLogin=await fetch(base+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'assessor@example.test',password:'Strong-Assessor-Password-2026'})});assert.equal(assessorLogin.status,200);const al=await assessorLogin.json(),acookie=assessorLogin.headers.get('set-cookie').split(';')[0];
 
