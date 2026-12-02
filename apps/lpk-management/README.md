@@ -14,7 +14,7 @@ A local-first management system for Lembaga Pelatihan Kerja (LPK), built with No
 - Certificate issue, public verification and revocation.
 - Invoices, partial/full payment capture, overpayment protection, printable invoices/receipts, finance reconciliation and CSV export.
 - Alumni follow-up, operational reports and audit logging.
-- Staff-entered applicant intake, immutable accept/reject decisions, transactional participant creation, program-specific document requirements, document metadata/review and mandatory-document verification before acceptance.
+- Public applicant registration portal at `/apply`, active-program discovery, server-side validation, explicit data-processing consent, honeypot field, per-IP submission throttling and unique application reference; staff review retains immutable accept/reject decisions, transactional participant creation, program-specific document requirements, document metadata/review and mandatory-document verification before acceptance.
 - Local install instructions, administrator bootstrap, SQLite backup/restore scripts and automated backup/restore test.
 
 See [requirements and acceptance gates](docs/REQUIREMENTS.md), [local installation](docs/LOCAL-INSTALLATION.md), and [virtual team plan](docs/TEAM-PLAN.md).
@@ -63,7 +63,7 @@ The restore script validates SQLite integrity and foreign-key integrity and reta
 
 ## Known limitations — acceptance work remains
 
-- Public applicant portal and applicant identity verification.
+- Applicant identity verification (email/phone OTP or equivalent) and public application status tracking.
 - Actual secure document upload/storage, malware scanning, private document preview, retention/privacy controls and branch management.
 - Additional exam types including essay/manual grading, question-bank controls, remedial/retake policy and expanded anti-replay/timer testing.
 - Formal competency rubric templates, evidence/file attachments, assessor calibration and certificate expiry/QR workflow.
