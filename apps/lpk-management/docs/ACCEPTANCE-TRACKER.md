@@ -18,7 +18,7 @@ This tracker separates implemented capabilities from release acceptance. A green
 - [x] Invoices, partial/full payments, receipts and finance reconciliation.
 - [x] Public application form, consent capture, admission decisions and private document storage/download controls.
 - [x] Institutional identity settings exist; official identity remains pending and must not be fabricated.
-- [x] Latest verified LPK CI run #470 successful: server syntax checks and 14 LPK tests passed (including OTP, status privacy, ClamAV clean/EICAR, finance officer, password recovery, exam retake limits/delay, and UI parsing).
+- [x] Latest verified LPK CI run #482 successful: server syntax checks and 14 LPK tests passed (including OTP, status privacy, ClamAV clean/EICAR, finance officer, scholarship discount ledger, password recovery, exam retake limits/delay, and UI parsing).
 
 ## Outstanding release gates
 
@@ -30,7 +30,7 @@ This tracker separates implemented capabilities from release acceptance. A green
 | Private documents | Preview/download authorization matrix, MIME sniffing defenses, size limits, retention/deletion policy and audit verification | PARTIAL |
 | Exams | MCQ/essay, timer, manual grading, configurable 1–10 attempt limit and remedial delay are implemented/tested; broader question-bank lifecycle, moderation and replay-boundary acceptance remain | PARTIAL |
 | Practical assessment | Evidence attachment lifecycle, assessor calibration and rubric boundary/consistency tests | NOT DONE |
-| Finance | Least-privilege finance-officer account, invoice creation, partial payment recording, and reconciliation-report access tested; scholarship/discount ledger rules and broader finance audit remain | PARTIAL |
+| Finance | Least-privilege finance-officer account, invoice creation, partial payment recording, scholarship discounts with mandatory audit reason, and reconciliation-report access tested; broader finance audit remains | PARTIAL |
 | Account recovery | Email recovery code, 10-minute expiry, 5-attempt limit, single-use consumption, password update, session revocation and audit; live email-provider delivery still pending | IMPLEMENTED — PROVIDER ACCEPTANCE PENDING |
 | Authorization/security | Full role × object × action matrix, IDOR tests, rate limits, security headers, privacy and accessibility review | NOT DONE |
 | Browser E2E | Registration → admission → learning → attendance → exams → assessment → payment → certificate journey | NOT DONE |
