@@ -18,7 +18,7 @@ This tracker separates implemented capabilities from release acceptance. A green
 - [x] Invoices, partial/full payments, receipts and finance reconciliation.
 - [x] Public application form, consent capture, admission decisions and private document storage/download controls.
 - [x] Institutional identity settings exist; official identity remains pending and must not be fabricated.
-- [x] CI for branch head reported successful: server syntax checks and 10 LPK tests.
+- [x] CI run #393 successful: server syntax checks and 11 LPK tests passed (including OTP provider-stub flow, application-status privacy checks, ClamAV clean/EICAR behavior, and applicant-page JavaScript parsing).
 
 ## Outstanding release gates
 
