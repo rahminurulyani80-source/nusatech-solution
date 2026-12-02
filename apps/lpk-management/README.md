@@ -82,3 +82,9 @@ Use synthetic data only. Keep listener on loopback and never expose it directly 
 - Admins review document metadata with `PATCH /api/application-documents/:id/status`, using `received`, `verified`, or `rejected`. Review note, reviewer and timestamp are retained.
 - An application cannot be accepted while any active required document is not verified; the API returns HTTP 422 and the missing document titles.
 - This slice stores file name and private storage reference only; it does not upload, scan, preview, or serve file bytes. A production document storage adapter, malware scanning, retention/privacy controls and public applicant portal are still required.
+
+
+## Administrative session control
+- Super administrators can list unexpired sessions with `GET /api/sessions`; the response exposes only the SHA-256 session identifier, user identity/role and expiry, never the raw session cookie.
+- Super administrators can revoke another session using `DELETE /api/sessions/:sessionId`. The current session is protected from self-revocation; the affected account is immediately denied on its next API request.
+- Other roles cannot enumerate or revoke sessions. Session administration actions are written to the audit log.
