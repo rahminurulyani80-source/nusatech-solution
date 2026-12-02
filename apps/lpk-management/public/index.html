@@ -49,7 +49,7 @@ async function refresh(){
  }$('nPr').textContent=d.programs;$('nA').textContent=d.attendanceToday;$('nE').textContent=d.exams;$('nC').textContent=d.certificates;
  const [p,pr,e,a,r,co,ss,cert]=await Promise.all([api('/participants'),api('/programs'),api('/exams'),api('/attendance'),api('/results'),api('/cohorts'),api('/sessions'),api('/certificates')]);
  const [materialsData,assignmentsData,submissionsData]=await Promise.all([api('/materials'),api('/assignments'),api('/submissions')]);
- const practicalData=await api('/practical-assessments');
+ const practicalData=['super_admin','lpk_admin','participant'].includes(me?.role)?await api('/practical-assessments'):{items:[]};
  const financeAllowed=['super_admin','lpk_admin','participant'].includes(me?.role);
  const inv=financeAllowed?await api('/invoices'):{items:[]};
  const ledger=['super_admin','lpk_admin'].includes(me?.role)?await api('/payments'):{items:[]};
