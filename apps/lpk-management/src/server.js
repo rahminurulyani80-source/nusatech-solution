@@ -114,15 +114,15 @@ const server=http.createServer(async(req,res)=>{try{
 
  if(req.method==='POST'&&url.pathname==='/api/public/password-reset/request'){
   const b=await body(req),email=String(b.email||'').trim().toLowerCase(),ip=req.socket.remoteAddress||'unknown';
-  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))return send(res,202,{ok:true,message:'Jika email terdaftar, instruksi pemulihan akan dikirim.'});
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return send(res,202,{ok:true,message:'Jika email terdaftar, instruksi pemulihan akan dikirim.'});
   const key=hash('password-reset|'+ip+'|'+email),now=new Date(),old=db.prepare('SELECT * FROM login_attempts WHERE attempt_key=?').get(key),same=old&&now.getTime()-Date.parse(old.window_started_at)<15*60*1000,count=same?old.failures+1:1,start=same?old.window_started_at:now.toISOString(),locked=count>=3?new Date(now.getTime()+15*60*1000).toISOString():null;
   db.prepare('INSERT INTO login_attempts(attempt_key,failures,window_started_at,locked_until) VALUES(?,?,?,?) ON CONFLICT(attempt_key) DO UPDATE SET failures=excluded.failures,window_started_at=excluded.window_started_at,locked_until=excluded.locked_until').run(key,count,start,locked);
   if(!locked){const user=db.prepare('SELECT id,email FROM users WHERE email=? COLLATE NOCASE AND active=1').get(email);if(user){const id=randomUUID(),code=String(randomInt(100000,999999)),expires=new Date(Date.now()+600000).toISOString();const sent=await deliverApplicantOtp('email',email,code,'lpk-password-reset');if(sent){db.prepare('DELETE FROM password_reset_requests WHERE user_id=?').run(user.id);db.prepare('INSERT INTO password_reset_requests(id,user_id,email,code_hash,expires_at) VALUES(?,?,?,?,?)').run(id,user.id,email,otpHash(id,'password_reset',code),expires);}}}
-  return send(res,202,{ok:true,message:'Jika email terdaftar, instruksi pemulihan akan dikirim.'});
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return send(res,202,{ok:true,message:'Jika email terdaftar, instruksi pemulihan akan dikirim.'});
  }
  if(req.method==='POST'&&url.pathname==='/api/public/password-reset/confirm'){
   const b=await body(req),email=String(b.email||'').trim().toLowerCase(),code=String(b.code||''),password=String(b.newPassword||'');
-  if(password.length<14||password.length>256||!/^\\d{6}$/.test(code))return send(res,400,{error:'Kode valid dan password baru minimal 14 karakter wajib diisi'});
+  if(password.length<14||password.length>256||!/^\d{6}$/.test(code))return send(res,400,{error:'Kode valid dan password baru minimal 14 karakter wajib diisi'});
   const reset=db.prepare('SELECT r.*,u.active FROM password_reset_requests r JOIN users u ON u.id=r.user_id WHERE r.email=? COLLATE NOCASE ORDER BY r.created_at DESC LIMIT 1').get(email);
   if(!reset||!reset.active||reset.attempts>=5||Date.now()>Date.parse(reset.expires_at)||otpHash(reset.id,'password_reset',code)!==reset.code_hash){if(reset)db.prepare('UPDATE password_reset_requests SET attempts=attempts+1 WHERE id=?').run(reset.id);return send(res,400,{error:'Kode tidak valid atau kedaluwarsa'});}
   const salt=randomBytes(16).toString('hex'),passwordHash=salt+':'+scryptSync(password,salt,64).toString('hex');
