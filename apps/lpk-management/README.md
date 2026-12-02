@@ -2,7 +2,7 @@
 
 **Status: PROSES — initial functional foundation, not production-ready.**
 
-Local-first application for Lembaga Pelatihan Kerja. The first slice provides administrator login/session protection, program and participant registration, attendance recording, exam definitions, multiple-choice question/attempt/scoring API foundations, results, dashboard counters and audit logging.
+Local-first application for Lembaga Pelatihan Kerja. The first slice provides administrator login/session protection, programs, participants, cohorts and enrollment, instructor-assigned training sessions, session attendance, exam definitions and multiple-choice question/attempt/scoring, results, certificate issue/revoke/public verification, dashboard counters and audit logging.
 
 ## Run
 Requires Node.js 22.13+. From repository root:
