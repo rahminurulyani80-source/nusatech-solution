@@ -1,0 +1,29 @@
+# LPK Management System
+
+**Status: PROSES — initial functional foundation, not production-ready.**
+
+Local-first application for Lembaga Pelatihan Kerja. The first slice provides administrator login/session protection, program and participant registration, attendance recording, exam definitions, multiple-choice question/attempt/scoring API foundations, results, dashboard counters and audit logging.
+
+## Run
+Requires Node.js 22.13+. From repository root:
+```sh
+npm run start:lpk
+```
+Create first administrator in a private terminal:
+```sh
+export LPK_ADMIN_EMAIL="admin@example.test"
+export LPK_ADMIN_NAME="Administrator LPK"
+read -s -p "Password (minimum 14 characters): " LPK_ADMIN_PASSWORD
+export LPK_ADMIN_PASSWORD
+npm run bootstrap:lpk-admin
+unset LPK_ADMIN_PASSWORD
+```
+Open http://127.0.0.1:8789/. Health: `/api/health`. Database: `var/lpk/lpk.sqlite`; override with `LPK_DATA_DIR`.
+
+## API
+Login/logout/me; CRUD initial program and participant creation/listing; attendance create/list; exam create/list, question authoring and publish; attempt start/submit with automatic scoring; results; dashboard; admin audit list. Mutating authenticated requests require CSRF token. Session cookie is HttpOnly and SameSite=Strict.
+
+## Remaining before acceptance
+Question editor and participant exam-taking UI; instructor/cohort/schedule management; participant identity/self-service; robust server-enforced timer and one-attempt policy; certificate issuance and verification; reports/export; password reset and user lifecycle; rate limiting; complete tenant/role authorization review; comprehensive API/browser E2E; security/accessibility review; migration rollback; clean-machine install and backup/restore drill.
+
+Use synthetic data only. Keep listener on loopback and never expose it directly to the public internet. Do not mark DONE until all gates pass.
