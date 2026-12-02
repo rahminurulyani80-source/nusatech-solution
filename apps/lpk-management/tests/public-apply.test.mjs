@@ -18,6 +18,6 @@ test('public applicant page exposes OTP verification and application status look
 test('finance officer UI is scoped to billing and finance workflows',()=>{
  const html=readFileSync('apps/lpk-management/public/index.html','utf8');
  assert.match(html,/finance_officer/);
- assert.match(html,/api\\/finance\\/participants/);
+ assert.ok(html.includes('/api/finance/participants'));
  assert.match(html,/financeReportForm/);
 });
