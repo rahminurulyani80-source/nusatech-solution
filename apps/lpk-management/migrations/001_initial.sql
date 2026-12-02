@@ -41,3 +41,25 @@ CREATE INDEX IF NOT EXISTS idx_practical_assessments_participant ON practical_as
 CREATE TABLE IF NOT EXISTS alumni_followups(id INTEGER PRIMARY KEY,participant_id INTEGER NOT NULL REFERENCES participants(id) ON DELETE CASCADE,followup_date TEXT NOT NULL,employment_status TEXT NOT NULL CHECK(employment_status IN ('employed','self_employed','unemployed','continuing_study','unknown')),employer_name TEXT NOT NULL DEFAULT '',job_title TEXT NOT NULL DEFAULT '',industry TEXT NOT NULL DEFAULT '',next_followup_date TEXT,notes TEXT NOT NULL DEFAULT '',created_by INTEGER REFERENCES users(id),created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE(participant_id,followup_date));
 CREATE INDEX IF NOT EXISTS idx_alumni_followups_date_status ON alumni_followups(followup_date,employment_status);
 CREATE INDEX IF NOT EXISTS idx_alumni_followups_participant ON alumni_followups(participant_id,followup_date DESC);
+
+
+-- Applicant intake and admission decisions; additive so existing installations migrate on next start.
+CREATE TABLE IF NOT EXISTS applications(
+ id INTEGER PRIMARY KEY,
+ application_no TEXT NOT NULL UNIQUE,
+ applicant_name TEXT NOT NULL,
+ email TEXT NOT NULL DEFAULT '',
+ phone TEXT NOT NULL DEFAULT '',
+ program_id INTEGER NOT NULL REFERENCES programs(id),
+ education TEXT NOT NULL DEFAULT '',
+ address TEXT NOT NULL DEFAULT '',
+ notes TEXT NOT NULL DEFAULT '',
+ status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','under_review','accepted','rejected')),
+ decision_note TEXT NOT NULL DEFAULT '',
+ reviewed_by INTEGER REFERENCES users(id),
+ reviewed_at TEXT,
+ participant_id INTEGER UNIQUE REFERENCES participants(id),
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_applications_status_created ON applications(status,created_at);
+CREATE INDEX IF NOT EXISTS idx_applications_email ON applications(email);
