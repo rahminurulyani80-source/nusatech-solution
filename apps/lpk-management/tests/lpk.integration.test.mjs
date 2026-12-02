@@ -65,6 +65,11 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  const otherParticipant=await post('/participants',{registrationNo:'LPK-0002',name:'Peserta Kedua',programId:program.id});assert.equal(otherParticipant.status,201);
  const otherInvoice=await post('/invoices',{participantId:(await otherParticipant.json()).id,invoiceNo:'INV-LPK-0002',description:'Biaya pelatihan Web',amount:500000,dueDate:'2026-12-31'});assert.equal(otherInvoice.status,201);
  const ownInvoices=await fetch(base+'/api/invoices',{headers:{cookie:pcookie}}).then(r=>r.json());assert.equal(ownInvoices.items.length,1);assert.equal(ownInvoices.items[0].invoice_no,'INV-LPK-0001');
+ assert.equal((await fetch(base+'/api/invoices',{headers:{cookie:icookie}})).status,403,'instructors cannot read finance data');
+ const secondAccount=await post('/users',{email:'second@example.test',name:'Peserta Kedua',password:'Strong-Second-Password-2026',role:'participant',participantId:(await fetch(base+'/api/participants',{headers:{cookie}}).then(r=>r.json())).items.find(x=>x.registration_no==='LPK-0002').id});assert.equal(secondAccount.status,201);
+ const secondLogin=await fetch(base+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'second@example.test',password:'Strong-Second-Password-2026'})});assert.equal(secondLogin.status,200);
+ const secondCookie=secondLogin.headers.get('set-cookie').split(';')[0];
+ const secondInvoices=await fetch(base+'/api/invoices',{headers:{cookie:secondCookie}}).then(r=>r.json());assert.equal(secondInvoices.items.length,1);assert.equal(secondInvoices.items[0].invoice_no,'INV-LPK-0002','participants must not see another participant invoice');
  assert.equal((await ppost('/invoices',{participantId:participant.id,invoiceNo:'FORBIDDEN',description:'x',amount:1,dueDate:'2026-12-31'})).status,403);
  const partial=await post('/invoices/'+invoiceData.id+'/payments',{amount:500000,paymentDate:'2026-12-03',reference:'TRX-001'});assert.equal(partial.status,201);assert.equal((await partial.json()).status,'partial');
  const overpay=await post('/invoices/'+invoiceData.id+'/payments',{amount:1100000,paymentDate:'2026-12-03'});assert.equal(overpay.status,409);
