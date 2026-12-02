@@ -14,7 +14,7 @@ A local-first management system for Lembaga Pelatihan Kerja (LPK), built with No
 - Certificate issue, public verification and revocation.
 - Invoices, partial/full payment capture, overpayment protection, printable invoices/receipts, finance reconciliation and CSV export.
 - Alumni follow-up, operational reports and audit logging.
-- Public applicant registration portal at `/apply`, active-program discovery, server-side validation, explicit data-processing consent with timestamp/version evidence, privacy notice at `/privacy`, honeypot field, per-IP submission throttling and unique application reference; staff review retains immutable accept/reject decisions, transactional participant creation, program-specific document requirements, document metadata/review and mandatory-document verification before acceptance.
+- Public applicant registration portal at `/apply`, active-program discovery, server-side validation, explicit data-processing consent with timestamp/version evidence, privacy notice at `/privacy`, honeypot field, per-IP submission throttling and unique application reference; staff review retains immutable accept/reject decisions, transactional participant creation, program-specific document requirements, private PDF/PNG/JPEG file upload (512 KiB limit), administrator-only attachment download, document review and mandatory-file verification before acceptance.
 - Local install instructions, administrator bootstrap, SQLite backup/restore scripts and automated backup/restore test.
 
 See [requirements and acceptance gates](docs/REQUIREMENTS.md), [local installation](docs/LOCAL-INSTALLATION.md), and [virtual team plan](docs/TEAM-PLAN.md).
@@ -64,7 +64,7 @@ The restore script validates SQLite integrity and foreign-key integrity and reta
 ## Known limitations — acceptance work remains
 
 - Applicant identity verification (email/phone OTP or equivalent) and public application status tracking. The privacy notice is a technical baseline; LPK must still approve its retention schedule and publish official privacy contact details before public launch.
-- Actual secure document upload/storage, malware scanning, private document preview, retention/privacy controls and branch management.
+- Malware scanning (uploaded documents are explicitly marked `not_scanned`; manual document review is not an antivirus scan), private document preview, retention/privacy controls and branch management.
 - Additional exam types including essay/manual grading, question-bank controls, remedial/retake policy and expanded anti-replay/timer testing.
 - Formal competency rubric templates, evidence/file attachments, assessor calibration and certificate expiry/QR workflow.
 - Finance officer role, scholarships and discounts.
@@ -72,7 +72,7 @@ The restore script validates SQLite integrity and foreign-key integrity and reta
 - Browser E2E covering registration through graduation; clean-clone installation, migration rollback and operational restore drill.
 - Production deployment, HTTPS/reverse-proxy hardening, institution acceptance and evidence.
 
-The document checklist currently records file metadata and private storage references; it does not provide secure file-byte upload or malware scanning. Practical assessments are implemented, but formal rubric/evidence workflows remain outstanding. Certificate expiry, a printable certificate template and locally generated SVG QR verification are implemented. Official LPK identity and authorized signature/seal remain outstanding.
+Admission documents are stored outside the webroot in `LPK_DATA_DIR/private-documents`, with random UUID filenames and mode `0600`; directories are created with mode `0700`. Only administrators can download files, downloads are forced as attachments with `no-store` and `nosniff`, and upload/download actions are audited. PDF, PNG and JPEG uploads are limited to 512 KiB and checked against file signatures as well as extensions. Legacy metadata-only records must receive a real upload before they can be verified; replacement upload is supported for these records. No antivirus scanner is configured: each file remains marked `not_scanned`, so human review must not be interpreted as malware clearance. Add an antivirus scanning integration before production use. Practical assessments are implemented, but formal rubric/evidence workflows remain outstanding. Certificate expiry, a printable certificate template and locally generated SVG QR verification are implemented. Official LPK identity and authorized signature/seal remain outstanding.
 
 ## Release controls
 
