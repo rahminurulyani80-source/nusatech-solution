@@ -34,7 +34,7 @@ Current status: PROSES. The first implementation slice includes admin login/sess
 
 ## University Management — paused
 
-University Management is the next active application. It uses a local SQLite database and a loopback Node.js runtime; it is not production-ready until all workflows and acceptance checks pass.
+University Management is paused while LPK is the current active priority. It uses a local SQLite database and a loopback Node.js runtime; it is not production-ready until all workflows and acceptance checks pass.
 
 - Source: `apps/university-management/`
 - Schema and migrations: `apps/university-management/migrations/`
