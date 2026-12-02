@@ -91,16 +91,16 @@ const server=http.createServer(async(req,res)=>{try{
  if(req.method==='POST'&&url.pathname==='/api/invoices'){
   if(!admin(u))return send(res,403,{error:'Forbidden'});
   const b=await body(req),participantId=Number(b.participantId),amount=Number(b.amount),invoiceNo=String(b.invoiceNo||'').trim(),dueDate=String(b.dueDate||'');
-  if(!participantId||!db.prepare('SELECT id FROM participants WHERE id=?').get(participantId)||!invoiceNo||!Number.isSafeInteger(amount)||amount<=0||!/^\\d{4}-\\d{2}-\\d{2}$/.test(dueDate)||!b.description)return send(res,400,{error:'Peserta, nomor tagihan, uraian, nominal rupiah positif, dan tanggal jatuh tempo wajib valid'});
+  if(!participantId||!db.prepare('SELECT id FROM participants WHERE id=?').get(participantId)||!invoiceNo||!Number.isSafeInteger(amount)||amount<=0||!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)||!b.description)return send(res,400,{error:'Peserta, nomor tagihan, uraian, nominal rupiah positif, dan tanggal jatuh tempo wajib valid'});
   const r=db.prepare("INSERT INTO invoices(invoice_no,participant_id,description,amount,due_date,created_by) VALUES(?,?,?,?,?,?)").run(invoiceNo,participantId,String(b.description).trim(),amount,dueDate,u.user_id);
   audit(u,'CREATE','invoice',r.lastInsertRowid);return send(res,201,{id:Number(r.lastInsertRowid)});
  }
- const paymentMatch=url.pathname.match(/^\\/api\\/invoices\\/(\\d+)\\/payments$/);
+ const paymentMatch=url.pathname.match(/^\/api\/invoices\/(\d+)\/payments$/);
  if(req.method==='POST'&&paymentMatch){
   if(!admin(u))return send(res,403,{error:'Forbidden'});
   const b=await body(req),invoiceId=Number(paymentMatch[1]),amount=Number(b.amount),invoice=db.prepare('SELECT * FROM invoices WHERE id=?').get(invoiceId);
   if(!invoice||invoice.status==='cancelled')return send(res,404,{error:'Tagihan tidak ditemukan atau dibatalkan'});
-  if(!Number.isSafeInteger(amount)||amount<=0||!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(b.paymentDate||'')))return send(res,400,{error:'Nominal pembayaran dan tanggal pembayaran wajib valid'});
+  if(!Number.isSafeInteger(amount)||amount<=0||!/^\d{4}-\d{2}-\d{2}$/.test(String(b.paymentDate||'')))return send(res,400,{error:'Nominal pembayaran dan tanggal pembayaran wajib valid'});
   const paid=db.prepare('SELECT COALESCE(SUM(amount),0) n FROM payments WHERE invoice_id=?').get(invoiceId).n;
   if(amount>invoice.amount-paid)return send(res,409,{error:'Pembayaran melebihi sisa tagihan',outstanding:invoice.amount-paid});
   db.exec('BEGIN IMMEDIATE');try{
