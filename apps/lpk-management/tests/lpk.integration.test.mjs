@@ -29,6 +29,10 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  assert.equal((await post('/cohorts/'+cohort.id+'/enroll',{participantId:participant.id})).status,201);
  const instructor=await post('/users',{email:'instructor@example.test',name:'Instruktur Uji',password:'Strong-Instructor-Password-2026',role:'instructor'});assert.equal(instructor.status,201);const instructorUser=await instructor.json();
  const session=await post('/sessions',{cohortId:cohort.id,title:'Sesi HTML',startsAt:'2026-12-02T09:00:00',endsAt:'2026-12-02T11:00:00',instructorUserId:instructorUser.id});assert.equal(session.status,201);const trainingSession=await session.json();
+ const instructorLogin=await fetch(base+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'instructor@example.test',password:'Strong-Instructor-Password-2026'})});assert.equal(instructorLogin.status,200);const il=await instructorLogin.json(),icookie=instructorLogin.headers.get('set-cookie').split(';')[0];
+ const ipost=(path,data)=>fetch(base+'/api'+path,{method:'POST',headers:{'content-type':'application/json','cookie':icookie,'x-csrf-token':il.csrfToken},body:JSON.stringify(data)});
+ assert.equal((await fetch(base+'/api/participants',{headers:{cookie:icookie}}).then(r=>r.json()).then(j=>j.items.length)),1);
+ assert.equal((await ipost('/attendance',{participantId:participant.id,date:'2026-12-02',status:'present'})).status,403);
  const att=await post('/attendance',{participantId:participant.id,sessionId:trainingSession.id,date:'2026-12-02',status:'present'});assert.equal(att.status,201);
  const ex=await post('/exams',{title:'Tes Dasar',programId:program.id,durationMinutes:30,passingScore:70});assert.equal(ex.status,201);const exam=await ex.json();
  const q=await post('/exams/'+exam.id+'/questions',{prompt:'HTML singkatan?',optionA:'HyperText Markup Language',optionB:'HighText Machine Language',optionC:'Home Tool Markup Language',optionD:'Hyperlinks Text Management Language',correctOption:'A',points:2});assert.equal(q.status,201);
