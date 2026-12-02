@@ -16,10 +16,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: npm install --no-audit --no-fund
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16'
+      - run: npm install --no-audit --no-fund
       - run: node --check apps/lpk-management/src/server.js
       - run: node --check apps/lpk-management/scripts/bootstrap-admin.mjs
       - run: npm run test:lpk
