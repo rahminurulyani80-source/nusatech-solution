@@ -18,7 +18,7 @@ This tracker separates implemented capabilities from release acceptance. A green
 - [x] Invoices, partial/full payments, receipts and finance reconciliation.
 - [x] Public application form, consent capture, admission decisions and private document storage/download controls.
 - [x] Institutional identity settings exist; official identity remains pending and must not be fabricated.
-- [x] CI run #393 successful: server syntax checks and 11 LPK tests passed (including OTP provider-stub flow, application-status privacy checks, ClamAV clean/EICAR behavior, and applicant-page JavaScript parsing).
+- [x] Latest verified LPK CI run #432 successful: server syntax checks and 12 LPK tests passed (including OTP provider-stub flow, application-status privacy checks, ClamAV clean/EICAR behavior, finance-officer permissions/workflows, and applicant/dashboard JavaScript parsing).
 
 ## Outstanding release gates
 
@@ -30,7 +30,7 @@ This tracker separates implemented capabilities from release acceptance. A green
 | Private documents | Preview/download authorization matrix, MIME sniffing defenses, size limits, retention/deletion policy and audit verification | PARTIAL |
 | Exams | Question-bank lifecycle, retake/remedial policy, timer boundary, duplicate/replay and essay moderation acceptance tests | NOT DONE |
 | Practical assessment | Evidence attachment lifecycle, assessor calibration and rubric boundary/consistency tests | NOT DONE |
-| Finance | Finance-officer role, least-privilege access, scholarships/discounts and ledger/reconciliation tests | NOT DONE |
+| Finance | Least-privilege finance-officer account, invoice creation, partial payment recording, and reconciliation-report access tested; scholarship/discount ledger rules and broader finance audit remain | PARTIAL |
 | Account recovery | Secure password recovery tokens, expiry, single-use enforcement, session revocation and audit tests | NOT DONE |
 | Authorization/security | Full role × object × action matrix, IDOR tests, rate limits, security headers, privacy and accessibility review | NOT DONE |
 | Browser E2E | Registration → admission → learning → attendance → exams → assessment → payment → certificate journey | NOT DONE |
@@ -52,7 +52,7 @@ This tracker separates implemented capabilities from release acceptance. A green
 1. Configure real email and SMS/WhatsApp provider webhooks and run delivery/failure/replay/expiry acceptance tests.
 2. Install ClamAV on the target host, update signatures and run EICAR acceptance on the host.
 3. Add finance-officer role and scholarship/discount ledger rules.
-4. Add exam retake policy, question bank and practical-assessment evidence.
+4. Add scholarship/discount ledger rules, exam retake policy, question bank and practical-assessment evidence.
 5. Complete password recovery and authorization matrix tests.
 6. Add browser E2E and clean-clone/rollback/restore drills.
 7. Complete production hardening and obtain institution acceptance.
