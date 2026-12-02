@@ -19,6 +19,12 @@ The adapter must return a 2xx response only after it has accepted the message fo
 
 The repository does not contain provider credentials or a provider account. Before production, configure real email and SMS/WhatsApp delivery services and run delivery, failure, expiry, replay, cooldown and attempt-limit tests.
 
+## Password recovery
+
+The login page supports email-based password recovery through the same configured email webhook. The delivery template is `lpk-password-reset`; the webhook receives a six-digit code with a ten-minute expiry. Codes are stored as keyed hashes, limited to five attempts, consumed once, and successful reset invalidates every active session for that account. Unknown email addresses receive the same generic API response as known accounts.
+
+The production deployment must set `LPK_OTP_PEPPER` and use the secured email webhook above. Test recovery after deployment, including unknown-account response, expiry, invalid-code throttling, single-use replay rejection and existing-session revocation.
+
 ## ClamAV document scanning
 
 Configure `LPK_CLAMSCAN_PATH` only if ClamAV's `clamscan` executable is installed and available to the application account. Otherwise the default command name `clamscan` is used.
