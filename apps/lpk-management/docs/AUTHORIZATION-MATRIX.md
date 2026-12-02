@@ -1,0 +1,64 @@
+# LPK Authorization Matrix — Security Acceptance
+
+**Status: AUDIT BASELINE — NOT A SECURITY CERTIFICATION**  
+**Branch:** `feature/lpk-management-mvp`  
+**Last reviewed:** 2026-12-03
+
+This document records the role boundaries visible in the current API implementation and defines the minimum negative/positive tests required before release. It is not proof that every route has passed the matrix. Any route not explicitly covered below remains subject to code review and automated authorization tests.
+
+## Roles
+
+- **Super Admin / LPK Admin:** administrative roles; `admin(u)` helper excludes finance-only accounts.
+- **Finance Officer:** finance-only account; intended to access invoices, payments, finance reconciliation and minimal billing participant references only.
+- **Instructor:** assigned-cohort teaching workflows.
+- **Assessor:** assigned-cohort practical assessment workflows.
+- **Participant:** own learning, attendance, exam, assessment outcome, invoice and certificate records only.
+
+## Current API boundary observations
+
+| Resource / action | Super Admin / LPK Admin | Finance Officer | Instructor | Assessor | Participant |
+|---|---|---|---|---|---|
+| Programs / participants / users administration | Admin-only | Deny | Deny | Deny | Deny |
+| Invoice list / create / payment / finance report | Allow | Allow | Deny | Deny | Own invoice list only |
+| Finance participant reference list | Deny unless finance-only | Allow minimal fields | Deny | Deny | Deny |
+| Cohort assessor assignment | Allow | Deny | Deny | Deny | Deny |
+| Competency unit list | Allow | Deny | Active program units | Assigned cohort units | Own cohort program units |
+| Rubric read | Allow | Deny | Deny | Current implementation allows assessor role; assignment scope must be verified | Deny |
+| Rubric create | Allow | Deny | Deny | Deny | Deny |
+| Practical assessment schedule | Allow | Deny | Deny | Deny | Deny |
+| Practical assessment list | All | Deny | Deny | Assigned assessor's assessments | Own assessments |
+| Practical assessment evaluate | Allow | Deny | Deny | Own assigned assessment only | Deny |
+| Attendance list | Allow | Deny | Assigned sessions | Deny | Own attendance |
+| Attendance record | Admin; assigned instructor session | Deny | Assigned session only | Deny | Deny |
+| Exam author / publish | Allow | Deny | Deny | Deny | Deny |
+| Exam attempt | Admin-assisted or own participant | Deny | Deny | Deny | Own participant identity |
+| Exam manual grading | Allow | Deny | Current implementation admin-only | Deny | Deny |
+| Certificate list | Admin/finance helper | Allow | Deny | Deny | Own certificates |
+| Certificate issue / revoke | Allow | Deny | Deny | Deny | Deny |
+| Audit log / operational reports | Admin-only | Finance report only | Deny | Deny | Deny |
+
+## Explicit unresolved security checks
+
+1. **Assessor rubric scope:** the rubric GET endpoint checks the assessor role but does not visibly constrain the competency unit to an assessor-assigned cohort. Add an IDOR test and enforce assignment/program scope before release.
+2. **Practical evidence lifecycle:** no accepted end-to-end evidence attachment flow is documented yet. Require private storage, MIME/signature validation, size limits, malware scan fail-closed behavior, assessor-only access to assigned evidence, participant ownership checks, and audit events.
+3. **Instructor cohort scoping:** test every read/write endpoint with an instructor assigned to a different cohort and with a participant outside the instructor's cohort.
+4. **Participant IDOR:** test changing participant, cohort, attempt, assessment, assignment, invoice, certificate and document IDs in every path and request body.
+5. **Finance isolation:** test direct access to participant, attendance, exam, learning, assessment, certificate issuance, user administration and audit endpoints; deny by default.
+6. **Role lifecycle:** test inactive accounts, revoked sessions, role changes during an active session, and finance-only flag changes.
+7. **HTTP controls:** verify CSRF on every state-changing session-authenticated endpoint, session cookie flags, security headers, request-size limits and rate limits.
+8. **Private files:** test guessed UUIDs, traversal strings, wrong owner, wrong assessor, revoked/inactive account, MIME mismatch, infected file and scanner unavailable.
+9. **Exports and reports:** test CSV formula injection, date-range validation, tenant/object scoping and audit events.
+10. **Production deployment:** HTTPS proxy trust, secure cookies, secrets rotation, backups, restore and monitoring require host-level evidence.
+
+## Required acceptance tests
+
+- For each row above, create one allowed-path test and at least one denied-path test for every role that must be denied.
+- For object-scoped roles, create two cohorts and two participants; prove cross-cohort and cross-participant reads/writes return non-disclosing 403/404 responses.
+- Assert that denied requests do not mutate database state and do not create misleading success audit events.
+- Verify transaction rollback for failed multi-row assessment, grading, payment and file operations.
+- Store only synthetic fixtures in CI and acceptance environments.
+- Attach reproducible CI run links and host/browser evidence to the acceptance tracker. Do not mark the matrix complete from this document alone.
+
+## Release rule
+
+The application remains **NOT DONE / NOT production-ready** until all unresolved checks have implementation, automated tests and documented acceptance evidence. Keep PR #6 Draft and unmerged.
