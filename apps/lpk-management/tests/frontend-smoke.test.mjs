@@ -30,6 +30,16 @@ test('admissions dashboard exposes staff intake, requirements and document revie
  assert.match(applicationScript,/data-tab="admissions"/);
 });
 
+test('public applicant portal exposes accessible registration and consent controls',()=>{
+ const page=readFileSync('apps/lpk-management/public/apply.html','utf8');
+ assert.match(page,/<html lang="id">/);
+ assert.match(page,/id="applicationForm"/);
+ assert.match(page,/id="programId"/);
+ assert.match(page,/id="consent" type="checkbox" required/);
+ assert.match(page,/api\\/public\\/applications/);
+ assert.match(page,/api\\/public\\/programs/);
+ assert.match(page,/aria-live="polite"/);
+});
 test('super-admin session dashboard has a guarded revoke control',()=>{
  assert.match(html,/id="sessionAdmin"/);
  assert.match(applicationScript,/api\/admin\/sessions/);
