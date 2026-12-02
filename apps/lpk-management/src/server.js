@@ -82,6 +82,38 @@ const server=http.createServer(async(req,res)=>{try{
  const statusMatch=url.pathname.match(/^\/api\/participants\/(\d+)\/status$/);
  if(req.method==='PATCH'&&statusMatch){if(!admin(u))return send(res,403,{error:'Forbidden'});const b=await body(req);if(!['registered','active','completed','withdrawn'].includes(b.status))return send(res,400,{error:'Status tidak valid'});const id=Number(statusMatch[1]),r=db.prepare('UPDATE participants SET status=? WHERE id=?').run(b.status,id);if(!r.changes)return send(res,404,{error:'Peserta tidak ditemukan'});audit(u,'STATUS_CHANGE','participant',id);return send(res,200,{ok:true});}
  if(req.method==='GET'&&url.pathname==='/api/results'){const sql='SELECT a.id,a.score,a.passed,a.started_at,a.submitted_at,e.title exam_title,p.registration_no,p.name participant_name FROM attempts a JOIN exams e ON e.id=a.exam_id JOIN participants p ON p.id=a.participant_id WHERE a.submitted_at IS NOT NULL';let items;if(u.role==='participant')items=db.prepare(sql+' AND p.id=? ORDER BY a.id DESC').all(u.participant_id||-1);else if(u.role==='instructor')items=db.prepare(sql+' AND p.id IN (SELECT m.participant_id FROM cohort_members m JOIN training_sessions s ON s.cohort_id=m.cohort_id WHERE s.instructor_user_id=?) ORDER BY a.id DESC').all(u.user_id);else if(admin(u))items=db.prepare(sql+' ORDER BY a.id DESC').all();else return send(res,403,{error:'Forbidden'});return send(res,200,{items});}
+ if(req.method==='GET'&&url.pathname==='/api/invoices'){
+  if(!admin(u)&&u.role!=='participant')return send(res,403,{error:'Forbidden'});
+  const sql="SELECT i.id,i.invoice_no,i.participant_id,p.registration_no,p.name participant_name,i.description,i.amount,i.due_date,i.status,i.created_at,COALESCE((SELECT SUM(pm.amount) FROM payments pm WHERE pm.invoice_id=i.id),0) paid_amount FROM invoices i JOIN participants p ON p.id=i.participant_id";
+  const items=u.role==='participant'?db.prepare(sql+' WHERE i.participant_id=? ORDER BY i.id DESC').all(u.participant_id||-1):db.prepare(sql+' ORDER BY i.id DESC').all();
+  return send(res,200,{items});
+ }
+ if(req.method==='POST'&&url.pathname==='/api/invoices'){
+  if(!admin(u))return send(res,403,{error:'Forbidden'});
+  const b=await body(req),participantId=Number(b.participantId),amount=Number(b.amount),invoiceNo=String(b.invoiceNo||'').trim(),dueDate=String(b.dueDate||'');
+  if(!participantId||!db.prepare('SELECT id FROM participants WHERE id=?').get(participantId)||!invoiceNo||!Number.isSafeInteger(amount)||amount<=0||!/^\\d{4}-\\d{2}-\\d{2}$/.test(dueDate)||!b.description)return send(res,400,{error:'Peserta, nomor tagihan, uraian, nominal rupiah positif, dan tanggal jatuh tempo wajib valid'});
+  const r=db.prepare("INSERT INTO invoices(invoice_no,participant_id,description,amount,due_date,created_by) VALUES(?,?,?,?,?,?)").run(invoiceNo,participantId,String(b.description).trim(),amount,dueDate,u.user_id);
+  audit(u,'CREATE','invoice',r.lastInsertRowid);return send(res,201,{id:Number(r.lastInsertRowid)});
+ }
+ const paymentMatch=url.pathname.match(/^\\/api\\/invoices\\/(\\d+)\\/payments$/);
+ if(req.method==='POST'&&paymentMatch){
+  if(!admin(u))return send(res,403,{error:'Forbidden'});
+  const b=await body(req),invoiceId=Number(paymentMatch[1]),amount=Number(b.amount),invoice=db.prepare('SELECT * FROM invoices WHERE id=?').get(invoiceId);
+  if(!invoice||invoice.status==='cancelled')return send(res,404,{error:'Tagihan tidak ditemukan atau dibatalkan'});
+  if(!Number.isSafeInteger(amount)||amount<=0||!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(b.paymentDate||'')))return send(res,400,{error:'Nominal pembayaran dan tanggal pembayaran wajib valid'});
+  const paid=db.prepare('SELECT COALESCE(SUM(amount),0) n FROM payments WHERE invoice_id=?').get(invoiceId).n;
+  if(amount>invoice.amount-paid)return send(res,409,{error:'Pembayaran melebihi sisa tagihan',outstanding:invoice.amount-paid});
+  db.exec('BEGIN IMMEDIATE');try{
+   const r=db.prepare('INSERT INTO payments(invoice_id,amount,payment_date,reference,received_by) VALUES(?,?,?,?,?)').run(invoiceId,amount,b.paymentDate,String(b.reference||'').trim(),u.user_id);
+   const total=paid+amount,status=total===invoice.amount?'paid':'partial';
+   db.prepare('UPDATE invoices SET status=? WHERE id=?').run(status,invoiceId);audit(u,'RECEIVE_PAYMENT','invoice',invoiceId);db.exec('COMMIT');
+   return send(res,201,{paymentId:Number(r.lastInsertRowid),paidAmount:total,outstanding:invoice.amount-total,status});
+  }catch(err){db.exec('ROLLBACK');throw err;}
+ }
+ if(req.method==='GET'&&url.pathname==='/api/payments'){
+  if(!admin(u))return send(res,403,{error:'Forbidden'});
+  return send(res,200,{items:db.prepare('SELECT pm.*,i.invoice_no,p.name participant_name,u.name received_by_name FROM payments pm JOIN invoices i ON i.id=pm.invoice_id JOIN participants p ON p.id=i.participant_id LEFT JOIN users u ON u.id=pm.received_by ORDER BY pm.id DESC').all()});
+ }
  if(req.method==='GET'&&url.pathname==='/api/audit'){if(!admin(u))return send(res,403,{error:'Forbidden'});return send(res,200,{items:db.prepare('SELECT a.*,u.name user_name FROM audit_log a LEFT JOIN users u ON u.id=a.user_id ORDER BY a.id DESC LIMIT 200').all()});}
  return send(res,404,{error:'Not found'});
  }catch(e){return send(res,String(e.message).includes('UNIQUE constraint')?409:400,{error:String(e.message)});}});
