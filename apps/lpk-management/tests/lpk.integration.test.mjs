@@ -33,7 +33,7 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  const appCreate=await post('/applications',{applicationNo:'APP-2026-0001',applicantName:'Calon Peserta',email:'calon@example.test',phone:'08123456789',programId:program.id,education:'SMA',address:'Klaten'});assert.equal(appCreate.status,201);const application=await appCreate.json();
  const missingDocs=await post('/applications/'+application.id+'/decision',{decision:'accepted',registrationNo:'LPK-ADM-0001'});assert.equal(missingDocs.status,422);assert.deepEqual((await missingDocs.json()).missingDocuments,['Kartu Tanda Penduduk']);
  const docCreate=await post('/applications/'+application.id+'/documents',{requirementId:requirement.id,fileName:'ktp-pemohon.pdf',fileReference:'private-storage/applications/APP-2026-0001/ktp-pemohon.pdf'});assert.equal(docCreate.status,201);const applicationDoc=await docCreate.json();
- assert.equal((await post('/application-documents/'+applicationDoc.id+'/status',{status:'verified',note:'Nama dan nomor sesuai'})).status,200);
+ assert.equal((await fetch(base+'/api/application-documents/'+applicationDoc.id+'/status',{method:'PATCH',headers:{'content-type':'application/json',cookie,'x-csrf-token':csrf},body:JSON.stringify({status:'verified',note:'Nama dan nomor sesuai'})})).status,200);
 
 
  assert.equal((await post('/applications/'+application.id+'/decision',{decision:'accepted'})).status,400,'acceptance requires a unique participant registration number');
