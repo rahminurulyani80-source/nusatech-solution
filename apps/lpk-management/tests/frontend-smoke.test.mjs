@@ -30,6 +30,15 @@ test('admissions dashboard exposes staff intake, requirements and document revie
  assert.match(applicationScript,/data-tab="admissions"/);
 });
 
+test('exam question schema and routes support essay/manual grading',()=>{
+ const schema=readFileSync('apps/lpk-management/migrations/001_initial.sql','utf8');
+ const server=readFileSync('apps/lpk-management/src/server.js','utf8');
+ assert.match(schema,/question_type TEXT NOT NULL DEFAULT 'mcq'/);
+ assert.match(schema,/answer_text TEXT/);
+ assert.match(schema,/awarded_points REAL/);
+ assert.ok(server.includes('/grade'));
+ assert.ok(server.includes('awaiting_manual_grading'));
+});
 test('public applicant portal exposes accessible registration and consent controls',()=>{
  const page=readFileSync('apps/lpk-management/public/apply.html','utf8');
  assert.match(page,/<html lang="id">/);
