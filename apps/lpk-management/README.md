@@ -21,9 +21,9 @@ unset LPK_ADMIN_PASSWORD
 Open http://127.0.0.1:8789/. Health: `/api/health`. Database: `var/lpk/lpk.sqlite`; override with `LPK_DATA_DIR`. Stop the server before running `npm run backup:lpk-db` or `npm run restore:lpk-db -- /path/to/backup.sqlite`.
 
 ## API
-Login/logout/me; CRUD initial program and participant creation/listing; attendance create/list; exam create/list, question authoring and publish; attempt start/submit with automatic scoring; results; dashboard; admin audit list. Mutating authenticated requests require CSRF token. Session cookie is HttpOnly and SameSite=Strict.
+Login/logout/me; CRUD initial program and participant creation/listing; attendance create/list; exam create/list, question authoring and publish; attempt start/submit with automatic scoring; results; invoices, partial/full payment receipts and payment ledger; dashboard; admin audit list. Mutating authenticated requests require CSRF token. Session cookie is HttpOnly and SameSite=Strict.
 
-## Remaining before acceptance
+## Finance API\n- `GET /api/invoices`: administrators see all invoices; participants see only their own.\n- `POST /api/invoices`: administrators create a rupiah-denominated invoice (`participantId`, `invoiceNo`, `description`, integer `amount`, `dueDate`).\n- `POST /api/invoices/:id/payments`: administrators record a payment (`amount`, `paymentDate`, optional `reference`); overpayment is rejected and invoice status is recalculated transactionally.\n- `GET /api/payments`: administrator payment ledger.\n\n## Remaining before acceptance
 Question editor and participant exam-taking UI; instructor/cohort/schedule management; participant identity/self-service; robust server-enforced timer and one-attempt policy; certificate issuance and verification; reports/export; password reset and user lifecycle; rate limiting; complete tenant/role authorization review; comprehensive API/browser E2E; security/accessibility review; migration rollback; clean-machine install and backup/restore drill.
 
 Use synthetic data only. Keep listener on loopback and never expose it directly to the public internet. Do not mark DONE until all gates pass.
