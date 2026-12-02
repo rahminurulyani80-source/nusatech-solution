@@ -75,6 +75,17 @@ const server=http.createServer(async(req,res)=>{try{
   const updated=db.prepare('SELECT verified_email_at,verified_phone_at FROM applicant_verifications WHERE id=?').get(id);
   return send(res,200,{ok:true,channel,verified:true,complete:Boolean(updated.verified_email_at&&updated.verified_phone_at)});
  }
+ if(req.method==='POST'&&url.pathname==='/api/public/application-status'){
+  const b=await body(req),ip=req.socket.remoteAddress||'unknown',key=hash('public-application-status|'+ip),now=new Date(),attempt=db.prepare('SELECT * FROM login_attempts WHERE attempt_key=?').get(key);
+  const same=attempt&&now.getTime()-Date.parse(attempt.window_started_at)<15*60*1000,count=same?attempt.failures+1:1,start=same?attempt.window_started_at:now.toISOString(),locked=count>=10?new Date(now.getTime()+15*60*1000).toISOString():null;
+  db.prepare('INSERT INTO login_attempts(attempt_key,failures,window_started_at,locked_until) VALUES(?,?,?,?) ON CONFLICT(attempt_key) DO UPDATE SET failures=excluded.failures,window_started_at=excluded.window_started_at,locked_until=excluded.locked_until').run(key,count,start,locked);
+  if(locked)return send(res,429,{error:'Terlalu banyak percobaan. Coba lagi 15 menit.'});
+  const no=String(b.applicationNo||'').trim(),email=String(b.email||'').trim().toLowerCase(),phone=String(b.phone||'').replace(/[^+0-9]/g,'');
+  if(!no||!email||!phone)return send(res,404,{error:'Data pendaftaran tidak ditemukan atau kontak tidak cocok'});
+  const app=db.prepare('SELECT a.application_no,a.email,a.phone,a.status,a.created_at,p.name program_name FROM applications a JOIN programs p ON p.id=a.program_id WHERE a.application_no=? COLLATE NOCASE').get(no);
+  if(!app||app.email.toLowerCase()!==email||app.phone.replace(/[^+0-9]/g,'')!==phone)return send(res,404,{error:'Data pendaftaran tidak ditemukan atau kontak tidak cocok'});
+  return send(res,200,{applicationNo:app.application_no,status:app.status,program:app.program_name,submittedAt:app.created_at});
+ }
  if(req.method==='POST'&&url.pathname==='/api/public/applications'){
   const b=await body(req),ip=req.socket.remoteAddress||'unknown',attemptKey=hash('public-application|'+ip),now=new Date();
   const throttle=db.prepare('SELECT * FROM login_attempts WHERE attempt_key=?').get(attemptKey);
