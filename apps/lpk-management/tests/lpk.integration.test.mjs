@@ -47,6 +47,8 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  const pl=await learnerLogin.json(),pcookie=learnerLogin.headers.get('set-cookie').split(';')[0];
  const ppost=(path,data)=>fetch(base+'/api'+path,{method:'POST',headers:{'content-type':'application/json','cookie':pcookie,'x-csrf-token':pl.csrfToken},body:JSON.stringify(data)});
  const material=await post('/materials',{cohortId:cohort.id,title:'Modul HTML',content:'Belajar struktur dokumen HTML',resourceUrl:'https://example.test/modul'});assert.equal(material.status,201);
+ assert.equal((await ppost('/materials',{cohortId:cohort.id,title:'Tidak boleh',content:'x'})).status,403);
+ assert.equal((await ppost('/assignments',{cohortId:cohort.id,title:'Tidak boleh',instructions:'x',dueDate:'2026-12-31'})).status,403);
  const assignment=await post('/assignments',{cohortId:cohort.id,title:'Praktik HTML',instructions:'Buat halaman profil sederhana.',dueDate:'2026-12-31',maxScore:100});assert.equal(assignment.status,201);const assignmentData=await assignment.json();
  assert.equal((await ipost('/materials',{cohortId:cohort.id,title:'Materi instruktur',content:'Catatan sesi'})).status,201,'assigned instructor can publish cohort materials');
  assert.equal((await ipost('/assignments',{cohortId:cohort.id,title:'Tugas instruktur',instructions:'Kumpulkan latihan.',dueDate:'2026-12-30',maxScore:50})).status,201,'assigned instructor can create cohort assignments');
@@ -79,8 +81,10 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  const ownInvoices=await fetch(base+'/api/invoices',{headers:{cookie:pcookie}}).then(r=>r.json());assert.equal(ownInvoices.items.length,1);assert.equal(ownInvoices.items[0].invoice_no,'INV-LPK-0001');
  assert.equal((await fetch(base+'/api/invoices',{headers:{cookie:icookie}})).status,403,'instructors cannot read finance data');
  const secondAccount=await post('/users',{email:'second@example.test',name:'Peserta Kedua',password:'Strong-Second-Password-2026',role:'participant',participantId:(await fetch(base+'/api/participants',{headers:{cookie}}).then(r=>r.json())).items.find(x=>x.registration_no==='LPK-0002').id});assert.equal(secondAccount.status,201);
- const secondLogin=await fetch(base+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'second@example.test',password:'Strong-Second-Password-2026'})});assert.equal(secondLogin.status,200);
+ const secondLogin=await fetch(base+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'second@example.test',password:'Strong-Second-Password-2026'})});assert.equal(secondLogin.status,200); const secondLoginData=await secondLogin.json();
  const secondCookie=secondLogin.headers.get('set-cookie').split(';')[0];
+ const secondPost=(path,data)=>fetch(base+'/api'+path,{method:'POST',headers:{'content-type':'application/json','cookie':secondCookie,'x-csrf-token':secondLoginData.csrfToken},body:JSON.stringify(data)});
+ assert.equal((await secondPost('/assignments/'+assignmentData.id+'/submissions',{submissionText:'Bukan anggota kelas'})).status,404,'non-enrolled participant cannot submit cohort assignments');
  const secondInvoices=await fetch(base+'/api/invoices',{headers:{cookie:secondCookie}}).then(r=>r.json());assert.equal(secondInvoices.items.length,1);assert.equal(secondInvoices.items[0].invoice_no,'INV-LPK-0002','participants must not see another participant invoice');
  assert.equal((await ppost('/invoices',{participantId:participant.id,invoiceNo:'FORBIDDEN',description:'x',amount:1,dueDate:'2026-12-31'})).status,403);
  const partial=await post('/invoices/'+invoiceData.id+'/payments',{amount:500000,paymentDate:'2026-12-03',reference:'TRX-001'});assert.equal(partial.status,201);assert.equal((await partial.json()).status,'partial');
