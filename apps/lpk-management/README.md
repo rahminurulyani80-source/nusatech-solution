@@ -85,6 +85,6 @@ Use synthetic data only. Keep listener on loopback and never expose it directly 
 
 
 ## Administrative session control
-- Super administrators can list unexpired sessions with `GET /api/sessions`; the response exposes only the SHA-256 session identifier, user identity/role and expiry, never the raw session cookie.
-- Super administrators can revoke another session using `DELETE /api/sessions/:sessionId`. The current session is protected from self-revocation; the affected account is immediately denied on its next API request.
+- Super administrators can list unexpired sessions with `GET /api/admin/sessions`; the response exposes only the SHA-256 session identifier, user identity/role and expiry, never the raw session cookie.
+- Super administrators can revoke another session using `DELETE /api/admin/sessions/:sessionId`. The current session is protected from self-revocation; the affected account is immediately denied on its next API request.
 - Other roles cannot enumerate or revoke sessions. Session administration actions are written to the audit log.
