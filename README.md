@@ -3,7 +3,7 @@
 Responsive company website and workspace UI preview.
 
 ## Runtime policy
-The active Garment Management and University Management applications are being prepared for local/on-premises operation. **Do not deploy these applications to Cloudflare or any other cloud service.** GitHub is the source-code repository, not the application runtime. The legacy Worker configuration is retained as repository history and is not part of the active application delivery.
+The active LPK Management and Garment Management applications are being prepared for local/on-premises operation. **Do not deploy these applications to Cloudflare or any other cloud service.** GitHub is the source-code repository, not the application runtime. The legacy Worker configuration is retained as repository history and is not part of the active application delivery.
 
 - GitHub source: https://github.com/rahminurulyani80-source/nusatech-solution
 
@@ -19,7 +19,20 @@ The active Garment Management and University Management applications are being p
 ## Business Suite prototype
 Open `/operations.html` from the deployed site. The current browser-local prototype supports product and stock entry, retail sales with stock deduction, restaurant order tracking, and CSV export. It is separate from the new Garment API implementation.
 
-## University Management — self-hosted first
+## LPK Management — local-first
+
+LPK Management is the current new project priority. University Management is paused. LPK source is under `apps/lpk-management/`, uses Node.js 22.13+ and local SQLite, and is not deployed to cloud services.
+
+- [LPK application guide](apps/lpk-management/README.md)
+- [LPK requirements and acceptance gates](apps/lpk-management/docs/REQUIREMENTS.md)
+- Run: `npm run start:lpk`
+- Bootstrap first administrator: `npm run bootstrap:lpk-admin`
+- Integration tests: `npm run test:lpk`
+- Local database: `var/lpk/lpk.sqlite` (ignored by Git).
+
+Current status: PROSES. The first implementation slice includes admin login/session/CSRF, programs, participants, attendance, exam authoring/scoring API foundations, results and dashboard. Full participant exam UI, cohorts/instructors, certificates, reporting, security review, browser E2E and backup/restore acceptance remain outstanding. Use synthetic data only.
+
+## University Management — paused
 
 University Management is the next active application. It uses a local SQLite database and a loopback Node.js runtime; it is not production-ready until all workflows and acceptance checks pass.
 
