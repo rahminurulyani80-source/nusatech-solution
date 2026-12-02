@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+
+test('public applicant page exposes OTP verification and application status lookup',()=>{
+ const html=readFileSync('apps/lpk-management/public/apply.html','utf8');
+ assert.match(html,/id="requestOtp"/);
+ assert.match(html,/id="verifyEmail"/);
+ assert.match(html,/id="verifyPhone"/);
+ assert.match(html,/id="statusForm"/);
+ assert.match(html,/api\/public\/application-status/);
+ const scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+ assert.equal(scripts.length,1);
+ assert.doesNotThrow(()=>new vm.Script(scripts[0][1]),'public applicant JavaScript must parse');
+});
