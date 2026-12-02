@@ -23,6 +23,8 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  const throttled=await fetch(base+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'throttle@example.test',password:'wrong-password'})});assert.equal(throttled.status,429);
  const login=await fetch(base+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:env.LPK_ADMIN_EMAIL,password:env.LPK_ADMIN_PASSWORD})});
  assert.equal(login.status,200);const lj=await login.json(),cookie=login.headers.get('set-cookie').split(';')[0],csrf=lj.csrfToken;
+ assert.equal((await fetch(base+'/api/programs',{method:'POST',headers:{'content-type':'application/json','cookie':cookie,'content-type':'application/json'},body:JSON.stringify({code:'CSRF',name:'Should Be Blocked'})})).status,403,'state-changing requests require CSRF token');
+ assert.equal((await fetch(base+'/api/programs',{method:'POST',headers:{'content-type':'application/json','cookie':cookie,'x-csrf-token':'invalid'},body:JSON.stringify({code:'CSRF2',name:'Should Be Blocked'})})).status,403,'invalid CSRF token is rejected');
  const post=async(path,data)=>fetch(base+'/api'+path,{method:'POST',headers:{'content-type':'application/json','cookie':cookie,'x-csrf-token':csrf},body:JSON.stringify(data)});
  assert.equal((await fetch(base+'/api/programs',{headers:{cookie}})).status,200);
  const pr=await post('/programs',{code:'WEB01',name:'Web Development',durationHours:40});assert.equal(pr.status,201);const program=await pr.json();
@@ -130,5 +132,6 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  assert.equal(opsReport.exams.pass_rate,100);
  assert.equal((await fetch(opsUrl,{headers:{cookie:pcookie}})).status,403,'participants cannot access operational reports');
  assert.equal((await fetch(base+'/api/reports/operations?from=2026-02-30&to=2026-12-31',{headers:{cookie}})).status,400,'invalid operational report dates must be rejected');
+ const logout=await fetch(base+'/api/logout',{method:'POST',headers:{cookie,'x-csrf-token':csrf}});assert.equal(logout.status,200);assert.equal((await fetch(base+'/api/programs',{headers:{cookie}})).status,401,'logout revokes the server-side session');
 
 });
