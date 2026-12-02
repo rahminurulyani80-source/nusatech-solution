@@ -5,7 +5,7 @@
 Local-first application for Lembaga Pelatihan Kerja. The first slice provides administrator login/session protection, programs, participants, cohorts and enrollment, instructor-assigned training sessions, session attendance, exam definitions and multiple-choice question/attempt/scoring, results, certificate issue/revoke/public verification, dashboard counters and audit logging.
 
 ## Run
-Requires Node.js 22.13+. From repository root:
+Requires Node.js 22.13+. See [local installation](docs/LOCAL-INSTALLATION.md), [requirements and acceptance](docs/REQUIREMENTS.md), and [20 virtual team plan](docs/TEAM-PLAN.md). From repository root:
 ```sh
 npm run start:lpk
 ```
@@ -18,7 +18,7 @@ export LPK_ADMIN_PASSWORD
 npm run bootstrap:lpk-admin
 unset LPK_ADMIN_PASSWORD
 ```
-Open http://127.0.0.1:8789/. Health: `/api/health`. Database: `var/lpk/lpk.sqlite`; override with `LPK_DATA_DIR`.
+Open http://127.0.0.1:8789/. Health: `/api/health`. Database: `var/lpk/lpk.sqlite`; override with `LPK_DATA_DIR`. Stop the server before running `npm run backup:lpk-db` or `npm run restore:lpk-db -- /path/to/backup.sqlite`.
 
 ## API
 Login/logout/me; CRUD initial program and participant creation/listing; attendance create/list; exam create/list, question authoring and publish; attempt start/submit with automatic scoring; results; dashboard; admin audit list. Mutating authenticated requests require CSRF token. Session cookie is HttpOnly and SameSite=Strict.
