@@ -29,11 +29,11 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  assert.equal((await fetch(base+'/api/programs',{headers:{cookie}})).status,200);
  const secondary=await post('/users',{email:'session-target@example.test',name:'Target Sesi',password:'Strong-Session-Target-2026',role:'instructor'});assert.equal(secondary.status,201);
  const targetLogin=await fetch(base+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'session-target@example.test',password:'Strong-Session-Target-2026'})});assert.equal(targetLogin.status,200);const targetCookie=targetLogin.headers.get('set-cookie').split(';')[0];
- const sessionList=await fetch(base+'/api/sessions',{headers:{cookie}});assert.equal(sessionList.status,200);const sessionItems=(await sessionList.json()).items;const targetSession=sessionItems.find(x=>x.email==='session-target@example.test');assert.ok(targetSession);
- assert.equal((await fetch(base+'/api/sessions',{headers:{cookie:targetCookie}})).status,403,'non-super-admin cannot enumerate sessions');
- assert.equal((await fetch(base+'/api/sessions/'+targetSession.session_id,{method:'DELETE',headers:{cookie,'x-csrf-token':csrf}})).status,200,'super admin can revoke another user session');
+ const sessionList=await fetch(base+'/api/admin/sessions',{headers:{cookie}});assert.equal(sessionList.status,200);const sessionItems=(await sessionList.json()).items;const targetSession=sessionItems.find(x=>x.email==='session-target@example.test');assert.ok(targetSession);
+ assert.equal((await fetch(base+'/api/admin/sessions',{headers:{cookie:targetCookie}})).status,403,'non-super-admin cannot enumerate sessions');
+ assert.equal((await fetch(base+'/api/admin/sessions/+targetSession.session_id,{method:'DELETE',headers:{cookie,'x-csrf-token':csrf}})).status,200,'super admin can revoke another user session');
  assert.equal((await fetch(base+'/api/programs',{headers:{cookie:targetCookie}})).status,401,'revoked session cannot access protected APIs');
- assert.equal((await fetch(base+'/api/sessions/'+sessionItems.find(x=>x.email===env.LPK_ADMIN_EMAIL).session_id,{method:'DELETE',headers:{cookie,'x-csrf-token':csrf}})).status,400,'active admin cannot revoke its own session');
+ assert.equal((await fetch(base+'/api/admin/sessions/+sessionItems.find(x=>x.email===env.LPK_ADMIN_EMAIL).session_id,{method:'DELETE',headers:{cookie,'x-csrf-token':csrf}})).status,400,'active admin cannot revoke its own session');
 
  const pr=await post('/programs',{code:'WEB01',name:'Web Development',durationHours:40});assert.equal(pr.status,201);const program=await pr.json();
  const pa=await post('/participants',{registrationNo:'LPK-0001',name:'Peserta Uji',email:'peserta@example.test',programId:program.id});assert.equal(pa.status,201);const participant=await pa.json();
@@ -110,7 +110,7 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  const submit=await ppost('/attempts/'+attempt.attemptId+'/submit',{answers:[{questionId:attempt.questions[0].id,option:'A'}]});assert.equal(submit.status,200);const result=await submit.json();assert.equal(result.score,100);assert.equal(result.passed,true);
  assert.equal((await fetch(base+'/api/results',{headers:{cookie}})).status,200);
  assert.equal((await fetch(base+'/api/cohorts',{headers:{cookie:pcookie}}).then(r=>r.json()).then(j=>j.items.length)),1);
- assert.equal((await fetch(base+'/api/sessions',{headers:{cookie:pcookie}}).then(r=>r.json()).then(j=>j.items.length)),1);
+ assert.equal((await fetch(base+'/api/admin/sessions',{headers:{cookie:pcookie}}).then(r=>r.json()).then(j=>j.items.length)),1);
  const forgedStart=await ppost('/attempts',{examId:exam.id,participantId:participant.id+999});assert.equal(forgedStart.status,201,'participant identity must come from the authenticated account, not request input');
  const completed=await fetch(base+'/api/participants/'+participant.id+'/status',{method:'PATCH',headers:{'content-type':'application/json','cookie':cookie,'x-csrf-token':csrf},body:JSON.stringify({status:'completed'})});assert.equal(completed.status,200);
  const followup=await post('/alumni/followups',{participantId:participant.id,followupDate:'2026-12-03',employmentStatus:'employed',employerName:'PT Contoh',jobTitle:'Junior Web Developer',industry:'Teknologi',nextFollowupDate:'2027-03-03',notes:'Lulusan telah bekerja'});assert.equal(followup.status,201);
