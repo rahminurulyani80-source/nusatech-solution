@@ -66,3 +66,11 @@ Use synthetic data only. Keep listener on loopback and never expose it directly 
 ## Participant self-service navigation
 - Participant accounts can navigate between their own exam room and results, personal invoices, enrolled-cohort learning materials and assignments, practical competency outcomes, and alumni follow-up history.
 - Administrative forms, finance collection controls, assessor scheduling, and administrator-only reports remain hidden from participant navigation; API authorization remains enforced server-side.
+
+
+## Applicant intake and admission workflow
+- Administrators can register an applicant against an active training program with a unique application number and contact/education details.
+- Admin-only `GET /api/applications` lists applications with their program and linked participant registration number; instructors and participants are denied.
+- Admin-only `POST /api/applications` creates a pending application. Email format and active program are validated.
+- Admin-only `POST /api/applications/:id/decision` moves a pending application to `under_review`, or records a final `accepted` / `rejected` decision. Acceptance requires a unique participant registration number and creates the participant record in the same SQLite transaction; rejection/acceptance is immutable afterward.
+- This first admission slice is staff-entered; a public applicant portal, document uploads/checklists, branch management and configurable selection stages remain outstanding.
