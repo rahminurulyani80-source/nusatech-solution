@@ -10,7 +10,7 @@ A local-first management system for Lembaga Pelatihan Kerja (LPK), built with No
 - Programs, participants and participant accounts, cohorts, enrollment, instructors, session scheduling and session-based attendance.
 - MCQ exam authoring and publishing, timed attempts, server-side expiry, scoring, results and participant/program eligibility checks.
 - Learning materials, cohort assignments, participant submissions, instructor/admin grading and feedback.
-- Competency units, cohort assessor assignment, practical assessment scheduling/evaluation and participant-scoped outcomes.
+- Competency units, cohort assessor assignment, configurable competency rubric criteria, weighted rubric-based practical scoring, assessor feedback and participant-scoped outcomes.
 - Certificate issue, public verification and revocation.
 - Invoices, partial/full payment capture, overpayment protection, printable invoices/receipts, finance reconciliation and CSV export.
 - Alumni follow-up, operational reports and audit logging.
