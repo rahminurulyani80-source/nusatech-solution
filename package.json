@@ -24,5 +24,8 @@
     "test:lpk": "node --experimental-sqlite --test apps/lpk-management/tests/*.test.mjs",
     "backup:lpk-db": "node --experimental-sqlite apps/lpk-management/scripts/backup-db.mjs",
     "restore:lpk-db": "node --experimental-sqlite apps/lpk-management/scripts/restore-db.mjs"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4"
   }
 }
