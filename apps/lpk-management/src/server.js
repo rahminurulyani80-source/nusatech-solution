@@ -22,6 +22,31 @@ const server=http.createServer(async(req,res)=>{try{
  if(req.method==='GET'&&url.pathname==='/api/health')return send(res,200,{ok:true,app:'LPK Management'});
  if(req.method==='GET'&&url.pathname.startsWith('/api/certificates/verify/')){const no=decodeURIComponent(url.pathname.split('/').pop());const cert=db.prepare('SELECT c.certificate_no,c.issued_at,c.status,p.name participant_name,pr.name program_name FROM certificates c JOIN participants p ON p.id=c.participant_id LEFT JOIN programs pr ON pr.id=c.program_id WHERE c.certificate_no=?').get(no);return cert?send(res,200,{valid:cert.status==='valid',certificate:cert}):send(res,404,{valid:false,error:'Sertifikat tidak ditemukan'});}
  if(req.method==='GET'&&url.pathname==='/')return staticFile(res);
+ if(req.method==='GET'&&url.pathname==='/apply'){
+  const p=resolve(ROOT,'public/apply.html');
+  res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','content-security-policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"});return res.end(readFileSync(p));
+ }
+ if(req.method==='GET'&&url.pathname==='/api/public/programs'){
+  return send(res,200,{items:db.prepare('SELECT id,code,name,duration_hours FROM programs WHERE active=1 ORDER BY name').all()});
+ }
+ if(req.method==='POST'&&url.pathname==='/api/public/applications'){
+  const b=await body(req),ip=req.socket.remoteAddress||'unknown',attemptKey=hash('public-application|'+ip),now=new Date();
+  const throttle=db.prepare('SELECT * FROM login_attempts WHERE attempt_key=?').get(attemptKey);
+  if(throttle?.locked_until&&Date.parse(throttle.locked_until)>now.getTime())return send(res,429,{error:'Terlalu banyak pendaftaran dari jaringan ini. Silakan coba lagi 15 menit.'});
+  const sameWindow=throttle&&now.getTime()-Date.parse(throttle.window_started_at)<15*60*1000;
+  const failures=sameWindow?throttle.failures+1:1,windowStart=sameWindow?throttle.window_started_at:now.toISOString();
+  const locked=failures>=5?new Date(now.getTime()+15*60*1000).toISOString():null;
+  db.prepare('INSERT INTO login_attempts(attempt_key,failures,window_started_at,locked_until) VALUES(?,?,?,?) ON CONFLICT(attempt_key) DO UPDATE SET failures=excluded.failures,window_started_at=excluded.window_started_at,locked_until=excluded.locked_until').run(attemptKey,failures,windowStart,locked);
+  if(locked)return send(res,429,{error:'Terlalu banyak pendaftaran dari jaringan ini. Silakan coba lagi 15 menit.'});
+  const name=String(b.applicantName||'').trim(),email=String(b.email||'').trim(),phone=String(b.phone||'').trim(),programId=Number(b.programId);
+  if(String(b.website||'').trim())return send(res,400,{error:'Permintaan tidak valid'});
+  if(b.consent!==true)return send(res,400,{error:'Persetujuan pemrosesan data wajib diberikan'});
+  if(name.length<2||name.length>160||!/^[-+() 0-9]{8,24}$/.test(phone)||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||!Number.isSafeInteger(programId)||!db.prepare('SELECT id FROM programs WHERE id=? AND active=1').get(programId))return send(res,400,{error:'Nama, email, nomor telepon, dan program aktif wajib diisi dengan benar'});
+  const applicationNo='WEB-'+new Date().toISOString().slice(0,10).replace(/-/g,'')+'-'+randomBytes(4).toString('hex').toUpperCase();
+  const result=db.prepare('INSERT INTO applications(application_no,applicant_name,email,phone,program_id,education,address,notes) VALUES(?,?,?,?,?,?,?,?)').run(applicationNo,name,email,phone,programId,String(b.education||'').trim().slice(0,80),String(b.address||'').trim().slice(0,500),'Dikirim melalui portal pendaftaran publik');
+  return send(res,201,{ok:true,applicationNo,status:'pending',message:'Pendaftaran diterima. Simpan nomor pendaftaran untuk komunikasi dengan LPK.'});
+ }
+
  if(req.method==='POST'&&url.pathname==='/api/login'){
   const b=await body(req),email=String(b.email||'').trim(),attemptKey=hash(email.toLowerCase()+'|'+(req.socket.remoteAddress||'unknown')),now=new Date(),record=db.prepare('SELECT * FROM login_attempts WHERE attempt_key=?').get(attemptKey);
   if(record?.locked_until&&Date.parse(record.locked_until)>now.getTime())return send(res,429,{error:'Terlalu banyak percobaan login. Coba lagi 15 menit.'});
