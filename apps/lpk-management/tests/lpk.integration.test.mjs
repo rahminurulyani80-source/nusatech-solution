@@ -29,6 +29,17 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  assert.equal((await fetch(base+'/api/programs',{headers:{cookie}})).status,200);
  const pr=await post('/programs',{code:'WEB01',name:'Web Development',durationHours:40});assert.equal(pr.status,201);const program=await pr.json();
  const pa=await post('/participants',{registrationNo:'LPK-0001',name:'Peserta Uji',email:'peserta@example.test',programId:program.id});assert.equal(pa.status,201);const participant=await pa.json();
+ const appCreate=await post('/applications',{applicationNo:'APP-2026-0001',applicantName:'Calon Peserta',email:'calon@example.test',phone:'08123456789',programId:program.id,education:'SMA',address:'Klaten'});assert.equal(appCreate.status,201);const application=await appCreate.json();
+ assert.equal((await fetch(base+'/api/applications',{headers:{cookie:icookie}})).status,403,'instructors cannot view admissions');
+ assert.equal((await post('/applications/'+application.id+'/decision',{decision:'accepted'})).status,400,'acceptance requires a unique participant registration number');
+ const accepted=await post('/applications/'+application.id+'/decision',{decision:'accepted',registrationNo:'LPK-ADM-0001',note:'Dokumen diverifikasi'});assert.equal(accepted.status,200);const acceptedData=await accepted.json();assert.equal(acceptedData.status,'accepted');
+ const acceptedList=await fetch(base+'/api/applications',{headers:{cookie}}).then(r=>r.json());const acceptedRow=acceptedList.items.find(x=>x.id===application.id);assert.equal(acceptedRow.status,'accepted');assert.equal(acceptedRow.participant_id,acceptedData.participantId);
+ assert.equal((await post('/applications/'+application.id+'/decision',{decision:'rejected',note:'ubah keputusan'})).status,409,'final admission decision is immutable');
+ const rejectedApp=await post('/applications',{applicationNo:'APP-2026-0002',applicantName:'Pemohon Ditolak',programId:program.id});assert.equal(rejectedApp.status,201);const rejectedId=(await rejectedApp.json()).id;
+ assert.equal((await post('/applications/'+rejectedId+'/decision',{decision:'rejected',note:'Kuota penuh'})).status,200);
+ assert.equal((await post('/applications/'+rejectedId+'/decision',{decision:'accepted',registrationNo:'LPK-ADM-0002'})).status,409,'rejected application cannot later be accepted');
+ assert.equal((await post('/applications',{applicationNo:'APP-BAD',applicantName:'Email Invalid',email:'not-an-email',programId:program.id})).status,400);
+
  const co=await post('/cohorts',{programId:program.id,code:'WEB-BATCH-1',name:'Batch Web 1',startDate:'2026-12-01',endDate:'2027-01-01'});assert.equal(co.status,201);const cohort=await co.json();
  assert.equal((await post('/cohorts/'+cohort.id+'/enroll',{participantId:participant.id})).status,201);
  const instructor=await post('/users',{email:'instructor@example.test',name:'Instruktur Uji',password:'Strong-Instructor-Password-2026',role:'instructor'});assert.equal(instructor.status,201);const instructorUser=await instructor.json();
