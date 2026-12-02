@@ -19,3 +19,13 @@ test('LPK dashboard inline JavaScript parses',()=>{
  assert.ok(scriptStart>=0&&scriptEnd>scriptStart,'inline application script should exist');
  assert.doesNotThrow(()=>new Script(applicationScript),'inline application script should parse');
 });
+
+test('admissions dashboard exposes staff intake, requirements and document review controls',()=>{
+ assert.match(html,/data-tab="admissions"/);
+ assert.match(html,/id="admissionRequirementForm"/);
+ assert.match(html,/id="applicationForm"/);
+ assert.match(applicationScript,/applicationDocumentForm/);
+ assert.match(applicationScript,/verifyAdmissionDoc/);
+ assert.match(applicationScript,/acceptApplication/);
+ assert.match(applicationScript,/data-tab="admissions"/);
+});
