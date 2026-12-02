@@ -3,7 +3,7 @@ import QRCode from 'qrcode';
 import {readFileSync,writeFileSync,mkdirSync,existsSync,unlinkSync} from 'node:fs';
 import {dirname,resolve,extname} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {randomBytes,createHash,scryptSync,timingSafeEqual,randomUUID} from 'node:crypto';
+import {randomBytes,randomInt,createHash,scryptSync,timingSafeEqual,randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {DatabaseSync} from 'node:sqlite';
 const ROOT=resolve(dirname(fileURLToPath(import.meta.url)),'..'),DATA=resolve(process.env.LPK_DATA_DIR||resolve(ROOT,'../../var/lpk'));
@@ -18,6 +18,10 @@ const initialPublicUrl=process.env.LPK_PUBLIC_URL||'http://127.0.0.1:'+Number(pr
 const setting=k=>db.prepare('SELECT setting_value FROM app_settings WHERE setting_key=?').get(k)?.setting_value||'';
 const HOST=process.env.LPK_HOST||'127.0.0.1',PORT=Number(process.env.LPK_PORT||8789),COOKIE='lpk_session',DAY=86400000,PRIVACY_VERSION='LPK-PRIVACY-2026-12-03-v1';if(!['http:','https:'].includes(new URL(setting('public_url')).protocol))throw Error('LPK_PUBLIC_URL must use HTTP or HTTPS');
 const hash=s=>createHash('sha256').update(s).digest('hex');
+db.exec("CREATE TABLE IF NOT EXISTS applicant_verifications (id TEXT PRIMARY KEY,email TEXT NOT NULL,phone TEXT NOT NULL,email_code_hash TEXT NOT NULL,phone_code_hash TEXT NOT NULL,email_expires_at TEXT NOT NULL,phone_expires_at TEXT NOT NULL,verified_email_at TEXT,verified_phone_at TEXT,attempts INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+const otpHash=(id,channel,code)=>hash(id+'|'+channel+'|'+code+'|'+(process.env.LPK_OTP_PEPPER||''));
+const deliverApplicantOtp=async(channel,destination,code)=>{const endpoint=process.env[channel==='email'?'LPK_EMAIL_OTP_WEBHOOK':'LPK_SMS_OTP_WEBHOOK'],secret=process.env.LPK_OTP_WEBHOOK_TOKEN;if(!endpoint||!secret)return false;try{const response=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+secret},body:JSON.stringify({to:destination,code,expiresInSeconds:600,template:'lpk-applicant-verification'}),signal:AbortSignal.timeout(10000)});return response.ok;}catch{return false;}};
+
 // Fail closed: documents remain unverified unless ClamAV explicitly returns clean (exit 0).
 const scanPrivateDocument=file=>{try{execFileSync(process.env.LPK_CLAMSCAN_PATH||'clamscan',['--no-summary',file],{timeout:15000,stdio:['ignore','pipe','pipe'],maxBuffer:1024*1024});return 'clean';}catch(err){if(err?.status===1)return 'infected';return 'not_scanned';}};
 const publicUrl=()=>new URL(setting('public_url'));
@@ -47,6 +51,30 @@ const server=http.createServer(async(req,res)=>{try{
  if(req.method==='GET'&&url.pathname==='/api/public/programs'){
   return send(res,200,{items:db.prepare('SELECT id,code,name,duration_hours FROM programs WHERE active=1 ORDER BY name').all()});
  }
+
+ if(req.method==='POST'&&url.pathname==='/api/public/verification/request'){
+  const b=await body(req),email=String(b.email||'').trim().toLowerCase(),phone=String(b.phone||'').replace(/[^+0-9]/g,'');
+  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||!/^\\+?[0-9]{8,15}$/.test(phone))return send(res,400,{error:'Email dan nomor telepon tidak valid'});
+  const recent=db.prepare("SELECT created_at FROM applicant_verifications WHERE email=? OR phone=? ORDER BY created_at DESC LIMIT 1").get(email,phone);
+  if(recent&&Date.now()-Date.parse(recent.created_at)<60000)return send(res,429,{error:'Tunggu 60 detik sebelum meminta kode baru'});
+  const id=randomUUID(),emailCode=String(randomInt(100000,999999)),phoneCode=String(randomInt(100000,999999)),expires=new Date(Date.now()+600000).toISOString();
+  const emailSent=await deliverApplicantOtp('email',email,emailCode),phoneSent=await deliverApplicantOtp('phone',phone,phoneCode);
+  if(!emailSent||!phoneSent)return send(res,503,{error:'Layanan verifikasi belum tersedia. Pendaftaran belum dibuat.'});
+  db.prepare('INSERT INTO applicant_verifications(id,email,phone,email_code_hash,phone_code_hash,email_expires_at,phone_expires_at) VALUES(?,?,?,?,?,?,?)').run(id,email,phone,otpHash(id,'email',emailCode),otpHash(id,'phone',phoneCode),expires,expires);
+  return send(res,201,{verificationId:id,message:'Kode verifikasi dikirim ke email dan nomor telepon.',expiresInSeconds:600});
+ }
+ if(req.method==='POST'&&url.pathname==='/api/public/verification/confirm'){
+  const b=await body(req),id=String(b.verificationId||''),channel=String(b.channel||''),code=String(b.code||'');
+  if(!/^[a-f0-9-]{36}$/.test(id)||!['email','phone'].includes(channel)||!/^\\d{6}$/.test(code))return send(res,400,{error:'Data verifikasi tidak valid'});
+  const row=db.prepare('SELECT * FROM applicant_verifications WHERE id=?').get(id);if(!row)return send(res,400,{error:'Kode tidak valid atau kedaluwarsa'});
+  if(row.attempts>=5)return send(res,429,{error:'Batas percobaan tercapai; minta kode baru'});
+  const verifiedAt=channel==='email'?row.verified_email_at:row.verified_phone_at,expires=channel==='email'?row.email_expires_at:row.phone_expires_at,expected=channel==='email'?row.email_code_hash:row.phone_code_hash;
+  if(verifiedAt)return send(res,200,{ok:true,channel,verified:true});
+  if(Date.now()>Date.parse(expires)||otpHash(id,channel,code)!==expected){db.prepare('UPDATE applicant_verifications SET attempts=attempts+1 WHERE id=?').run(id);return send(res,400,{error:'Kode tidak valid atau kedaluwarsa'});}
+  db.prepare('UPDATE applicant_verifications SET '+(channel==='email'?'verified_email_at':'verified_phone_at')+'=CURRENT_TIMESTAMP WHERE id=?').run(id);
+  const updated=db.prepare('SELECT verified_email_at,verified_phone_at FROM applicant_verifications WHERE id=?').get(id);
+  return send(res,200,{ok:true,channel,verified:true,complete:Boolean(updated.verified_email_at&&updated.verified_phone_at)});
+ }
  if(req.method==='POST'&&url.pathname==='/api/public/applications'){
   const b=await body(req),ip=req.socket.remoteAddress||'unknown',attemptKey=hash('public-application|'+ip),now=new Date();
   const throttle=db.prepare('SELECT * FROM login_attempts WHERE attempt_key=?').get(attemptKey);
@@ -60,6 +88,9 @@ const server=http.createServer(async(req,res)=>{try{
   if(String(b.website||'').trim())return send(res,400,{error:'Permintaan tidak valid'});
   if(b.consent!==true)return send(res,400,{error:'Persetujuan pemrosesan data wajib diberikan'});
   if(name.length<2||name.length>160||!/^[-+() 0-9]{8,24}$/.test(phone)||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!Number.isSafeInteger(programId)||!db.prepare('SELECT id FROM programs WHERE id=? AND active=1').get(programId))return send(res,400,{error:'Nama, email, nomor telepon, dan program aktif wajib diisi dengan benar'});
+  const verificationId=String(b.verificationId||''),verified=db.prepare("SELECT id FROM applicant_verifications WHERE id=? AND email=? AND phone=? AND verified_email_at IS NOT NULL AND verified_phone_at IS NOT NULL AND datetime(created_at)>=datetime('now','-24 hours')").get(verificationId,email.toLowerCase(),phone.replace(/[^+0-9]/g,''));
+  if(!verified)return send(res,403,{error:'Verifikasi email dan nomor telepon wajib diselesaikan sebelum pendaftaran'});
+
   const applicationNo='WEB-'+new Date().toISOString().slice(0,10).replace(/-/g,'')+'-'+randomBytes(4).toString('hex').toUpperCase();
   const result=db.prepare('INSERT INTO applications(application_no,applicant_name,email,phone,program_id,education,address,notes,consent_at,consent_version) VALUES(?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP,?)').run(applicationNo,name,email,phone,programId,String(b.education||'').trim().slice(0,80),String(b.address||'').trim().slice(0,500),'Dikirim melalui portal pendaftaran publik',PRIVACY_VERSION);
   return send(res,201,{ok:true,applicationNo,status:'pending',message:'Pendaftaran diterima. Simpan nomor pendaftaran untuk komunikasi dengan LPK.'});
