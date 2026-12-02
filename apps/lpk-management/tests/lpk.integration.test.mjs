@@ -43,7 +43,11 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  const learnerLogin=await fetch(base+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'learner@example.test',password:'Strong-Test-Password-2026'})});assert.equal(learnerLogin.status,200);
  const pl=await learnerLogin.json(),pcookie=learnerLogin.headers.get('set-cookie').split(';')[0];
  const ppost=(path,data)=>fetch(base+'/api'+path,{method:'POST',headers:{'content-type':'application/json','cookie':pcookie,'x-csrf-token':pl.csrfToken},body:JSON.stringify(data)});
+ assert.equal((await ipost('/attempts',{examId:exam.id,participantId:participant.id})).status,403,'instructors must not impersonate participants in exams');
  const start=await ppost('/attempts',{examId:exam.id,participantId:participant.id});assert.equal(start.status,201);const attempt=await start.json();assert.equal((await ppost('/attempts',{examId:exam.id,participantId:participant.id})).status,409);
+ assert.equal((await ipost('/attempts/'+attempt.attemptId+'/submit',{answers:[{questionId:attempt.questions[0].id,option:'A'}]})).status,403,'instructors must not submit participant attempts');
+ assert.equal((await ppost('/attempts/'+attempt.attemptId+'/submit',{answers:[{questionId:attempt.questions[0].id,option:'X'}]})).status,400,'invalid answer options are rejected');
+ assert.equal((await ppost('/attempts/'+attempt.attemptId+'/submit',{answers:[{questionId:attempt.questions[0].id,option:'A'},{questionId:attempt.questions[0].id,option:'A'}]})).status,400,'duplicate question answers are rejected');
  const submit=await ppost('/attempts/'+attempt.attemptId+'/submit',{answers:[{questionId:attempt.questions[0].id,option:'A'}]});assert.equal(submit.status,200);const result=await submit.json();assert.equal(result.score,100);assert.equal(result.passed,true);
  assert.equal((await fetch(base+'/api/results',{headers:{cookie}})).status,200);
  assert.equal((await fetch(base+'/api/cohorts',{headers:{cookie:pcookie}}).then(r=>r.json()).then(j=>j.items.length)),1);
