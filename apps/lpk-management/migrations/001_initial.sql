@@ -18,3 +18,7 @@ CREATE INDEX IF NOT EXISTS idx_attendance_date ON attendance(class_date);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_attendance_person_date_session ON attendance(participant_id,class_date,COALESCE(session_id,0));
 CREATE INDEX IF NOT EXISTS idx_questions_exam ON questions(exam_id,position);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_attempt_one_active ON attempts(exam_id,participant_id) WHERE submitted_at IS NULL;
+CREATE TABLE IF NOT EXISTS invoices(id INTEGER PRIMARY KEY,invoice_no TEXT NOT NULL UNIQUE,participant_id INTEGER NOT NULL REFERENCES participants(id),description TEXT NOT NULL,amount INTEGER NOT NULL CHECK(amount>0),due_date TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','partial','paid','cancelled')),created_by INTEGER REFERENCES users(id),created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS idx_invoices_participant ON invoices(participant_id,status);
+CREATE TABLE IF NOT EXISTS payments(id INTEGER PRIMARY KEY,invoice_id INTEGER NOT NULL REFERENCES invoices(id),amount INTEGER NOT NULL CHECK(amount>0),payment_date TEXT NOT NULL,reference TEXT NOT NULL DEFAULT '',received_by INTEGER REFERENCES users(id),created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS idx_payments_invoice ON payments(invoice_id);
