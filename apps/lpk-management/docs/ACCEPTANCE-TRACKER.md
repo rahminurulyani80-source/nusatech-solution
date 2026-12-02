@@ -22,7 +22,8 @@ This tracker separates implemented capabilities from release acceptance. A green
 - [x] ClamAV adapter, fail-closed document quarantine and EICAR stub-based test coverage; real host scanner acceptance remains outstanding.
 - [x] Finance Officer least-privilege implementation and scholarship/discount ledger rules with mandatory reason.
 - [x] Institutional identity settings support HTTPS public URL, logo and signature uploads; official identity remains pending and must not be fabricated.
-- [x] Latest verified LPK CI run #490 (GitHub Actions run ID 46995824906): SUCCESS. The job completed Node syntax checks for `src/server.js` and `scripts/bootstrap-admin.mjs`, then `npm run test:lpk` successfully. The preceding acceptance baseline reported 14 tests passed / 0 failed; retain the actual run logs as evidence for any expanded test-count claim.
+- [x] Role authorization audit baseline documented in [AUTHORIZATION-MATRIX.md](AUTHORIZATION-MATRIX.md); documentation is not proof that the matrix has passed.
+- [x] Latest verified LPK CI run #490 (GitHub Actions run ID 46995824906): SUCCESS. The job completed Node syntax checks for `src/server.js` and `scripts/bootstrap-admin.mjs`, then `npm run test:lpk` successfully. The preceding acceptance baseline reported 14 tests passed / 0 failed; retain actual run logs as evidence for any expanded test-count claim.
 
 ## Outstanding release gates
 
@@ -35,11 +36,17 @@ This tracker separates implemented capabilities from release acceptance. A green
 | Exams | Question-bank lifecycle, timer/replay boundary tests, essay moderation and remedial/retake acceptance | PARTIAL |
 | Practical assessment | Evidence attachment upload/storage/review lifecycle, assessor calibration and rubric boundary/consistency tests | PARTIAL — EVIDENCE ATTACHMENTS NOT ACCEPTED |
 | Finance | Broader finance audit, refund/void/adjustment boundaries and role isolation acceptance | PARTIAL |
-| Authorization/security | Full role × object × action matrix, IDOR tests, rate limits, security headers, privacy and accessibility review | NOT DONE |
+| Authorization/security | Full role × object × action matrix, IDOR tests, rate limits, security headers, privacy and accessibility review | NOT DONE — AUDIT BASELINE ONLY |
 | Browser E2E | Registration → admission → learning → attendance → exams → practical assessment → payment → certificate journey | NOT DONE |
 | Operations | Clean-clone installation, migration rollback, backup integrity, restore drill and documented recovery evidence | NOT DONE |
 | Production | HTTPS/reverse-proxy configuration, secrets, monitoring and operational runbook | NOT DONE |
 | Official identity | Approved institution name/address, public HTTPS URL, logo, authorized signatory/seal and certificate wording | WAITING FOR OFFICIAL APPROVAL |
+
+## Security findings to close
+
+1. The assessor rubric-read route currently checks the assessor role but does not visibly constrain the competency unit to a cohort assigned to that assessor. Add object-scope enforcement and IDOR tests before release.
+2. Practical-assessment evidence attachment lifecycle is not implemented/accepted end-to-end. Require private storage, content validation, malware scan fail-closed behavior, assignment-scoped assessor access, participant ownership checks and audit events.
+3. Apply the complete allow/deny and cross-object tests in [AUTHORIZATION-MATRIX.md](AUTHORIZATION-MATRIX.md). Do not mark the matrix complete based on documentation alone.
 
 ## Mandatory safety and release rules
 
@@ -52,9 +59,9 @@ This tracker separates implemented capabilities from release acceptance. A green
 
 ## Next implementation order
 
-1. Implement practical-assessment evidence attachments end-to-end (private storage, validation, authorization, audit trail, assessor review) and add integration tests.
-2. Complete question-bank lifecycle and exam timer/replay boundary acceptance.
-3. Complete the role × object × action authorization matrix and IDOR/security tests.
+1. Add and test private practical-assessment evidence attachments, including file validation, scanning, ownership and assessor authorization.
+2. Fix assessor rubric-read object scope and add cross-cohort IDOR regression tests.
+3. Complete question-bank lifecycle and exam timer/replay boundary acceptance.
 4. Finish private-document preview/retention/privacy controls and broader finance audit.
 5. Add browser E2E for the complete applicant-to-certificate journey.
 6. Run real email/SMS provider acceptance and real ClamAV host acceptance when deployment credentials and target host are available.
