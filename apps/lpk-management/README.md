@@ -74,3 +74,11 @@ Use synthetic data only. Keep listener on loopback and never expose it directly 
 - Admin-only `POST /api/applications` creates a pending application. Email format and active program are validated.
 - Admin-only `POST /api/applications/:id/decision` moves a pending application to `under_review`, or records a final `accepted` / `rejected` decision. Acceptance requires a unique participant registration number and creates the participant record in the same SQLite transaction; rejection/acceptance is immutable afterward.
 - This first admission slice is staff-entered; a public applicant portal, document uploads/checklists, branch management and configurable selection stages remain outstanding.
+
+
+## Admission document checklist and review
+- Admins define active document requirements per training program through `POST /api/application-document-requirements`; list them with `GET /api/application-document-requirements?programId=...`.
+- Admins record submitted document metadata per application using `POST /api/applications/:id/documents`; the document requirement must belong to the application's program.
+- Admins review document metadata with `PATCH /api/application-documents/:id/status`, using `received`, `verified`, or `rejected`. Review note, reviewer and timestamp are retained.
+- An application cannot be accepted while any active required document is not verified; the API returns HTTP 422 and the missing document titles.
+- This slice stores file name and private storage reference only; it does not upload, scan, preview, or serve file bytes. A production document storage adapter, malware scanning, retention/privacy controls and public applicant portal are still required.
