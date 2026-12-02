@@ -22,3 +22,10 @@ CREATE TABLE IF NOT EXISTS invoices(id INTEGER PRIMARY KEY,invoice_no TEXT NOT N
 CREATE INDEX IF NOT EXISTS idx_invoices_participant ON invoices(participant_id,status);
 CREATE TABLE IF NOT EXISTS payments(id INTEGER PRIMARY KEY,invoice_id INTEGER NOT NULL REFERENCES invoices(id),amount INTEGER NOT NULL CHECK(amount>0),payment_date TEXT NOT NULL,reference TEXT NOT NULL DEFAULT '',received_by INTEGER REFERENCES users(id),created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
 CREATE INDEX IF NOT EXISTS idx_payments_invoice ON payments(invoice_id);
+
+CREATE TABLE IF NOT EXISTS learning_materials(id INTEGER PRIMARY KEY,cohort_id INTEGER NOT NULL REFERENCES cohorts(id) ON DELETE CASCADE,title TEXT NOT NULL,content TEXT NOT NULL DEFAULT '',resource_url TEXT NOT NULL DEFAULT '',created_by INTEGER REFERENCES users(id),created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS idx_learning_materials_cohort ON learning_materials(cohort_id,created_at);
+CREATE TABLE IF NOT EXISTS assignments(id INTEGER PRIMARY KEY,cohort_id INTEGER NOT NULL REFERENCES cohorts(id) ON DELETE CASCADE,title TEXT NOT NULL,instructions TEXT NOT NULL,due_date TEXT NOT NULL,max_score REAL NOT NULL DEFAULT 100 CHECK(max_score>0),created_by INTEGER REFERENCES users(id),created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS idx_assignments_cohort ON assignments(cohort_id,due_date);
+CREATE TABLE IF NOT EXISTS assignment_submissions(id INTEGER PRIMARY KEY,assignment_id INTEGER NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,participant_id INTEGER NOT NULL REFERENCES participants(id) ON DELETE CASCADE,submission_text TEXT NOT NULL,submitted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,score REAL,feedback TEXT NOT NULL DEFAULT '',graded_by INTEGER REFERENCES users(id),graded_at TEXT,status TEXT NOT NULL DEFAULT 'submitted' CHECK(status IN ('submitted','graded')),UNIQUE(assignment_id,participant_id));
+CREATE INDEX IF NOT EXISTS idx_assignment_submissions_participant ON assignment_submissions(participant_id,status);
