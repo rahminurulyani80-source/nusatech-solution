@@ -34,3 +34,13 @@ Use synthetic data only. Keep listener on loopback and never expose it directly 
 - Admin-only `GET /api/reports/finance.csv?from=YYYY-MM-DD&to=YYYY-MM-DD` exports the invoice reconciliation rows as UTF-8 CSV for spreadsheet review.
 - The dashboard's finance panel provides date filters, summary totals, detailed invoice rows and a CSV download link. Participants and instructors cannot access these endpoints.
 - The overdue figures are based on unpaid balances among invoices created in the selected range whose due date is earlier than the report end date. This is an operational reconciliation aid, not a replacement for formal accounting review.
+
+
+## Learning materials and assignments
+- Admins and instructors assigned to a cohort can publish learning materials with written content and an optional HTTP/HTTPS resource link.
+- Admins and assigned instructors can create cohort assignments with instructions, due date and maximum score.
+- Participants see materials and assignments only for cohorts in which their authenticated participant record is enrolled.
+- Participants submit written responses; an ungraded submission can be updated, but a graded submission is locked against resubmission.
+- Admins and instructors assigned to the cohort can review submissions, enter a score within the assignment's maximum and save feedback.
+- `GET /api/materials`, `POST /api/materials`, `GET /api/assignments`, `POST /api/assignments`, `POST /api/assignments/:id/submissions`, `GET /api/submissions`, and `POST /api/submissions/:id/grade` implement the workflow with role/cohort checks.
+- Uploaded files, rich-content authoring, rubrics, late-submission policy and assessor competency workflows remain out of scope for this iteration.
