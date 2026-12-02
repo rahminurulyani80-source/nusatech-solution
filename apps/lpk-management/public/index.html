@@ -146,7 +146,7 @@ $('statusForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData
 bind('cohortForm','/cohorts',['programId','code','name','startDate','endDate']);
 $('enrollForm').onsubmit=async ev=>{ev.preventDefault();try{const f=new FormData(ev.target);await api('/cohorts/'+f.get('cohortId')+'/enroll','POST',{participantId:f.get('participantId')});await refresh()}catch(e){alert(e.message)}};
 bind('sessionForm','/sessions',['cohortId','title','startsAt','endsAt','instructorUserId','location']);
-bind('certificateForm','/certificates',['participantId','certificateNo']);
+bind('certificateForm','/certificates',['participantId','certificateNo','expiresOn']);
 bind('invoiceForm','/invoices',['participantId','invoiceNo','description','amount','dueDate']);
 bind('materialForm','/materials',['cohortId','title','content','resourceUrl']);
 bind('assignmentForm','/assignments',['cohortId','title','instructions','dueDate','maxScore']);
