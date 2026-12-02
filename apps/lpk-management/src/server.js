@@ -324,7 +324,7 @@ const server=http.createServer(async(req,res)=>{try{
   return send(res,200,{from,to,summary,items:rows});
  }
  if(req.method==='GET'&&url.pathname==='/api/invoices'){
-  if(!admin(u)&&u.role!=='participant')return send(res,403,{error:'Forbidden'});
+  if(!finance(u)&&u.role!=='participant')return send(res,403,{error:'Forbidden'});
   const sql="SELECT i.id,i.invoice_no,i.participant_id,p.registration_no,p.name participant_name,i.description,i.amount,i.due_date,i.status,i.created_at,COALESCE((SELECT SUM(pm.amount) FROM payments pm WHERE pm.invoice_id=i.id),0) paid_amount FROM invoices i JOIN participants p ON p.id=i.participant_id";
   const items=u.role==='participant'?db.prepare(sql+' WHERE i.participant_id=? ORDER BY i.id DESC').all(u.participant_id||-1):db.prepare(sql+' ORDER BY i.id DESC').all();
   return send(res,200,{items});
