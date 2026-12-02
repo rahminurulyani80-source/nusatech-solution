@@ -46,6 +46,18 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  const learnerLogin=await fetch(base+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'learner@example.test',password:'Strong-Test-Password-2026'})});assert.equal(learnerLogin.status,200);
  const pl=await learnerLogin.json(),pcookie=learnerLogin.headers.get('set-cookie').split(';')[0];
  const ppost=(path,data)=>fetch(base+'/api'+path,{method:'POST',headers:{'content-type':'application/json','cookie':pcookie,'x-csrf-token':pl.csrfToken},body:JSON.stringify(data)});
+ const material=await post('/materials',{cohortId:cohort.id,title:'Modul HTML',content:'Belajar struktur dokumen HTML',resourceUrl:'https://example.test/modul'});assert.equal(material.status,201);
+ const assignment=await post('/assignments',{cohortId:cohort.id,title:'Praktik HTML',instructions:'Buat halaman profil sederhana.',dueDate:'2026-12-31',maxScore:100});assert.equal(assignment.status,201);const assignmentData=await assignment.json();
+ assert.equal((await ipost('/materials',{cohortId:cohort.id,title:'Materi instruktur',content:'Catatan sesi'})).status,201,'assigned instructor can publish cohort materials');
+ assert.equal((await ipost('/assignments',{cohortId:cohort.id,title:'Tugas instruktur',instructions:'Kumpulkan latihan.',dueDate:'2026-12-30',maxScore:50})).status,201,'assigned instructor can create cohort assignments');
+ const learnerMaterials=await fetch(base+'/api/materials',{headers:{cookie:pcookie}}).then(r=>r.json());assert.equal(learnerMaterials.items.length,2);
+ const learnerAssignments=await fetch(base+'/api/assignments',{headers:{cookie:pcookie}}).then(r=>r.json());assert.equal(learnerAssignments.items.length,2);
+ const submission=await ppost('/assignments/'+assignmentData.id+'/submissions',{submissionText:'<html><body>Profil</body></html>'});assert.equal(submission.status,201);
+ const submitted=await fetch(base+'/api/submissions',{headers:{cookie:pcookie}}).then(r=>r.json());assert.equal(submitted.items.length,1);const submissionId=submitted.items[0].id;
+ assert.equal((await ppost('/submissions/'+submissionId+'/grade',{score:90,feedback:'Bagus'})).status,403,'participants cannot grade submissions');
+ assert.equal((await ipost('/submissions/'+submissionId+'/grade',{score:90,feedback:'Bagus'})).status,200,'assigned instructor can grade');
+ const graded=await fetch(base+'/api/submissions',{headers:{cookie:pcookie}}).then(r=>r.json());assert.equal(graded.items[0].score,90);assert.equal(graded.items[0].status,'graded');
+ assert.equal((await ppost('/assignments/'+assignmentData.id+'/submissions',{submissionText:'Perbaikan'})).status,409,'graded assignment cannot be resubmitted');
  assert.equal((await ipost('/attempts',{examId:exam.id,participantId:participant.id})).status,403,'instructors must not impersonate participants in exams');
  const start=await ppost('/attempts',{examId:exam.id,participantId:participant.id});assert.equal(start.status,201);const attempt=await start.json();assert.equal((await ppost('/attempts',{examId:exam.id,participantId:participant.id})).status,409);
  assert.equal((await ipost('/attempts/'+attempt.attemptId+'/submit',{answers:[{questionId:attempt.questions[0].id,option:'A'}]})).status,403,'instructors must not submit participant attempts');
