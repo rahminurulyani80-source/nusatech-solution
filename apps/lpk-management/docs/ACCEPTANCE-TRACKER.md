@@ -18,7 +18,7 @@ This tracker separates implemented capabilities from release acceptance. A green
 - [x] Invoices, partial/full payments, receipts and finance reconciliation.
 - [x] Public application form, consent capture, admission decisions and private document storage/download controls.
 - [x] Institutional identity settings exist; official identity remains pending and must not be fabricated.
-- [x] Latest verified LPK CI run #454 successful: server syntax checks and 13 LPK tests passed (including applicant OTP, application-status privacy, ClamAV clean/EICAR, finance-officer workflows, password recovery, and UI JavaScript parsing).
+- [x] Latest verified LPK CI run #470 successful: server syntax checks and 14 LPK tests passed (including OTP, status privacy, ClamAV clean/EICAR, finance officer, password recovery, exam retake limits/delay, and UI parsing).
 
 ## Outstanding release gates
 
@@ -28,7 +28,7 @@ This tracker separates implemented capabilities from release acceptance. A green
 | Application tracking | Applicant status lookup requires application number + matching email + phone; generic mismatch response and IP throttling | IMPLEMENTED — E2E ACCEPTANCE PENDING |
 | Malware scanning | ClamAV adapter, fail-closed quarantine, blocked download/verification, rescan endpoint; EICAR rejection tested with scanner stub; production ClamAV/signature verification still required | IMPLEMENTED — HOST ACCEPTANCE PENDING |
 | Private documents | Preview/download authorization matrix, MIME sniffing defenses, size limits, retention/deletion policy and audit verification | PARTIAL |
-| Exams | Question-bank lifecycle, retake/remedial policy, timer boundary, duplicate/replay and essay moderation acceptance tests | NOT DONE |
+| Exams | MCQ/essay, timer, manual grading, configurable 1–10 attempt limit and remedial delay are implemented/tested; broader question-bank lifecycle, moderation and replay-boundary acceptance remain | PARTIAL |
 | Practical assessment | Evidence attachment lifecycle, assessor calibration and rubric boundary/consistency tests | NOT DONE |
 | Finance | Least-privilege finance-officer account, invoice creation, partial payment recording, and reconciliation-report access tested; scholarship/discount ledger rules and broader finance audit remain | PARTIAL |
 | Account recovery | Email recovery code, 10-minute expiry, 5-attempt limit, single-use consumption, password update, session revocation and audit; live email-provider delivery still pending | IMPLEMENTED — PROVIDER ACCEPTANCE PENDING |
@@ -52,7 +52,7 @@ This tracker separates implemented capabilities from release acceptance. A green
 1. Configure real email and SMS/WhatsApp provider webhooks and run delivery/failure/replay/expiry acceptance tests.
 2. Install ClamAV on the target host, update signatures and run EICAR acceptance on the host.
 3. Add finance-officer role and scholarship/discount ledger rules.
-4. Add scholarship/discount ledger rules, exam retake policy, question bank and practical-assessment evidence.
+4. Add scholarship/discount ledger rules, question-bank lifecycle, and practical-assessment evidence.
 5. Complete password recovery and authorization matrix tests.
 6. Add browser E2E and clean-clone/rollback/restore drills.
 7. Complete production hardening and obtain institution acceptance.
