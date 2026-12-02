@@ -19,6 +19,8 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  t.after(async()=>{child.kill();await once(child,'exit');rmSync(dir,{recursive:true,force:true});});
  let healthy=false;for(let i=0;i<50;i++){try{healthy=(await fetch(base+'/api/health')).ok;if(healthy)break;}catch{}await new Promise(r=>setTimeout(r,100));}assert.equal(healthy,true,'server should start');
  const unauth=await fetch(base+'/api/programs');assert.equal(unauth.status,401);
+ for(let i=0;i<5;i++){const failed=await fetch(base+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'throttle@example.test',password:'wrong-password'})});assert.equal(failed.status,401);}
+ const throttled=await fetch(base+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'throttle@example.test',password:'wrong-password'})});assert.equal(throttled.status,429);
  const login=await fetch(base+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:env.LPK_ADMIN_EMAIL,password:env.LPK_ADMIN_PASSWORD})});
  assert.equal(login.status,200);const lj=await login.json(),cookie=login.headers.get('set-cookie').split(';')[0],csrf=lj.csrfToken;
  const post=async(path,data)=>fetch(base+'/api'+path,{method:'POST',headers:{'content-type':'application/json','cookie':cookie,'x-csrf-token':csrf},body:JSON.stringify(data)});
@@ -41,7 +43,7 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  const learnerLogin=await fetch(base+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'learner@example.test',password:'Strong-Test-Password-2026'})});assert.equal(learnerLogin.status,200);
  const pl=await learnerLogin.json(),pcookie=learnerLogin.headers.get('set-cookie').split(';')[0];
  const ppost=(path,data)=>fetch(base+'/api'+path,{method:'POST',headers:{'content-type':'application/json','cookie':pcookie,'x-csrf-token':pl.csrfToken},body:JSON.stringify(data)});
- const start=await ppost('/attempts',{examId:exam.id,participantId:participant.id});assert.equal(start.status,201);const attempt=await start.json();
+ const start=await ppost('/attempts',{examId:exam.id,participantId:participant.id});assert.equal(start.status,201);const attempt=await start.json();assert.equal((await ppost('/attempts',{examId:exam.id,participantId:participant.id})).status,409);
  const submit=await ppost('/attempts/'+attempt.attemptId+'/submit',{answers:[{questionId:attempt.questions[0].id,option:'A'}]});assert.equal(submit.status,200);const result=await submit.json();assert.equal(result.score,100);assert.equal(result.passed,true);
  assert.equal((await fetch(base+'/api/results',{headers:{cookie}})).status,200);
  assert.equal((await fetch(base+'/api/cohorts',{headers:{cookie:pcookie}}).then(r=>r.json()).then(j=>j.items.length)),1);
