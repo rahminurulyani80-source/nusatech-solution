@@ -30,6 +30,7 @@ test('admissions dashboard exposes staff intake, requirements and document revie
  assert.match(applicationScript,/data-tab="admissions"/);
 });
 
+test('certificate schema and verification support expiry-aware QR status',()=>{const schema=readFileSync('apps/lpk-management/migrations/001_initial.sql','utf8');const server=readFileSync('apps/lpk-management/src/server.js','utf8');assert.match(schema,/expires_on TEXT/);assert.ok(server.includes('certificateColumns.has(\'expires_on\')'));assert.ok(server.includes("date(c.expires_on)>=date('now')"));});
 test('competency assessment supports configurable rubric criteria and scored evidence',()=>{const schema=readFileSync('apps/lpk-management/migrations/001_initial.sql','utf8');const server=readFileSync('apps/lpk-management/src/server.js','utf8');assert.match(schema,/CREATE TABLE IF NOT EXISTS competency_rubric_criteria/);assert.match(schema,/CREATE TABLE IF NOT EXISTS practical_assessment_rubric_scores/);assert.ok(server.includes('rubricScores'));});
 test('exam question schema and routes support essay/manual grading',()=>{
  const schema=readFileSync('apps/lpk-management/migrations/001_initial.sql','utf8');
