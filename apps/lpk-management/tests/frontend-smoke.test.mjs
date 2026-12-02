@@ -36,8 +36,8 @@ test('public applicant portal exposes accessible registration and consent contro
  assert.match(page,/id="applicationForm"/);
  assert.match(page,/id="programId"/);
  assert.match(page,/id="consent" type="checkbox" required/);
- assert.match(page,/api\\/public\\/applications/);
- assert.match(page,/api\\/public\\/programs/);
+ assert.match(page,/api\/public\/applications/);
+ assert.match(page,/api\/public\/programs/);
  assert.match(page,/aria-live="polite"/);
 });
 test('super-admin session dashboard has a guarded revoke control',()=>{
