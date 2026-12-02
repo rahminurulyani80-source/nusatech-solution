@@ -114,6 +114,15 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  assert.equal((await ppost('/attempts/'+attempt.attemptId+'/submit',{answers:[{questionId:attempt.questions[0].id,option:'A'},{questionId:attempt.questions[0].id,option:'A'}]})).status,400,'duplicate question answers are rejected');
  const submit=await ppost('/attempts/'+attempt.attemptId+'/submit',{answers:[{questionId:attempt.questions[0].id,option:'A'}]});assert.equal(submit.status,200);const result=await submit.json();assert.equal(result.score,100);assert.equal(result.passed,true);
  assert.equal((await fetch(base+'/api/results',{headers:{cookie}})).status,200);
+ const essayExamResponse=await post('/exams',{title:'Ujian Essay HTML',programId:program.id,durationMinutes:30,passingScore:70});assert.equal(essayExamResponse.status,201);const essayExam=await essayExamResponse.json();
+ const essayQuestionResponse=await post('/exams/'+essayExam.id+'/questions',{questionType:'essay',prompt:'Jelaskan fungsi elemen HTML semantic dan berikan dua contoh.',points:10});assert.equal(essayQuestionResponse.status,201);
+ assert.equal((await post('/exams/'+essayExam.id+'/publish',{})).status,200);
+ const essayStartResponse=await ppost('/attempts',{examId:essayExam.id});assert.equal(essayStartResponse.status,201);const essayAttempt=await essayStartResponse.json();assert.equal(essayAttempt.questions[0].questionType,'essay');assert.equal(essayAttempt.questions[0].options,undefined);
+ const essaySubmit=await ppost('/attempts/'+essayAttempt.attemptId+'/submit',{answers:[{questionId:essayAttempt.questions[0].id,text:'Elemen semantic menjelaskan makna konten, misalnya header dan article.'}]});assert.equal(essaySubmit.status,200);assert.equal((await essaySubmit.json()).status,'awaiting_manual_grading');
+ assert.equal((await ipost('/attempts/'+essayAttempt.attemptId+'/grade',{grades:[{questionId:essayAttempt.questions[0].id,points:8,feedback:'Penjelasan tepat.'}]})).status,403,'instructors cannot grade exams unless granted admin access');
+ const essayGrade=await post('/attempts/'+essayAttempt.attemptId+'/grade',{grades:[{questionId:essayAttempt.questions[0].id,points:8,feedback:'Penjelasan tepat.'}]});assert.equal(essayGrade.status,200);const essayResult=await essayGrade.json();assert.equal(essayResult.score,80);assert.equal(essayResult.passed,true);
+ assert.equal((await post('/attempts/'+essayAttempt.attemptId+'/grade',{grades:[{questionId:essayAttempt.questions[0].id,points:8,feedback:'Nilai ulang'}]})).status,409,'graded essay results are immutable');
+
  assert.equal((await fetch(base+'/api/cohorts',{headers:{cookie:pcookie}}).then(r=>r.json()).then(j=>j.items.length)),1);
  assert.equal((await fetch(base+'/api/sessions',{headers:{cookie:pcookie}}).then(r=>r.json()).then(j=>j.items.length)),1);
  const forgedStart=await ppost('/attempts',{examId:exam.id,participantId:participant.id+999});assert.equal(forgedStart.status,201,'participant identity must come from the authenticated account, not request input');
