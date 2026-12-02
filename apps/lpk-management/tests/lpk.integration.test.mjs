@@ -77,5 +77,12 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  const invoiceList=await fetch(base+'/api/invoices',{headers:{cookie}}).then(r=>r.json());assert.equal(invoiceList.items.find(x=>x.id===invoiceData.id).paid_amount,1500000);assert.equal(invoiceList.items.find(x=>x.id===invoiceData.id).status,'paid');
  const paymentLedger=await fetch(base+'/api/payments',{headers:{cookie}}).then(r=>r.json());assert.equal(paymentLedger.items.length,2);
  assert.equal((await fetch(base+'/api/payments',{headers:{cookie:pcookie}})).status,403);
+ const reportUrl=base+'/api/reports/finance?from=2026-12-01&to=2026-12-31';
+ const financeReport=await fetch(reportUrl,{headers:{cookie}});assert.equal(financeReport.status,200);const report=await financeReport.json();
+ assert.equal(report.summary.invoice_count,2);assert.equal(report.summary.invoiced_amount,2000000);assert.equal(report.summary.received_amount,1500000);assert.equal(report.summary.payment_count,2);assert.equal(report.summary.outstanding_amount,500000);
+ assert.equal(report.items.find(x=>x.invoice_no==='INV-LPK-0001').period_received,1500000);
+ assert.equal((await fetch(reportUrl,{headers:{cookie:pcookie}})).status,403,'participants cannot access finance reconciliation');
+ assert.equal((await fetch(base+'/api/reports/finance?from=2026-02-30&to=2026-12-31',{headers:{cookie}})).status,400,'invalid calendar dates must be rejected');
+ const csv=await fetch(base+'/api/reports/finance.csv?from=2026-12-01&to=2026-12-31',{headers:{cookie}});assert.equal(csv.status,200);assert.match(csv.headers.get('content-type'),/text\\/csv/);assert.match(await csv.text(),/INV-LPK-0001/);
 
 });
