@@ -248,8 +248,8 @@ const server=http.createServer(async(req,res)=>{try{
  if(req.method==='GET'&&url.pathname==='/api/reports/operations'){
   if(!admin(u))return send(res,403,{error:'Forbidden'});
   const from=String(url.searchParams.get('from')||''),to=String(url.searchParams.get('to')||'');
-  const validDate=v=>{if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(v))return false;const d=new Date(v+'T00:00:00Z');return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===v;};
-  if(!validDate(from)||!validDate(to)||from>to)return send(res,400,{error:'Rentang tanggal laporan tidak valid',debug:{from,to,fromValid:validDate(from),toValid:validDate(to)}});
+  const validDate=v=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const d=new Date(v+'T00:00:00Z');return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===v;};
+  if(!validDate(from)||!validDate(to)||from>to)return send(res,400,{error:'Rentang tanggal laporan tidak valid'});
   const participantStatuses=db.prepare('SELECT status,COUNT(*) count FROM participants GROUP BY status ORDER BY status').all();
   const attendanceStatuses=db.prepare('SELECT status,COUNT(*) count FROM attendance WHERE class_date BETWEEN ? AND ? GROUP BY status ORDER BY status').all(from,to);
   const examStats=db.prepare("SELECT COUNT(*) attempt_count,COALESCE(ROUND(AVG(score),2),0) average_score,COALESCE(SUM(CASE WHEN passed=1 THEN 1 ELSE 0 END),0) passed_count FROM attempts WHERE submitted_at IS NOT NULL AND date(submitted_at) BETWEEN ? AND ?").get(from,to);
