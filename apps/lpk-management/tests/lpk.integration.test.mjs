@@ -43,7 +43,7 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  const assessPost=(path,data)=>fetch(base+'/api'+path,{method:'POST',headers:{'content-type':'application/json','cookie':acookie,'x-csrf-token':al.csrfToken},body:JSON.stringify(data)});
  assert.equal((await assessPost('/practical-assessments/'+practical.id+'/evaluate',{score:88,status:'competent',feedback:'Memenuhi seluruh kriteria'})).status,200);
  assert.equal((await assessPost('/practical-assessments/'+practical.id+'/evaluate',{score:90,status:'competent',feedback:'Percobaan kedua'})).status,409,'assessment result is immutable after grading');
- const learnerPractical=await fetch(base+'/api/practical-assessments',{headers:{cookie:pcookie}}).then(r=>r.json());assert.equal(learnerPractical.items.length,1);assert.equal(learnerPractical.items[0].score,88);
+
 
  for(const path of ['/participants','/cohorts','/sessions','/attendance','/certificates','/results'])assert.equal((await fetch(base+'/api'+path,{headers:{cookie:acookie}})).status,403,'unassigned assessor must not read '+path);
  const ipost=(path,data)=>fetch(base+'/api'+path,{method:'POST',headers:{'content-type':'application/json','cookie':icookie,'x-csrf-token':il.csrfToken},body:JSON.stringify(data)});
@@ -56,6 +56,7 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  const createUser=await post('/users',{email:'learner@example.test',name:'Peserta Login',password:'Strong-Test-Password-2026',role:'participant',participantId:participant.id});assert.equal(createUser.status,201);
  const learnerLogin=await fetch(base+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'learner@example.test',password:'Strong-Test-Password-2026'})});assert.equal(learnerLogin.status,200);
  const pl=await learnerLogin.json(),pcookie=learnerLogin.headers.get('set-cookie').split(';')[0];
+ const learnerPractical=await fetch(base+'/api/practical-assessments',{headers:{cookie:pcookie}}).then(r=>r.json());assert.equal(learnerPractical.items.length,1);assert.equal(learnerPractical.items[0].score,88);
  const ppost=(path,data)=>fetch(base+'/api'+path,{method:'POST',headers:{'content-type':'application/json','cookie':pcookie,'x-csrf-token':pl.csrfToken},body:JSON.stringify(data)});
  const material=await post('/materials',{cohortId:cohort.id,title:'Modul HTML',content:'Belajar struktur dokumen HTML',resourceUrl:'https://example.test/modul'});assert.equal(material.status,201);
  assert.equal((await ppost('/materials',{cohortId:cohort.id,title:'Tidak boleh',content:'x'})).status,403);
