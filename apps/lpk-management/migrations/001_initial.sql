@@ -59,6 +59,8 @@ CREATE TABLE IF NOT EXISTS applications(
  reviewed_by INTEGER REFERENCES users(id),
  reviewed_at TEXT,
  participant_id INTEGER UNIQUE REFERENCES participants(id),
+ consent_at TEXT,
+ consent_version TEXT,
  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_applications_status_created ON applications(status,created_at);
