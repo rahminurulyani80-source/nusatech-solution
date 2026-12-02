@@ -131,7 +131,7 @@ const server=http.createServer(async(req,res)=>{try{
  const gradeMatch=url.pathname.match(/^\\/api\\/submissions\\/(\\d+)\\/grade$/);
  if(req.method==='POST'&&gradeMatch){
   if(!admin(u)&&u.role!=='instructor')return send(res,403,{error:'Forbidden'});
-  const id=Number(gradeMatch[1]),b=await body(req),submission=db.prepare('SELECT s.*,a.cohort_id,a.max_score FROM assignment_submissions s JOIN assignments a ON a.id=s.assignment_id WHERE s.id=?').get(id);
+  const id=Number(gradeParts[3]),b=await body(req),submission=db.prepare('SELECT s.*,a.cohort_id,a.max_score FROM assignment_submissions s JOIN assignments a ON a.id=s.assignment_id WHERE s.id=?').get(id);
   if(!submission)return send(res,404,{error:'Pengumpulan tidak ditemukan'});
   if(u.role==='instructor'&&!db.prepare('SELECT id FROM training_sessions WHERE cohort_id=? AND instructor_user_id=?').get(submission.cohort_id,u.user_id))return send(res,403,{error:'Instruktur tidak ditugaskan pada kelas ini'});
   const score=Number(b.score);if(!Number.isFinite(score)||score<0||score>submission.max_score)return send(res,400,{error:'Nilai harus berada dalam rentang 0 sampai nilai maksimal'});
