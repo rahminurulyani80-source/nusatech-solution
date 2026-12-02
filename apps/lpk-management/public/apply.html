@@ -22,6 +22,12 @@
 <div class="field"><label for="address">Alamat</label><input id="address" name="address" maxlength="500" autocomplete="street-address"></div>
 </div>
 <div class="trap" aria-hidden="true"><label for="website">Website</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
+<div class="field full"><button id="requestOtp" type="button">Kirim kode verifikasi email & WhatsApp</button></div>
+<div class="grid">
+<div class="field"><label for="emailCode">Kode OTP email</label><input id="emailCode" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code"></div>
+<div class="field"><label for="phoneCode">Kode OTP WhatsApp</label><input id="phoneCode" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code"></div>
+</div>
+<div class="field full"><button id="verifyEmail" type="button" disabled>Verifikasi email</button> <button id="verifyPhone" type="button" disabled>Verifikasi WhatsApp</button></div>
 <label class="consent"><input id="consent" type="checkbox" required><span>Saya menyetujui pemrosesan data untuk pendaftaran dan komunikasi terkait program. Baca <a href="/privacy" target="_blank" rel="noopener">Pemberitahuan Privasi</a>. *</span></label>
 <button id="submitButton" type="submit">Kirim pendaftaran</button>
 <p id="notice" class="notice hidden" role="status" aria-live="polite"></p>
@@ -29,8 +35,17 @@
 </main>
 <script>
 const form=document.getElementById('applicationForm'),program=document.getElementById('programId'),notice=document.getElementById('notice'),button=document.getElementById('submitButton');
+const requestOtp=document.getElementById('requestOtp'),verifyEmail=document.getElementById('verifyEmail'),verifyPhone=document.getElementById('verifyPhone');
+let verificationId='',emailVerified=false,phoneVerified=false;
+const showNotice=(message,error=false)=>{notice.className='notice'+(error?' error':'');notice.textContent=message;notice.classList.remove('hidden');};
+const resetVerification=()=>{verificationId='';emailVerified=false;phoneVerified=false;verifyEmail.disabled=true;verifyPhone.disabled=true;button.disabled=true;};
+resetVerification();
+for(const id of ['email','phone'])document.getElementById(id).addEventListener('input',resetVerification);
 (async()=>{try{const r=await fetch('/api/public/programs');if(!r.ok)throw new Error('Program tidak dapat dimuat');const data=await r.json();program.replaceChildren(new Option('Pilih program',''));for(const item of data.items){const opt=new Option(item.name+' ('+item.duration_hours+' jam)',String(item.id));program.add(opt);}if(!data.items.length)program.replaceChildren(new Option('Belum ada program yang dibuka',''));}catch{program.replaceChildren(new Option('Gagal memuat program. Muat ulang halaman.',''));}})();
-form.addEventListener('submit',async event=>{event.preventDefault();notice.classList.add('hidden');button.disabled=true;button.textContent='Mengirim…';const payload=Object.fromEntries(new FormData(form).entries());payload.consent=document.getElementById('consent').checked;try{const response=await fetch('/api/public/applications',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});const data=await response.json();if(!response.ok)throw new Error(data.error||'Pendaftaran gagal dikirim');notice.className='notice';notice.textContent=data.message+'\nNomor pendaftaran: '+data.applicationNo+'\nSimpan nomor ini untuk komunikasi selanjutnya.';form.reset();}catch(error){notice.className='notice error';notice.textContent=error.message;}finally{notice.classList.remove('hidden');button.disabled=false;button.textContent='Kirim pendaftaran';}});
+requestOtp.addEventListener('click',async()=>{requestOtp.disabled=true;try{const response=await fetch('/api/public/verification/request',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:document.getElementById('email').value,phone:document.getElementById('phone').value})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Kode tidak dapat dikirim');verificationId=data.verificationId;verifyEmail.disabled=false;verifyPhone.disabled=false;showNotice(data.message+' Kode berlaku 10 menit.');}catch(error){showNotice(error.message,true);}finally{requestOtp.disabled=false;}});
+async function confirmOtp(channel){const field=document.getElementById(channel==='email'?'emailCode':'phoneCode'),control=channel==='email'?verifyEmail:verifyPhone;control.disabled=true;try{const response=await fetch('/api/public/verification/confirm',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({verificationId,channel,code:field.value})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Verifikasi gagal');if(channel==='email')emailVerified=true;else phoneVerified=true;button.disabled=!(emailVerified&&phoneVerified);showNotice((emailVerified?'Email terverifikasi. ':'')+(phoneVerified?'Nomor WhatsApp terverifikasi. ':'')+(emailVerified&&phoneVerified?'Silakan kirim pendaftaran.':''));}catch(error){showNotice(error.message,true);control.disabled=false;}}
+verifyEmail.addEventListener('click',()=>confirmOtp('email'));verifyPhone.addEventListener('click',()=>confirmOtp('phone'));
+form.addEventListener('submit',async event=>{event.preventDefault();if(!emailVerified||!phoneVerified)return showNotice('Verifikasi email dan WhatsApp wajib diselesaikan.',true);notice.classList.add('hidden');button.disabled=true;button.textContent='Mengirim…';const payload=Object.fromEntries(new FormData(form).entries());payload.consent=document.getElementById('consent').checked;payload.verificationId=verificationId;try{const response=await fetch('/api/public/applications',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});const data=await response.json();if(!response.ok)throw new Error(data.error||'Pendaftaran gagal dikirim');showNotice(data.message+'\\nNomor pendaftaran: '+data.applicationNo+'\\nSimpan nomor ini untuk komunikasi selanjutnya.');form.reset();resetVerification();}catch(error){showNotice(error.message,true);button.disabled=false;}finally{button.textContent='Kirim pendaftaran';}});
 </script>
 </body>
 </html>
