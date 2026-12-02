@@ -28,3 +28,9 @@ Login/logout/me; CRUD initial program and participant creation/listing; attendan
 Question editor and participant exam-taking UI; instructor/cohort/schedule management; participant identity/self-service; robust server-enforced timer and one-attempt policy; certificate issuance and verification; reports/export; password reset and user lifecycle; rate limiting; complete tenant/role authorization review; comprehensive API/browser E2E; security/accessibility review; migration rollback; clean-machine install and backup/restore drill.
 
 Use synthetic data only. Keep listener on loopback and never expose it directly to the public internet. Do not mark DONE until all gates pass.
+
+## Finance reconciliation and export
+- Admin-only `GET /api/reports/finance?from=YYYY-MM-DD&to=YYYY-MM-DD` returns invoices created in the selected date range, their total settled amount, receipts posted within the selected period, outstanding balances, and period-wide receipt totals.
+- Admin-only `GET /api/reports/finance.csv?from=YYYY-MM-DD&to=YYYY-MM-DD` exports the invoice reconciliation rows as UTF-8 CSV for spreadsheet review.
+- The dashboard's finance panel provides date filters, summary totals, detailed invoice rows and a CSV download link. Participants and instructors cannot access these endpoints.
+- The overdue figures are based on unpaid balances among invoices created in the selected range whose due date is earlier than the report end date. This is an operational reconciliation aid, not a replacement for formal accounting review.
