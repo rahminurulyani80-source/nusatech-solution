@@ -62,6 +62,7 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  const learnerExamList=await fetch(base+'/api/exams',{headers:{cookie:pcookie}}).then(r=>r.json());assert.deepEqual(learnerExamList.items.map(x=>x.title),['Tes Dasar'],'participants only see published exams for their enrolled program');
  const learnerPractical=await fetch(base+'/api/practical-assessments',{headers:{cookie:pcookie}}).then(r=>r.json());assert.equal(learnerPractical.items.length,1);assert.equal(learnerPractical.items[0].score,88);
  const ppost=(path,data)=>fetch(base+'/api'+path,{method:'POST',headers:{'content-type':'application/json','cookie':pcookie,'x-csrf-token':pl.csrfToken},body:JSON.stringify(data)});
+ assert.equal((await ppost('/attempts',{examId:unrelatedExamData.id,participantId:participant.id})).status,403,'participant cannot start another program exam even by direct API request');
  const material=await post('/materials',{cohortId:cohort.id,title:'Modul HTML',content:'Belajar struktur dokumen HTML',resourceUrl:'https://example.test/modul'});assert.equal(material.status,201);
  assert.equal((await ppost('/materials',{cohortId:cohort.id,title:'Tidak boleh',content:'x'})).status,403);
  assert.equal((await ppost('/assignments',{cohortId:cohort.id,title:'Tidak boleh',instructions:'x',dueDate:'2026-12-31'})).status,403);
