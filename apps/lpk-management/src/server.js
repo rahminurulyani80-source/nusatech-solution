@@ -54,7 +54,7 @@ const server=http.createServer(async(req,res)=>{try{
 
  if(req.method==='POST'&&url.pathname==='/api/public/verification/request'){
   const b=await body(req),email=String(b.email||'').trim().toLowerCase(),phone=String(b.phone||'').replace(/[^+0-9]/g,'');
-  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||!/^\\+?[0-9]{8,15}$/.test(phone))return send(res,400,{error:'Email dan nomor telepon tidak valid'});
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!/^\+?[0-9]{8,15}$/.test(phone))return send(res,400,{error:'Email dan nomor telepon tidak valid'});
   const recent=db.prepare("SELECT created_at FROM applicant_verifications WHERE email=? OR phone=? ORDER BY created_at DESC LIMIT 1").get(email,phone);
   if(recent&&Date.now()-Date.parse(recent.created_at)<60000)return send(res,429,{error:'Tunggu 60 detik sebelum meminta kode baru'});
   const id=randomUUID(),emailCode=String(randomInt(100000,999999)),phoneCode=String(randomInt(100000,999999)),expires=new Date(Date.now()+600000).toISOString();
@@ -65,7 +65,7 @@ const server=http.createServer(async(req,res)=>{try{
  }
  if(req.method==='POST'&&url.pathname==='/api/public/verification/confirm'){
   const b=await body(req),id=String(b.verificationId||''),channel=String(b.channel||''),code=String(b.code||'');
-  if(!/^[a-f0-9-]{36}$/.test(id)||!['email','phone'].includes(channel)||!/^\\d{6}$/.test(code))return send(res,400,{error:'Data verifikasi tidak valid'});
+  if(!/^[a-f0-9-]{36}$/.test(id)||!['email','phone'].includes(channel)||!/^\d{6}$/.test(code))return send(res,400,{error:'Data verifikasi tidak valid'});
   const row=db.prepare('SELECT * FROM applicant_verifications WHERE id=?').get(id);if(!row)return send(res,400,{error:'Kode tidak valid atau kedaluwarsa'});
   if(row.attempts>=5)return send(res,429,{error:'Batas percobaan tercapai; minta kode baru'});
   const verifiedAt=channel==='email'?row.verified_email_at:row.verified_phone_at,expires=channel==='email'?row.email_expires_at:row.phone_expires_at,expected=channel==='email'?row.email_code_hash:row.phone_code_hash;
