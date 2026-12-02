@@ -41,7 +41,7 @@ const server=http.createServer(async(req,res)=>{try{
   const name=String(b.applicantName||'').trim(),email=String(b.email||'').trim(),phone=String(b.phone||'').trim(),programId=Number(b.programId);
   if(String(b.website||'').trim())return send(res,400,{error:'Permintaan tidak valid'});
   if(b.consent!==true)return send(res,400,{error:'Persetujuan pemrosesan data wajib diberikan'});
-  if(name.length<2||name.length>160||!/^[-+() 0-9]{8,24}$/.test(phone)||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||!Number.isSafeInteger(programId)||!db.prepare('SELECT id FROM programs WHERE id=? AND active=1').get(programId))return send(res,400,{error:'Nama, email, nomor telepon, dan program aktif wajib diisi dengan benar'});
+  if(name.length<2||name.length>160||!/^[-+() 0-9]{8,24}$/.test(phone)||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!Number.isSafeInteger(programId)||!db.prepare('SELECT id FROM programs WHERE id=? AND active=1').get(programId))return send(res,400,{error:'Nama, email, nomor telepon, dan program aktif wajib diisi dengan benar'});
   const applicationNo='WEB-'+new Date().toISOString().slice(0,10).replace(/-/g,'')+'-'+randomBytes(4).toString('hex').toUpperCase();
   const result=db.prepare('INSERT INTO applications(application_no,applicant_name,email,phone,program_id,education,address,notes) VALUES(?,?,?,?,?,?,?,?)').run(applicationNo,name,email,phone,programId,String(b.education||'').trim().slice(0,80),String(b.address||'').trim().slice(0,500),'Dikirim melalui portal pendaftaran publik');
   return send(res,201,{ok:true,applicationNo,status:'pending',message:'Pendaftaran diterima. Simpan nomor pendaftaran untuk komunikasi dengan LPK.'});
