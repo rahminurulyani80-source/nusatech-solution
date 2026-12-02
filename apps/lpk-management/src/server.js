@@ -32,6 +32,7 @@ const cookies=s=>Object.fromEntries((s||'').split(';').map(x=>x.trim().split('='
 const verify=(pw,stored)=>{const [salt,h]=stored.split(':');const a=scryptSync(pw,salt,64),b=Buffer.from(h,'hex');return a.length===b.length&&timingSafeEqual(a,b);};
 const audit=(u,action,entity,id)=>db.prepare('INSERT INTO audit_log(user_id,action,entity,entity_id) VALUES(?,?,?,?)').run(u?.user_id||null,action,entity,id??null);
 const admin=u=>['super_admin','lpk_admin'].includes(u.role);
+const finance=u=>admin(u)||u.role==='finance_officer';
 const auth=req=>{const t=cookies(req.headers.cookie)[COOKIE];return t?db.prepare('SELECT s.*,u.id user_id,u.email,u.name,u.role,u.participant_id FROM sessions s JOIN users u ON u.id=s.user_id WHERE token_hash=? AND expires_at>? AND u.active=1').get(hash(t),new Date().toISOString()):null;};
 const staticFile=(res)=>{const p=resolve(ROOT,'public/index.html');res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','content-security-policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"});res.end(readFileSync(p));};
 const server=http.createServer(async(req,res)=>{try{
@@ -135,7 +136,7 @@ const server=http.createServer(async(req,res)=>{try{
  if(req.method==='POST'&&url.pathname==='/api/users'){
   if(!admin(u))return send(res,403,{error:'Forbidden'});
   const b=await body(req),role=String(b.role||'');
-  if(!b.email||!b.name||!b.password||String(b.password).length<14||!['lpk_admin','instructor','assessor','participant'].includes(role))return send(res,400,{error:'Email, nama, password minimal 14 karakter dan role valid wajib diisi'});
+  if(!b.email||!b.name||!b.password||String(b.password).length<14||!['lpk_admin','instructor','assessor','participant','finance_officer'].includes(role))return send(res,400,{error:'Email, nama, password minimal 14 karakter dan role valid wajib diisi'});
   if(u.role!=='super_admin'&&role==='lpk_admin')return send(res,403,{error:'Hanya super admin dapat membuat admin LPK'});
   const salt=randomBytes(16).toString('hex'),pw=salt+':'+scryptSync(String(b.password),salt,64).toString('hex');
   const participantId=role==='participant'?Number(b.participantId):null;
@@ -181,7 +182,7 @@ const server=http.createServer(async(req,res)=>{try{
  const sm=url.pathname.match(/^\/api\/attempts\/(\d+)\/submit$/);
  if(req.method==='POST'&&sm){if(!['participant','super_admin','lpk_admin'].includes(u.role))return send(res,403,{error:'Role tidak diizinkan mengirim ujian'});const b=await body(req),id=Number(sm[1]),a=db.prepare('SELECT * FROM attempts WHERE id=? AND submitted_at IS NULL').get(id);if(!a)return send(res,404,{error:'Ujian tidak ditemukan/sudah dikirim'});if(u.role==='participant'&&u.participant_id!==a.participant_id)return send(res,403,{error:'Percobaan ujian bukan milik akun ini'});const e=db.prepare('SELECT * FROM exams WHERE id=?').get(a.exam_id);if(Date.now()-Date.parse(a.started_at+'Z')>e.duration_minutes*60000){db.prepare('UPDATE attempts SET submitted_at=CURRENT_TIMESTAMP,score=0,passed=0 WHERE id=?').run(id);audit(u,'TIME_EXPIRED','attempt',id);return send(res,400,{error:'Waktu ujian habis; hasil dicatat sebagai nilai 0'});}const qs=db.prepare('SELECT id,correct_option,points,question_type FROM questions WHERE exam_id=?').all(a.exam_id);if(!Array.isArray(b.answers)||b.answers.some(x=>!x||!Number.isInteger(Number(x.questionId))||!qs.some(q=>q.id===Number(x.questionId))||(qs.find(q=>q.id===Number(x.questionId)).question_type==='mcq'?!['A','B','C','D'].includes(x.option):typeof x.text!=='string'||x.text.length>20000))||new Set(b.answers.map(x=>Number(x.questionId))).size!==b.answers.length)return send(res,400,{error:'Format jawaban ujian tidak valid'});let score=0,total=0;const hasEssay=qs.some(q=>q.question_type==='essay'),ins=db.prepare('INSERT INTO answers(attempt_id,question_id,selected_option,answer_text,is_correct,awarded_points) VALUES(?,?,?,?,?,?)');db.exec('BEGIN IMMEDIATE');try{for(const q of qs){total+=q.points;const ans=b.answers.find(x=>Number(x.questionId)===q.id),ok=q.question_type==='mcq'&&ans?.option===q.correct_option,awarded=q.question_type==='mcq'?(ok?q.points:0):null;if(ok)score+=q.points;ins.run(id,q.id,q.question_type==='mcq'?(ans?.option||null):null,q.question_type==='essay'?(ans?.text||''):null,ok?1:0,awarded);}if(hasEssay){db.prepare('UPDATE attempts SET submitted_at=CURRENT_TIMESTAMP,score=NULL,passed=NULL WHERE id=?').run(id);audit(u,'SUBMIT_AWAITING_MANUAL_GRADING','attempt',id);db.exec('COMMIT');return send(res,200,{status:'awaiting_manual_grading',message:'Jawaban tersimpan dan menunggu penilaian instruktur/admin.'});}const pct=total?Math.round(score/total*10000)/100:0,passed=pct>=e.passing_score?1:0;db.prepare('UPDATE attempts SET submitted_at=CURRENT_TIMESTAMP,score=?,passed=? WHERE id=?').run(pct,passed,id);audit(u,'SUBMIT','attempt',id);db.exec('COMMIT');return send(res,200,{score:pct,passed:Boolean(passed),passingScore:e.passing_score});}catch(err){db.exec('ROLLBACK');throw err;}}
 
- if(req.method==='GET'&&url.pathname==='/api/certificates'){if(!admin(u)&&u.role!=='participant')return send(res,403,{error:'Forbidden'});const sql='SELECT c.*,p.name participant_name,p.registration_no,pr.name program_name FROM certificates c JOIN participants p ON p.id=c.participant_id LEFT JOIN programs pr ON pr.id=c.program_id';const items=u.role==='participant'?db.prepare(sql+' WHERE p.id=? ORDER BY c.id DESC').all(u.participant_id||-1):db.prepare(sql+' ORDER BY c.id DESC').all();return send(res,200,{items});}
+ if(req.method==='GET'&&url.pathname==='/api/certificates'){if(!finance(u)&&u.role!=='participant')return send(res,403,{error:'Forbidden'});const sql='SELECT c.*,p.name participant_name,p.registration_no,pr.name program_name FROM certificates c JOIN participants p ON p.id=c.participant_id LEFT JOIN programs pr ON pr.id=c.program_id';const items=u.role==='participant'?db.prepare(sql+' WHERE p.id=? ORDER BY c.id DESC').all(u.participant_id||-1):db.prepare(sql+' ORDER BY c.id DESC').all();return send(res,200,{items});}
  if(req.method==='POST'&&url.pathname==='/api/certificates'){if(!admin(u))return send(res,403,{error:'Forbidden'});const b=await body(req),p=db.prepare("SELECT * FROM participants WHERE id=? AND status='completed'").get(Number(b.participantId));if(!p)return send(res,400,{error:'Peserta harus berstatus completed sebelum sertifikat diterbitkan'});const no=String(b.certificateNo||'').trim(),expiresOn=b.expiresOn===undefined||b.expiresOn===null||b.expiresOn===''?null:String(b.expiresOn);if(!no||no.length>180)return send(res,400,{error:'Nomor sertifikat wajib diisi maksimal 180 karakter'});if(expiresOn!==null&&(!/^\d{4}-\d{2}-\d{2}$/.test(expiresOn)||Number.isNaN(Date.parse(expiresOn+'T00:00:00Z'))||new Date(expiresOn+'T00:00:00Z').toISOString().slice(0,10)!==expiresOn||expiresOn<new Date().toISOString().slice(0,10)))return send(res,400,{error:'Tanggal kedaluwarsa harus tanggal kalender valid dan tidak boleh di masa lalu'});const r=db.prepare('INSERT INTO certificates(certificate_no,participant_id,program_id,expires_on) VALUES(?,?,?,?)').run(no,p.id,b.programId?Number(b.programId):p.program_id,expiresOn);audit(u,'ISSUE','certificate',r.lastInsertRowid,expiresOn?'expires_on='+expiresOn:'no_expiry');return send(res,201,{id:Number(r.lastInsertRowid),certificateNo:no,expiresOn});}
  const revokeMatch=url.pathname.match(/^\/api\/certificates\/(\d+)\/revoke$/);
  if(req.method==='POST'&&revokeMatch){if(!admin(u))return send(res,403,{error:'Forbidden'});const id=Number(revokeMatch[1]),r=db.prepare("UPDATE certificates SET status='revoked' WHERE id=? AND status='valid'").run(id);if(!r.changes)return send(res,404,{error:'Sertifikat aktif tidak ditemukan'});audit(u,'REVOKE','certificate',id);return send(res,200,{ok:true});}
@@ -300,7 +301,7 @@ const server=http.createServer(async(req,res)=>{try{
  }
 
  if(req.method==='GET'&&(url.pathname==='/api/reports/finance'||url.pathname==='/api/reports/finance.csv')){
-  if(!admin(u))return send(res,403,{error:'Forbidden'});
+  if(!finance(u))return send(res,403,{error:'Forbidden'});
   const from=String(url.searchParams.get('from')||''),to=String(url.searchParams.get('to')||'');
   const validDate=v=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const d=new Date(v+'T00:00:00Z');return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===v;};
   if(!validDate(from)||!validDate(to)||from>to)return send(res,400,{error:'Rentang tanggal laporan tidak valid'});
@@ -328,7 +329,7 @@ const server=http.createServer(async(req,res)=>{try{
   return send(res,200,{items});
  }
  if(req.method==='POST'&&url.pathname==='/api/invoices'){
-  if(!admin(u))return send(res,403,{error:'Forbidden'});
+  if(!finance(u))return send(res,403,{error:'Forbidden'});
   const b=await body(req),participantId=Number(b.participantId),amount=Number(b.amount),invoiceNo=String(b.invoiceNo||'').trim(),dueDate=String(b.dueDate||'');
   if(!participantId||!db.prepare('SELECT id FROM participants WHERE id=?').get(participantId)||!invoiceNo||!Number.isSafeInteger(amount)||amount<=0||!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)||!b.description)return send(res,400,{error:'Peserta, nomor tagihan, uraian, nominal rupiah positif, dan tanggal jatuh tempo wajib valid'});
   const r=db.prepare("INSERT INTO invoices(invoice_no,participant_id,description,amount,due_date,created_by) VALUES(?,?,?,?,?,?)").run(invoiceNo,participantId,String(b.description).trim(),amount,dueDate,u.user_id);
@@ -336,7 +337,7 @@ const server=http.createServer(async(req,res)=>{try{
  }
  const paymentMatch=url.pathname.match(/^\/api\/invoices\/(\d+)\/payments$/);
  if(req.method==='POST'&&paymentMatch){
-  if(!admin(u))return send(res,403,{error:'Forbidden'});
+  if(!finance(u))return send(res,403,{error:'Forbidden'});
   const b=await body(req),invoiceId=Number(paymentMatch[1]),amount=Number(b.amount),invoice=db.prepare('SELECT * FROM invoices WHERE id=?').get(invoiceId);
   if(!invoice||invoice.status==='cancelled')return send(res,404,{error:'Tagihan tidak ditemukan atau dibatalkan'});
   if(!Number.isSafeInteger(amount)||amount<=0||!/^\d{4}-\d{2}-\d{2}$/.test(String(b.paymentDate||'')))return send(res,400,{error:'Nominal pembayaran dan tanggal pembayaran wajib valid'});
@@ -350,7 +351,7 @@ const server=http.createServer(async(req,res)=>{try{
   }catch(err){db.exec('ROLLBACK');throw err;}
  }
  if(req.method==='GET'&&url.pathname==='/api/payments'){
-  if(!admin(u))return send(res,403,{error:'Forbidden'});
+  if(!finance(u))return send(res,403,{error:'Forbidden'});
   return send(res,200,{items:db.prepare('SELECT pm.*,i.invoice_no,p.name participant_name,u.name received_by_name FROM payments pm JOIN invoices i ON i.id=pm.invoice_id JOIN participants p ON p.id=i.participant_id LEFT JOIN users u ON u.id=pm.received_by ORDER BY pm.id DESC').all()});
  }
 
