@@ -35,6 +35,7 @@ const server=http.createServer(async(req,res)=>{try{
  if(!u)return send(res,401,{error:'Login required'});
  if(req.method!=='GET'&&req.headers['x-csrf-token']!==u.csrf_token)return send(res,403,{error:'CSRF invalid'});
  if(req.method==='GET'&&url.pathname==='/api/me')return send(res,200,{user:{id:u.user_id,name:u.name,email:u.email,role:u.role,participantId:u.participant_id},csrfToken:u.csrf_token});
+ if(req.method==='GET'&&url.pathname==='/api/users'){if(!admin(u))return send(res,403,{error:'Forbidden'});return send(res,200,{items:db.prepare('SELECT id,email,name,role,participant_id,active FROM users ORDER BY name').all()});}
  if(req.method==='GET'&&url.pathname==='/api/dashboard'){const n=t=>db.prepare('SELECT COUNT(*) n FROM '+t).get().n;return send(res,200,{programs:n('programs'),participants:n('participants'),attendanceToday:db.prepare("SELECT COUNT(*) n FROM attendance WHERE class_date=date('now','localtime') AND status='present'").get().n,exams:n('exams'),certificates:n('certificates')});}
  if(req.method==='POST'&&url.pathname==='/api/users'){
   if(!admin(u))return send(res,403,{error:'Forbidden'});
