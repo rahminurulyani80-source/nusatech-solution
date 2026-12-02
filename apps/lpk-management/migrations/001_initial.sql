@@ -63,3 +63,29 @@ CREATE TABLE IF NOT EXISTS applications(
 );
 CREATE INDEX IF NOT EXISTS idx_applications_status_created ON applications(status,created_at);
 CREATE INDEX IF NOT EXISTS idx_applications_email ON applications(email);
+
+
+-- Program-specific admission document checklist and evidence metadata.
+CREATE TABLE IF NOT EXISTS application_document_requirements(
+ id INTEGER PRIMARY KEY,
+ program_id INTEGER NOT NULL REFERENCES programs(id) ON DELETE CASCADE,
+ document_code TEXT NOT NULL,
+ title TEXT NOT NULL,
+ required INTEGER NOT NULL DEFAULT 1 CHECK(required IN (0,1)),
+ active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)),
+ UNIQUE(program_id,document_code)
+);
+CREATE TABLE IF NOT EXISTS application_documents(
+ id INTEGER PRIMARY KEY,
+ application_id INTEGER NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
+ requirement_id INTEGER NOT NULL REFERENCES application_document_requirements(id),
+ file_name TEXT NOT NULL,
+ file_reference TEXT NOT NULL DEFAULT '',
+ status TEXT NOT NULL DEFAULT 'received' CHECK(status IN ('received','verified','rejected')),
+ review_note TEXT NOT NULL DEFAULT '',
+ reviewed_by INTEGER REFERENCES users(id),
+ reviewed_at TEXT,
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ UNIQUE(application_id,requirement_id)
+);
+CREATE INDEX IF NOT EXISTS idx_application_documents_app ON application_documents(application_id,status);
