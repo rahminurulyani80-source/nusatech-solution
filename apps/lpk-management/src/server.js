@@ -245,6 +245,19 @@ const server=http.createServer(async(req,res)=>{try{
   if(!admin(u))return send(res,403,{error:'Forbidden'});
   return send(res,200,{items:db.prepare('SELECT pm.*,i.invoice_no,p.name participant_name,u.name received_by_name FROM payments pm JOIN invoices i ON i.id=pm.invoice_id JOIN participants p ON p.id=i.participant_id LEFT JOIN users u ON u.id=pm.received_by ORDER BY pm.id DESC').all()});
  }
+ if(req.method==='GET'&&url.pathname==='/api/reports/operations'){
+  if(!admin(u))return send(res,403,{error:'Forbidden'});
+  const from=String(url.searchParams.get('from')||''),to=String(url.searchParams.get('to')||'');
+  const validDate=v=>{if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(v))return false;const d=new Date(v+'T00:00:00Z');return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===v;};
+  if(!validDate(from)||!validDate(to)||from>to)return send(res,400,{error:'Rentang tanggal laporan tidak valid'});
+  const participantStatuses=db.prepare('SELECT status,COUNT(*) count FROM participants GROUP BY status ORDER BY status').all();
+  const attendanceStatuses=db.prepare('SELECT status,COUNT(*) count FROM attendance WHERE class_date BETWEEN ? AND ? GROUP BY status ORDER BY status').all(from,to);
+  const examStats=db.prepare("SELECT COUNT(*) attempt_count,COALESCE(ROUND(AVG(score),2),0) average_score,COALESCE(SUM(CASE WHEN passed=1 THEN 1 ELSE 0 END),0) passed_count FROM attempts WHERE submitted_at IS NOT NULL AND date(submitted_at) BETWEEN ? AND ?").get(from,to);
+  const instructorWorkload=db.prepare("SELECT u.id instructor_id,u.name instructor_name,COUNT(ts.id) session_count FROM users u LEFT JOIN training_sessions ts ON ts.instructor_user_id=u.id AND date(ts.starts_at) BETWEEN ? AND ? WHERE u.role='instructor' AND u.active=1 GROUP BY u.id,u.name ORDER BY session_count DESC,u.name").all(from,to);
+  const certificateStats=db.prepare("SELECT status,COUNT(*) count FROM certificates WHERE date(issued_at) BETWEEN ? AND ? GROUP BY status ORDER BY status").all(from,to);
+  audit(u,'REPORT','operations',null);
+  return send(res,200,{from,to,participants:participantStatuses,attendance:attendanceStatuses,exams:{attempt_count:examStats.attempt_count,average_score:examStats.average_score,passed_count:examStats.passed_count,pass_rate:examStats.attempt_count?Math.round(examStats.passed_count*10000/examStats.attempt_count)/100:0},instructor_workload:instructorWorkload,certificates:certificateStats});
+ }
  if(req.method==='GET'&&url.pathname==='/api/audit'){if(!admin(u))return send(res,403,{error:'Forbidden'});return send(res,200,{items:db.prepare('SELECT a.*,u.name user_name FROM audit_log a LEFT JOIN users u ON u.id=a.user_id ORDER BY a.id DESC LIMIT 200').all()});}
  return send(res,404,{error:'Not found'});
  }catch(e){return send(res,String(e.message).includes('UNIQUE constraint')?409:400,{error:String(e.message)});}});
