@@ -27,13 +27,13 @@ const server=http.createServer(async(req,res)=>{try{
   const token=randomBytes(32).toString('hex'),csrf=randomBytes(24).toString('hex');
   db.prepare('INSERT INTO sessions(token_hash,user_id,csrf_token,expires_at) VALUES(?,?,?,?)').run(hash(token),u.id,csrf,new Date(Date.now()+8*DAY).toISOString());
   audit({user_id:u.id},'LOGIN','user',u.id);res.setHeader('set-cookie',COOKIE+'='+token+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=691200');
-  return send(res,200,{user:{id:u.id,name:u.name,email:u.email,role:u.role},csrfToken:csrf});
+  return send(res,200,{user:{id:u.id,name:u.name,email:u.email,role:u.role,participantId:u.participant_id},csrfToken:csrf});
  }
  const u=auth(req);
  if(req.method==='POST'&&url.pathname==='/api/logout'){if(!u)return send(res,401,{error:'Login required'});if(req.headers['x-csrf-token']!==u.csrf_token)return send(res,403,{error:'CSRF invalid'});db.prepare('DELETE FROM sessions WHERE token_hash=?').run(u.token_hash);res.setHeader('set-cookie',COOKIE+'=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');return send(res,200,{ok:true});}
  if(!u)return send(res,401,{error:'Login required'});
  if(req.method!=='GET'&&req.headers['x-csrf-token']!==u.csrf_token)return send(res,403,{error:'CSRF invalid'});
- if(req.method==='GET'&&url.pathname==='/api/me')return send(res,200,{user:{id:u.user_id,name:u.name,email:u.email,role:u.role},csrfToken:u.csrf_token});
+ if(req.method==='GET'&&url.pathname==='/api/me')return send(res,200,{user:{id:u.user_id,name:u.name,email:u.email,role:u.role,participantId:u.participant_id},csrfToken:u.csrf_token});
  if(req.method==='GET'&&url.pathname==='/api/dashboard'){const n=t=>db.prepare('SELECT COUNT(*) n FROM '+t).get().n;return send(res,200,{programs:n('programs'),participants:n('participants'),attendanceToday:db.prepare("SELECT COUNT(*) n FROM attendance WHERE class_date=date('now','localtime') AND status='present'").get().n,exams:n('exams'),certificates:n('certificates')});}
  if(req.method==='POST'&&url.pathname==='/api/users'){
   if(!admin(u))return send(res,403,{error:'Forbidden'});
