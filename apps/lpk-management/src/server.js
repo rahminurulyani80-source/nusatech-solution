@@ -20,8 +20,9 @@ const setting=k=>db.prepare('SELECT setting_value FROM app_settings WHERE settin
 const HOST=process.env.LPK_HOST||'127.0.0.1',PORT=Number(process.env.LPK_PORT||8789),COOKIE='lpk_session',DAY=86400000,PRIVACY_VERSION='LPK-PRIVACY-2026-12-03-v1';if(!['http:','https:'].includes(new URL(setting('public_url')).protocol))throw Error('LPK_PUBLIC_URL must use HTTP or HTTPS');
 const hash=s=>createHash('sha256').update(s).digest('hex');
 db.exec("CREATE TABLE IF NOT EXISTS applicant_verifications (id TEXT PRIMARY KEY,email TEXT NOT NULL,phone TEXT NOT NULL,email_code_hash TEXT NOT NULL,phone_code_hash TEXT NOT NULL,email_expires_at TEXT NOT NULL,phone_expires_at TEXT NOT NULL,verified_email_at TEXT,verified_phone_at TEXT,attempts INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+db.exec("CREATE TABLE IF NOT EXISTS password_reset_requests (id TEXT PRIMARY KEY,user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,email TEXT NOT NULL,code_hash TEXT NOT NULL,expires_at TEXT NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
 const otpHash=(id,channel,code)=>hash(id+'|'+channel+'|'+code+'|'+(process.env.LPK_OTP_PEPPER||''));
-const deliverApplicantOtp=async(channel,destination,code)=>{const endpoint=process.env[channel==='email'?'LPK_EMAIL_OTP_WEBHOOK':'LPK_SMS_OTP_WEBHOOK'],secret=process.env.LPK_OTP_WEBHOOK_TOKEN;if(!endpoint||!secret)return false;try{const response=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+secret},body:JSON.stringify({to:destination,code,expiresInSeconds:600,template:'lpk-applicant-verification'}),signal:AbortSignal.timeout(10000)});return response.ok;}catch{return false;}};
+const deliverApplicantOtp=async(channel,destination,code,template='lpk-applicant-verification')=>{const endpoint=process.env[channel==='email'?'LPK_EMAIL_OTP_WEBHOOK':'LPK_SMS_OTP_WEBHOOK'],secret=process.env.LPK_OTP_WEBHOOK_TOKEN;if(!endpoint||!secret)return false;try{const response=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+secret},body:JSON.stringify({to:destination,code,expiresInSeconds:600,template}),signal:AbortSignal.timeout(10000)});return response.ok;}catch{return false;}};
 
 // Fail closed: documents remain unverified unless ClamAV explicitly returns clean (exit 0).
 const scanPrivateDocument=file=>{try{execFileSync(process.env.LPK_CLAMSCAN_PATH||'clamscan',['--no-summary',file],{timeout:15000,stdio:['ignore','pipe','pipe'],maxBuffer:1024*1024});return 'clean';}catch(err){if(err?.status===1)return 'infected';return 'not_scanned';}};
@@ -111,6 +112,23 @@ const server=http.createServer(async(req,res)=>{try{
   return send(res,201,{ok:true,applicationNo,status:'pending',message:'Pendaftaran diterima. Simpan nomor pendaftaran untuk komunikasi dengan LPK.'});
  }
 
+ if(req.method==='POST'&&url.pathname==='/api/public/password-reset/request'){
+  const b=await body(req),email=String(b.email||'').trim().toLowerCase(),ip=req.socket.remoteAddress||'unknown';
+  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))return send(res,202,{ok:true,message:'Jika email terdaftar, instruksi pemulihan akan dikirim.'});
+  const key=hash('password-reset|'+ip+'|'+email),now=new Date(),old=db.prepare('SELECT * FROM login_attempts WHERE attempt_key=?').get(key),same=old&&now.getTime()-Date.parse(old.window_started_at)<15*60*1000,count=same?old.failures+1:1,start=same?old.window_started_at:now.toISOString(),locked=count>=3?new Date(now.getTime()+15*60*1000).toISOString():null;
+  db.prepare('INSERT INTO login_attempts(attempt_key,failures,window_started_at,locked_until) VALUES(?,?,?,?) ON CONFLICT(attempt_key) DO UPDATE SET failures=excluded.failures,window_started_at=excluded.window_started_at,locked_until=excluded.locked_until').run(key,count,start,locked);
+  if(!locked){const user=db.prepare('SELECT id,email FROM users WHERE email=? COLLATE NOCASE AND active=1').get(email);if(user){const id=randomUUID(),code=String(randomInt(100000,999999)),expires=new Date(Date.now()+600000).toISOString();const sent=await deliverApplicantOtp('email',email,code,'lpk-password-reset');if(sent){db.prepare('DELETE FROM password_reset_requests WHERE user_id=?').run(user.id);db.prepare('INSERT INTO password_reset_requests(id,user_id,email,code_hash,expires_at) VALUES(?,?,?,?,?)').run(id,user.id,email,otpHash(id,'password_reset',code),expires);}}}
+  return send(res,202,{ok:true,message:'Jika email terdaftar, instruksi pemulihan akan dikirim.'});
+ }
+ if(req.method==='POST'&&url.pathname==='/api/public/password-reset/confirm'){
+  const b=await body(req),email=String(b.email||'').trim().toLowerCase(),code=String(b.code||''),password=String(b.newPassword||'');
+  if(password.length<14||password.length>256||!/^\\d{6}$/.test(code))return send(res,400,{error:'Kode valid dan password baru minimal 14 karakter wajib diisi'});
+  const reset=db.prepare('SELECT r.*,u.active FROM password_reset_requests r JOIN users u ON u.id=r.user_id WHERE r.email=? COLLATE NOCASE ORDER BY r.created_at DESC LIMIT 1').get(email);
+  if(!reset||!reset.active||reset.attempts>=5||Date.now()>Date.parse(reset.expires_at)||otpHash(reset.id,'password_reset',code)!==reset.code_hash){if(reset)db.prepare('UPDATE password_reset_requests SET attempts=attempts+1 WHERE id=?').run(reset.id);return send(res,400,{error:'Kode tidak valid atau kedaluwarsa'});}
+  const salt=randomBytes(16).toString('hex'),passwordHash=salt+':'+scryptSync(password,salt,64).toString('hex');
+  db.exec('BEGIN IMMEDIATE');try{db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(passwordHash,reset.user_id);db.prepare('DELETE FROM sessions WHERE user_id=?').run(reset.user_id);db.prepare('DELETE FROM password_reset_requests WHERE id=?').run(reset.id);audit({user_id:reset.user_id},'PASSWORD_RESET','user',reset.user_id);db.exec('COMMIT');}catch(err){db.exec('ROLLBACK');throw err;}
+  return send(res,200,{ok:true,message:'Password berhasil diperbarui. Silakan masuk kembali.'});
+ }
  if(req.method==='POST'&&url.pathname==='/api/login'){
   const b=await body(req),email=String(b.email||'').trim(),attemptKey=hash(email.toLowerCase()+'|'+(req.socket.remoteAddress||'unknown')),now=new Date(),record=db.prepare('SELECT * FROM login_attempts WHERE attempt_key=?').get(attemptKey);
   if(record?.locked_until&&Date.parse(record.locked_until)>now.getTime())return send(res,429,{error:'Terlalu banyak percobaan login. Coba lagi 15 menit.'});
