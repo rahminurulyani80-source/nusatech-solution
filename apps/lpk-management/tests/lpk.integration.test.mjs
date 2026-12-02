@@ -61,4 +61,16 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  const verified=await fetch(base+'/api/certificates/verify/LPK-CERT-0001').then(r=>r.json());assert.equal(verified.valid,true);
  assert.equal((await post('/certificates/'+certificate.id+'/revoke',{})).status,200);
  const revoked=await fetch(base+'/api/certificates/verify/LPK-CERT-0001').then(r=>r.json());assert.equal(revoked.valid,false);
+ const invoice=await post('/invoices',{participantId:participant.id,invoiceNo:'INV-LPK-0001',description:'Biaya pelatihan Web',amount:1500000,dueDate:'2026-12-31'});assert.equal(invoice.status,201);const invoiceData=await invoice.json();
+ const otherParticipant=await post('/participants',{registrationNo:'LPK-0002',name:'Peserta Kedua',programId:program.id});assert.equal(otherParticipant.status,201);
+ const otherInvoice=await post('/invoices',{participantId:(await otherParticipant.json()).id,invoiceNo:'INV-LPK-0002',description:'Biaya pelatihan Web',amount:500000,dueDate:'2026-12-31'});assert.equal(otherInvoice.status,201);
+ const ownInvoices=await fetch(base+'/api/invoices',{headers:{cookie:pcookie}}).then(r=>r.json());assert.equal(ownInvoices.items.length,1);assert.equal(ownInvoices.items[0].invoice_no,'INV-LPK-0001');
+ assert.equal((await ppost('/invoices',{participantId:participant.id,invoiceNo:'FORBIDDEN',description:'x',amount:1,dueDate:'2026-12-31'})).status,403);
+ const partial=await post('/invoices/'+invoiceData.id+'/payments',{amount:500000,paymentDate:'2026-12-03',reference:'TRX-001'});assert.equal(partial.status,201);assert.equal((await partial.json()).status,'partial');
+ const overpay=await post('/invoices/'+invoiceData.id+'/payments',{amount:1100000,paymentDate:'2026-12-03'});assert.equal(overpay.status,409);
+ const finalPayment=await post('/invoices/'+invoiceData.id+'/payments',{amount:1000000,paymentDate:'2026-12-04',reference:'TRX-002'});assert.equal(finalPayment.status,201);assert.equal((await finalPayment.json()).status,'paid');
+ const invoiceList=await fetch(base+'/api/invoices',{headers:{cookie}}).then(r=>r.json());assert.equal(invoiceList.items.find(x=>x.id===invoiceData.id).paid_amount,1500000);assert.equal(invoiceList.items.find(x=>x.id===invoiceData.id).status,'paid');
+ const paymentLedger=await fetch(base+'/api/payments',{headers:{cookie}}).then(r=>r.json());assert.equal(paymentLedger.items.length,2);
+ assert.equal((await fetch(base+'/api/payments',{headers:{cookie:pcookie}})).status,403);
+
 });
