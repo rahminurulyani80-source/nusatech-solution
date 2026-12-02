@@ -82,6 +82,28 @@ const server=http.createServer(async(req,res)=>{try{
  const statusMatch=url.pathname.match(/^\/api\/participants\/(\d+)\/status$/);
  if(req.method==='PATCH'&&statusMatch){if(!admin(u))return send(res,403,{error:'Forbidden'});const b=await body(req);if(!['registered','active','completed','withdrawn'].includes(b.status))return send(res,400,{error:'Status tidak valid'});const id=Number(statusMatch[1]),r=db.prepare('UPDATE participants SET status=? WHERE id=?').run(b.status,id);if(!r.changes)return send(res,404,{error:'Peserta tidak ditemukan'});audit(u,'STATUS_CHANGE','participant',id);return send(res,200,{ok:true});}
  if(req.method==='GET'&&url.pathname==='/api/results'){const sql='SELECT a.id,a.score,a.passed,a.started_at,a.submitted_at,e.title exam_title,p.registration_no,p.name participant_name FROM attempts a JOIN exams e ON e.id=a.exam_id JOIN participants p ON p.id=a.participant_id WHERE a.submitted_at IS NOT NULL';let items;if(u.role==='participant')items=db.prepare(sql+' AND p.id=? ORDER BY a.id DESC').all(u.participant_id||-1);else if(u.role==='instructor')items=db.prepare(sql+' AND p.id IN (SELECT m.participant_id FROM cohort_members m JOIN training_sessions s ON s.cohort_id=m.cohort_id WHERE s.instructor_user_id=?) ORDER BY a.id DESC').all(u.user_id);else if(admin(u))items=db.prepare(sql+' ORDER BY a.id DESC').all();else return send(res,403,{error:'Forbidden'});return send(res,200,{items});}
+ if(req.method==='GET'&&(url.pathname==='/api/reports/finance'||url.pathname==='/api/reports/finance.csv')){
+  if(!admin(u))return send(res,403,{error:'Forbidden'});
+  const from=String(url.searchParams.get('from')||''),to=String(url.searchParams.get('to')||'');
+  const validDate=v=>{if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(v))return false;const d=new Date(v+'T00:00:00Z');return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===v;};
+  if(!validDate(from)||!validDate(to)||from>to)return send(res,400,{error:'Rentang tanggal laporan tidak valid'});
+  const sql=`SELECT i.id,i.invoice_no,p.registration_no,p.name participant_name,i.description,i.amount,i.due_date,i.status,
+    COALESCE((SELECT SUM(pm.amount) FROM payments pm WHERE pm.invoice_id=i.id),0) paid_amount,
+    COALESCE((SELECT SUM(pm.amount) FROM payments pm WHERE pm.invoice_id=i.id AND pm.payment_date BETWEEN ? AND ?),0) period_received
+    FROM invoices i JOIN participants p ON p.id=i.participant_id
+    WHERE date(i.created_at) BETWEEN ? AND ? ORDER BY i.due_date,i.invoice_no`;
+  const rows=db.prepare(sql).all(from,to,from,to);
+  const paymentSummary=db.prepare('SELECT COUNT(*) payment_count,COALESCE(SUM(amount),0) received_amount FROM payments WHERE payment_date BETWEEN ? AND ?').get(from,to);
+  const summary={invoice_count:rows.length,invoiced_amount:rows.reduce((n,x)=>n+x.amount,0),received_amount:paymentSummary.received_amount,payment_count:paymentSummary.payment_count,outstanding_amount:rows.reduce((n,x)=>n+x.amount-x.paid_amount,0),overdue_count:rows.filter(x=>x.amount>x.paid_amount&&x.due_date<to).length,overdue_amount:rows.filter(x=>x.amount>x.paid_amount&&x.due_date<to).reduce((n,x)=>n+x.amount-x.paid_amount,0)};
+  audit(u,'REPORT','finance',null);
+  if(url.pathname.endsWith('.csv')){
+   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+   const lines=[['No. Tagihan','No. Registrasi','Peserta','Uraian','Nilai Tagihan','Total Dibayar','Diterima pada Periode','Sisa Tagihan','Jatuh Tempo','Status'],...rows.map(x=>[x.invoice_no,x.registration_no,x.participant_name,x.description,x.amount,x.paid_amount,x.period_received,x.amount-x.paid_amount,x.due_date,x.status])];
+   const csv='\\uFEFF'+lines.map(row=>row.map(q).join(',')).join('\\r\\n');
+   res.writeHead(200,{'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="lpk-rekonsiliasi-'+from+'-'+to+'.csv"','cache-control':'no-store','x-content-type-options':'nosniff'});return res.end(csv);
+  }
+  return send(res,200,{from,to,summary,items:rows});
+ }
  if(req.method==='GET'&&url.pathname==='/api/invoices'){
   if(!admin(u)&&u.role!=='participant')return send(res,403,{error:'Forbidden'});
   const sql="SELECT i.id,i.invoice_no,i.participant_id,p.registration_no,p.name participant_name,i.description,i.amount,i.due_date,i.status,i.created_at,COALESCE((SELECT SUM(pm.amount) FROM payments pm WHERE pm.invoice_id=i.id),0) paid_amount FROM invoices i JOIN participants p ON p.id=i.participant_id";
