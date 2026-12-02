@@ -18,7 +18,7 @@ This tracker separates implemented capabilities from release acceptance. A green
 - [x] Invoices, partial/full payments, receipts and finance reconciliation.
 - [x] Public application form, consent capture, admission decisions and private document storage/download controls.
 - [x] Institutional identity settings exist; official identity remains pending and must not be fabricated.
-- [x] Latest verified LPK CI run #432 successful: server syntax checks and 12 LPK tests passed (including OTP provider-stub flow, application-status privacy checks, ClamAV clean/EICAR behavior, finance-officer permissions/workflows, and applicant/dashboard JavaScript parsing).
+- [x] Latest verified LPK CI run #454 successful: server syntax checks and 13 LPK tests passed (including applicant OTP, application-status privacy, ClamAV clean/EICAR, finance-officer workflows, password recovery, and UI JavaScript parsing).
 
 ## Outstanding release gates
 
@@ -31,7 +31,7 @@ This tracker separates implemented capabilities from release acceptance. A green
 | Exams | Question-bank lifecycle, retake/remedial policy, timer boundary, duplicate/replay and essay moderation acceptance tests | NOT DONE |
 | Practical assessment | Evidence attachment lifecycle, assessor calibration and rubric boundary/consistency tests | NOT DONE |
 | Finance | Least-privilege finance-officer account, invoice creation, partial payment recording, and reconciliation-report access tested; scholarship/discount ledger rules and broader finance audit remain | PARTIAL |
-| Account recovery | Secure password recovery tokens, expiry, single-use enforcement, session revocation and audit tests | NOT DONE |
+| Account recovery | Email recovery code, 10-minute expiry, 5-attempt limit, single-use consumption, password update, session revocation and audit; live email-provider delivery still pending | IMPLEMENTED — PROVIDER ACCEPTANCE PENDING |
 | Authorization/security | Full role × object × action matrix, IDOR tests, rate limits, security headers, privacy and accessibility review | NOT DONE |
 | Browser E2E | Registration → admission → learning → attendance → exams → assessment → payment → certificate journey | NOT DONE |
 | Operations | Clean-clone installation, migration rollback, backup integrity, restore drill and documented recovery evidence | NOT DONE |
