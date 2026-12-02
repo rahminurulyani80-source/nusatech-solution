@@ -7,7 +7,8 @@ import {DatabaseSync} from 'node:sqlite';
 const ROOT=resolve(dirname(fileURLToPath(import.meta.url)),'..'),DATA=resolve(process.env.LPK_DATA_DIR||resolve(ROOT,'../../var/lpk'));
 mkdirSync(DATA,{recursive:true,mode:0o700});
 const db=new DatabaseSync(resolve(DATA,'lpk.sqlite'));db.exec(readFileSync(resolve(ROOT,'migrations/001_initial.sql'),'utf8'));db.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL;');
-const HOST=process.env.LPK_HOST||'127.0.0.1',PORT=Number(process.env.LPK_PORT||8789),COOKIE='lpk_session',DAY=86400000;
+const applicationColumns=new Set(db.prepare('PRAGMA table_info(applications)').all().map(x=>x.name));if(!applicationColumns.has('consent_at'))db.exec('ALTER TABLE applications ADD COLUMN consent_at TEXT');if(!applicationColumns.has('consent_version'))db.exec('ALTER TABLE applications ADD COLUMN consent_version TEXT');
+const HOST=process.env.LPK_HOST||'127.0.0.1',PORT=Number(process.env.LPK_PORT||8789),COOKIE='lpk_session',DAY=86400000,PRIVACY_VERSION='LPK-PRIVACY-2026-12-03-v1';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const send=(res,status,data,headers={})=>{res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff',...headers});res.end(JSON.stringify(data));};
 const body=req=>new Promise((ok,no)=>{let s='';req.on('data',c=>{s+=c;if(s.length>1e6)no(Error('Payload too large'));});req.on('end',()=>{try{ok(s?JSON.parse(s):{});}catch{no(Error('Invalid JSON'));}});req.on('error',no);});
@@ -22,6 +23,9 @@ const server=http.createServer(async(req,res)=>{try{
  if(req.method==='GET'&&url.pathname==='/api/health')return send(res,200,{ok:true,app:'LPK Management'});
  if(req.method==='GET'&&url.pathname.startsWith('/api/certificates/verify/')){const no=decodeURIComponent(url.pathname.split('/').pop());const cert=db.prepare('SELECT c.certificate_no,c.issued_at,c.status,p.name participant_name,pr.name program_name FROM certificates c JOIN participants p ON p.id=c.participant_id LEFT JOIN programs pr ON pr.id=c.program_id WHERE c.certificate_no=?').get(no);return cert?send(res,200,{valid:cert.status==='valid',certificate:cert}):send(res,404,{valid:false,error:'Sertifikat tidak ditemukan'});}
  if(req.method==='GET'&&url.pathname==='/')return staticFile(res);
+ if(req.method==='GET'&&url.pathname==='/privacy'){
+  const p=resolve(ROOT,'public/privacy.html');res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','content-security-policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"});return res.end(readFileSync(p));
+ }
  if(req.method==='GET'&&url.pathname==='/apply'){
   const p=resolve(ROOT,'public/apply.html');
   res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','content-security-policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"});return res.end(readFileSync(p));
@@ -43,7 +47,7 @@ const server=http.createServer(async(req,res)=>{try{
   if(b.consent!==true)return send(res,400,{error:'Persetujuan pemrosesan data wajib diberikan'});
   if(name.length<2||name.length>160||!/^[-+() 0-9]{8,24}$/.test(phone)||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!Number.isSafeInteger(programId)||!db.prepare('SELECT id FROM programs WHERE id=? AND active=1').get(programId))return send(res,400,{error:'Nama, email, nomor telepon, dan program aktif wajib diisi dengan benar'});
   const applicationNo='WEB-'+new Date().toISOString().slice(0,10).replace(/-/g,'')+'-'+randomBytes(4).toString('hex').toUpperCase();
-  const result=db.prepare('INSERT INTO applications(application_no,applicant_name,email,phone,program_id,education,address,notes) VALUES(?,?,?,?,?,?,?,?)').run(applicationNo,name,email,phone,programId,String(b.education||'').trim().slice(0,80),String(b.address||'').trim().slice(0,500),'Dikirim melalui portal pendaftaran publik');
+  const result=db.prepare('INSERT INTO applications(application_no,applicant_name,email,phone,program_id,education,address,notes,consent_at,consent_version) VALUES(?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP,?)').run(applicationNo,name,email,phone,programId,String(b.education||'').trim().slice(0,80),String(b.address||'').trim().slice(0,500),'Dikirim melalui portal pendaftaran publik',PRIVACY_VERSION);
   return send(res,201,{ok:true,applicationNo,status:'pending',message:'Pendaftaran diterima. Simpan nomor pendaftaran untuk komunikasi dengan LPK.'});
  }
 
