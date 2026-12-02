@@ -245,6 +245,35 @@ const server=http.createServer(async(req,res)=>{try{
   if(!admin(u))return send(res,403,{error:'Forbidden'});
   return send(res,200,{items:db.prepare('SELECT pm.*,i.invoice_no,p.name participant_name,u.name received_by_name FROM payments pm JOIN invoices i ON i.id=pm.invoice_id JOIN participants p ON p.id=i.participant_id LEFT JOIN users u ON u.id=pm.received_by ORDER BY pm.id DESC').all()});
  }
+
+ if(req.method==='GET'&&url.pathname==='/api/alumni'){
+  if(!admin(u)&&u.role!=='participant')return send(res,403,{error:'Forbidden'});
+  const base='SELECT af.*,p.registration_no,p.name participant_name,p.email participant_email FROM alumni_followups af JOIN participants p ON p.id=af.participant_id';
+  const items=u.role==='participant'?db.prepare(base+' WHERE af.participant_id=? ORDER BY af.followup_date DESC,af.id DESC').all(u.participant_id||-1):db.prepare(base+' ORDER BY af.followup_date DESC,af.id DESC').all();
+  return send(res,200,{items});
+ }
+ if(req.method==='POST'&&url.pathname==='/api/alumni/followups'){
+  if(!admin(u))return send(res,403,{error:'Forbidden'});
+  const b=await body(req),participantId=Number(b.participantId),followupDate=String(b.followupDate||''),status=String(b.employmentStatus||''),nextDate=String(b.nextFollowupDate||'');
+  const validDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
+  const participant=db.prepare("SELECT * FROM participants WHERE id=? AND status='completed'").get(participantId);
+  if(!participant||!validDate(followupDate)||!['employed','self_employed','unemployed','continuing_study','unknown'].includes(status)||(nextDate&&!validDate(nextDate))||(nextDate&&nextDate<followupDate))return send(res,400,{error:'Hanya lulusan dengan tanggal dan status kerja yang valid dapat dicatat'});
+  const employer=String(b.employerName||'').trim(),job=String(b.jobTitle||'').trim(),industry=String(b.industry||'').trim(),notes=String(b.notes||'').trim();
+  if(employer.length>180||job.length>180||industry.length>120||notes.length>5000)return send(res,400,{error:'Panjang data tindak lanjut melebihi batas'});
+  const result=db.prepare('INSERT INTO alumni_followups(participant_id,followup_date,employment_status,employer_name,job_title,industry,next_followup_date,notes,created_by) VALUES(?,?,?,?,?,?,?,?,?)').run(participantId,followupDate,status,employer,job,industry,nextDate||null,notes,u.user_id);
+  audit(u,'FOLLOW_UP','alumni',result.lastInsertRowid);return send(res,201,{id:Number(result.lastInsertRowid)});
+ }
+ if(req.method==='GET'&&url.pathname==='/api/reports/alumni'){
+  if(!admin(u))return send(res,403,{error:'Forbidden'});
+  const from=String(url.searchParams.get('from')||''),to=String(url.searchParams.get('to')||'');
+  const validDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
+  if(!validDate(from)||!validDate(to)||from>to)return send(res,400,{error:'Rentang tanggal alumni tidak valid'});
+  const statuses=db.prepare('SELECT employment_status,COUNT(*) count FROM alumni_followups WHERE followup_date BETWEEN ? AND ? GROUP BY employment_status ORDER BY employment_status').all(from,to);
+  const items=db.prepare('SELECT af.*,p.registration_no,p.name participant_name FROM alumni_followups af JOIN participants p ON p.id=af.participant_id WHERE af.followup_date BETWEEN ? AND ? ORDER BY af.followup_date DESC,p.name').all(from,to);
+  const total=statuses.reduce((n,x)=>n+x.count,0),employed=statuses.filter(x=>['employed','self_employed'].includes(x.employment_status)).reduce((n,x)=>n+x.count,0);
+  return send(res,200,{from,to,summary:{followup_count:total,employed_count:employed,employment_rate:total?Math.round(employed*10000/total)/100:0},statuses,items});
+ }
+
  if(req.method==='GET'&&url.pathname==='/api/reports/operations'){
   if(!admin(u))return send(res,403,{error:'Forbidden'});
   const from=String(url.searchParams.get('from')||''),to=String(url.searchParams.get('to')||'');
