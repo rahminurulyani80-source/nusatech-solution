@@ -29,3 +29,9 @@ test('login page exposes secure password recovery controls',()=>{
  assert.ok(html.includes('/api/public/password-reset/request'));
  assert.ok(html.includes('/api/public/password-reset/confirm'));
 });
+
+test('exam administration exposes attempt and remedial policy fields',()=>{
+ const html=readFileSync('apps/lpk-management/public/index.html','utf8');
+ assert.match(html,/name="maxAttempts"/);
+ assert.match(html,/name="retakeDelayMinutes"/);
+});
