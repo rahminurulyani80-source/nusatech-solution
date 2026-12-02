@@ -59,6 +59,7 @@ const server=http.createServer(async(req,res)=>{try{
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!/^\+?[0-9]{8,15}$/.test(phone))return send(res,400,{error:'Email dan nomor telepon tidak valid'});
   const recent=db.prepare("SELECT created_at FROM applicant_verifications WHERE email=? OR phone=? ORDER BY created_at DESC LIMIT 1").get(email,phone);
   if(recent&&Date.now()-Date.parse(recent.created_at)<60000)return send(res,429,{error:'Tunggu 60 detik sebelum meminta kode baru'});
+  if(process.env.NODE_ENV==='production'&&!process.env.LPK_OTP_PEPPER)return send(res,503,{error:'Konfigurasi keamanan verifikasi belum lengkap'});db.prepare("DELETE FROM applicant_verifications WHERE datetime(created_at)<datetime('now','-1 day')").run();
   const id=randomUUID(),emailCode=String(randomInt(100000,999999)),phoneCode=String(randomInt(100000,999999)),expires=new Date(Date.now()+600000).toISOString();
   const emailSent=await deliverApplicantOtp('email',email,emailCode),phoneSent=await deliverApplicantOtp('phone',phone,phoneCode);
   if(!emailSent||!phoneSent)return send(res,503,{error:'Layanan verifikasi belum tersedia. Pendaftaran belum dibuat.'});
@@ -106,6 +107,7 @@ const server=http.createServer(async(req,res)=>{try{
 
   const applicationNo='WEB-'+new Date().toISOString().slice(0,10).replace(/-/g,'')+'-'+randomBytes(4).toString('hex').toUpperCase();
   const result=db.prepare('INSERT INTO applications(application_no,applicant_name,email,phone,program_id,education,address,notes,consent_at,consent_version) VALUES(?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP,?)').run(applicationNo,name,email,phone,programId,String(b.education||'').trim().slice(0,80),String(b.address||'').trim().slice(0,500),'Dikirim melalui portal pendaftaran publik',PRIVACY_VERSION);
+  db.prepare('DELETE FROM applicant_verifications WHERE id=?').run(verificationId);
   return send(res,201,{ok:true,applicationNo,status:'pending',message:'Pendaftaran diterima. Simpan nomor pendaftaran untuk komunikasi dengan LPK.'});
  }
 
