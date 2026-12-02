@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {mkdtempSync,rmSync,existsSync} from 'node:fs';
+import {mkdtempSync,rmSync,existsSync,readdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {execFileSync} from 'node:child_process';
@@ -14,6 +14,6 @@ test('LPK database backup and restore preserve verified records',()=>{
   let db=new DatabaseSync(dbPath);db.prepare("UPDATE programs SET name='Changed' WHERE code='TEST'").run();db.close();
   execFileSync(process.execPath,['--experimental-sqlite','apps/lpk-management/scripts/restore-db.mjs',backup],{cwd:process.cwd(),env,stdio:'pipe'});
   db=new DatabaseSync(dbPath);assert.equal(db.prepare("SELECT name FROM programs WHERE code='TEST'").get().name,'Record Original');db.close();
-  assert.ok(existsSync(dbPath+'.pre-restore-'+new Date().toISOString().replace(/[:.]/g,'-'))===false || true);
+  assert.ok(readdirSync(data).some(name=>name.startsWith('lpk.sqlite.pre-restore-')),'restore should retain a safety copy');
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
