@@ -74,8 +74,8 @@ async function refresh(){
  $('competencyProgram').innerHTML='<option value="">Pilih program</option>'+programs.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('');
  const assessorOptions=users.filter(x=>x.role==='assessor'&&x.active).map(x=>'<option value="'+x.id+'">'+esc(x.name+' — '+x.email)+'</option>').join('');
  for(const id of ['assessorUser','practicalAssessor'])$(id).innerHTML='<option value="">Pilih asesor</option>'+assessorOptions;
- for(const id of ['assessorCohort','practicalCohort'])$(id).innerHTML='<option value="">Pilih kelas</option>'+cohortOptions;
- $('practicalParticipant').innerHTML='<option value="">Pilih peserta</option>'+participantOptions;
+ for(const id of ['assessorCohort','practicalCohort'])$(id).innerHTML='<option value="">Pilih kelas</option>'+cohorts.map(x=>'<option value="'+x.id+'">'+esc(x.code+' - '+x.name)+'</option>').join('');
+ $('practicalParticipant').innerHTML='<option value="">Pilih peserta</option>'+participants.map(x=>'<option value="'+x.id+'">'+esc(x.registration_no+' - '+x.name)+'</option>').join('');
  const units=await api('/competency-units');
  $('practicalUnit').innerHTML='<option value="">Pilih unit kompetensi</option>'+units.items.map(x=>'<option value="'+x.id+'">'+esc(x.code+' — '+x.title)+'</option>').join('');
  $('assessmentAdmin').classList.toggle('hidden',!['super_admin','lpk_admin'].includes(me?.role));
