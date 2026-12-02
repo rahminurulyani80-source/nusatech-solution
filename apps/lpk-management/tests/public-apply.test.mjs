@@ -14,3 +14,10 @@ test('public applicant page exposes OTP verification and application status look
  assert.equal(scripts.length,1);
  assert.doesNotThrow(()=>new vm.Script(scripts[0][1]),'public applicant JavaScript must parse');
 });
+
+test('finance officer UI is scoped to billing and finance workflows',()=>{
+ const html=readFileSync('apps/lpk-management/public/index.html','utf8');
+ assert.match(html,/finance_officer/);
+ assert.match(html,/api\\/finance\\/participants/);
+ assert.match(html,/financeReportForm/);
+});
