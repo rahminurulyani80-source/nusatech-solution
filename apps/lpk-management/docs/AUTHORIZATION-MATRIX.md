@@ -23,7 +23,7 @@ This document records the role boundaries visible in the current API implementat
 | Finance participant reference list | Deny unless finance-only | Allow minimal fields | Deny | Deny | Deny |
 | Cohort assessor assignment | Allow | Deny | Deny | Deny | Deny |
 | Competency unit list | Allow | Deny | Active program units | Assigned cohort units | Own cohort program units |
-| Rubric read | Allow | Deny | Deny | Current implementation allows assessor role; assignment scope must be verified | Deny |
+| Rubric read | Allow | Deny | Deny | Allow only when assessor is assigned to a cohort in the competency unit's program; cross-program denial regression added, same-program cohort scope still to review | Deny |
 | Rubric create | Allow | Deny | Deny | Deny | Deny |
 | Practical assessment schedule | Allow | Deny | Deny | Deny | Deny |
 | Practical assessment list | All | Deny | Deny | Assigned assessor's assessments | Own assessments |
@@ -39,7 +39,7 @@ This document records the role boundaries visible in the current API implementat
 
 ## Explicit unresolved security checks
 
-1. **Assessor rubric scope:** the rubric GET endpoint checks the assessor role but does not visibly constrain the competency unit to an assessor-assigned cohort. Add an IDOR test and enforce assignment/program scope before release.
+1. **Assessor rubric scope:** the rubric GET endpoint now requires an assessor assignment in a cohort for the competency unit's program. A cross-program IDOR regression test is present. Review whether program-wide visibility is intended or whether the rubric must be limited to the exact assigned cohort; retain tests for both outcomes.
 2. **Practical evidence lifecycle:** no accepted end-to-end evidence attachment flow is documented yet. Require private storage, MIME/signature validation, size limits, malware scan fail-closed behavior, assessor-only access to assigned evidence, participant ownership checks, and audit events.
 3. **Instructor cohort scoping:** test every read/write endpoint with an instructor assigned to a different cohort and with a participant outside the instructor's cohort.
 4. **Participant IDOR:** test changing participant, cohort, attempt, assessment, assignment, invoice, certificate and document IDs in every path and request body.
