@@ -331,10 +331,10 @@ const server=http.createServer(async(req,res)=>{try{
   if(!evidence)return send(res,404,{error:'Bukti asesmen tidak ditemukan'});
   const allowed=admin(u)||(u.role==='participant'&&u.participant_id===evidence.participant_id)||(u.role==='assessor'&&u.user_id===evidence.assessor_user_id&&!!db.prepare('SELECT 1 FROM cohort_assessors WHERE cohort_id=? AND assessor_user_id=?').get(evidence.cohort_id,u.user_id));
   if(!allowed)return send(res,403,{error:'Tidak memiliki akses ke bukti asesmen ini'});
-  if(evidence.scan_status!=='clean'||!/^[a-f0-9-]{36}\\.(pdf|png|jpg)$/.test(evidence.file_key))return send(res,423,{error:'Berkas belum lolos pemeriksaan keamanan'});
+  if(evidence.scan_status!=='clean'||! /^[a-f0-9-]{36}\.(pdf|png|jpg)$/.test(evidence.file_key))return send(res,423,{error:'Berkas belum lolos pemeriksaan keamanan'});
   const file=resolve(PRIVATE_DOCUMENTS,evidence.file_key);if(!file.startsWith(PRIVATE_DOCUMENTS+'/')||!existsSync(file))return send(res,404,{error:'Berkas tidak ditemukan'});
-  const safeName=evidence.file_name.replace(/[^\\w.\\- ]/g,'_').slice(0,120)||'bukti';
-  audit(u,'DOWNLOAD','practical_assessment_evidence',id);res.writeHead(200,{'content-type':evidence.mime_type,'content-length':evidence.file_size,'content-disposition':"attachment; filename=\\""+safeName+"\\"",'cache-control':'no-store','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; sandbox"});return res.end(readFileSync(file));
+  const safeName=evidence.file_name.replace(/[^\w.\- ]/g,'_').slice(0,120)||'bukti';
+  audit(u,'DOWNLOAD','practical_assessment_evidence',id);res.writeHead(200,{'content-type':evidence.mime_type,'content-length':evidence.file_size,'content-disposition':'attachment; filename="'+safeName+'"','cache-control':'no-store','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; sandbox"});return res.end(readFileSync(file));
  }
  const practicalEvidence=url.pathname.match(/^\/api\/practical-assessments\/(\d+)\/evidence$/);
  if(practicalEvidence){
