@@ -24,6 +24,7 @@ This tracker separates implemented capabilities from release acceptance. A green
 - [x] Institutional identity settings support HTTPS public URL, logo and signature uploads; official identity remains pending and must not be fabricated.
 - [x] Role authorization audit baseline documented in [AUTHORIZATION-MATRIX.md](AUTHORIZATION-MATRIX.md); documentation is not proof that the matrix has passed.
 - [x] Assessor rubric route syntax corrected; CI #502 passed on commit `4797fd240cd4ac81f084cb65691380a9b5e181e1`.
+- [x] Practical-assessment evidence storage/API and participant upload UI added; PDF/PNG/JPEG signature and extension validation, 512 KiB limit, private UUID storage, 0600 permissions, SHA-256 metadata, fail-closed ClamAV scanning, assignment-scoped assessor download, participant ownership and audit events covered by integration tests. LPK CI run #47047618116 passed on commit `f840c1989af3e263ae536d99f97140918fa7edd5`.
 - [ ] Assessor cross-program rubric IDOR regression test added on commit `0b9218c75ca23a0213922af18c0dd8932c4146f0`; awaiting CI execution and review.
 - [x] Latest verified LPK CI run #490 (GitHub Actions run ID 46995824906): SUCCESS. The job completed Node syntax checks for `src/server.js` and `scripts/bootstrap-admin.mjs`, then `npm run test:lpk` successfully. The preceding acceptance baseline reported 14 tests passed / 0 failed; retain actual run logs as evidence for any expanded test-count claim.
 
@@ -36,7 +37,7 @@ This tracker separates implemented capabilities from release acceptance. A green
 | Malware scanning | Install ClamAV on target host, update signatures, run clean and EICAR files through the real scanner; prove fail-closed behavior | IMPLEMENTED — HOST ACCEPTANCE PENDING |
 | Private documents | Preview/download authorization matrix, MIME sniffing defenses, size limits, retention/deletion policy and audit verification | PARTIAL |
 | Exams | Question-bank lifecycle, timer/replay boundary tests, essay moderation and remedial/retake acceptance | PARTIAL |
-| Practical assessment | Evidence attachment upload/storage/review lifecycle, assessor calibration and rubric boundary/consistency tests | PARTIAL — EVIDENCE ATTACHMENTS NOT ACCEPTED |
+| Practical assessment | Evidence attachment upload/storage/review lifecycle, assessor calibration and rubric boundary/consistency tests | IMPLEMENTED — CI VERIFIED; CALIBRATION & OPERATIONAL ACCEPTANCE PENDING |
 | Finance | Broader finance audit, refund/void/adjustment boundaries and role isolation acceptance | PARTIAL |
 | Authorization/security | Full role × object × action matrix, IDOR tests, rate limits, security headers, privacy and accessibility review | NOT DONE — AUDIT BASELINE ONLY |
 | Browser E2E | Registration → admission → learning → attendance → exams → practical assessment → payment → certificate journey | NOT DONE |
@@ -47,7 +48,7 @@ This tracker separates implemented capabilities from release acceptance. A green
 ## Security findings to close
 
 1. The assessor rubric-read route now requires an assessor assignment in a cohort for the competency unit's program. A cross-program denial regression test has been added; CI evidence is pending. Same-program cohort scoping and broader object-level tests still require review.
-2. Practical-assessment evidence attachment lifecycle is not implemented/accepted end-to-end. Require private storage, content validation, malware scan fail-closed behavior, assignment-scoped assessor access, participant ownership checks and audit events.
+2. Practical-assessment evidence attachments are implemented with private storage, file signature/extension validation, 512 KiB limit, fail-closed scan, owner/assigned-assessor authorization and audit events. Remaining work: assessor calibration, real ClamAV host acceptance, retention policy and browser E2E.
 3. Apply the complete allow/deny and cross-object tests in [AUTHORIZATION-MATRIX.md](AUTHORIZATION-MATRIX.md). Do not mark the matrix complete based on documentation alone.
 
 ## Mandatory safety and release rules
@@ -61,7 +62,7 @@ This tracker separates implemented capabilities from release acceptance. A green
 
 ## Next implementation order
 
-1. Add and test private practical-assessment evidence attachments, including file validation, scanning, ownership and assessor authorization.
+1. Complete practical-assessment evidence acceptance: assessor calibration, real ClamAV host verification, retention policy and browser E2E.
 2. Fix assessor rubric-read object scope and add cross-cohort IDOR regression tests.
 3. Complete question-bank lifecycle and exam timer/replay boundary acceptance.
 4. Finish private-document preview/retention/privacy controls and broader finance audit.
