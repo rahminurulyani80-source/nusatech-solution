@@ -12,6 +12,7 @@ const db=new DatabaseSync(resolve(DATA,'lpk.sqlite'));db.exec(readFileSync(resol
 const userColumns=new Set(db.prepare('PRAGMA table_info(users)').all().map(x=>x.name));if(!userColumns.has('finance_only'))db.exec('ALTER TABLE users ADD COLUMN finance_only INTEGER NOT NULL DEFAULT 0 CHECK(finance_only IN (0,1))');
 const applicationColumns=new Set(db.prepare('PRAGMA table_info(applications)').all().map(x=>x.name));if(!applicationColumns.has('consent_at'))db.exec('ALTER TABLE applications ADD COLUMN consent_at TEXT');if(!applicationColumns.has('consent_version'))db.exec('ALTER TABLE applications ADD COLUMN consent_version TEXT');
 const applicationDocumentColumns=new Set(db.prepare('PRAGMA table_info(application_documents)').all().map(x=>x.name));for(const [name,sql] of [['file_key',"ALTER TABLE application_documents ADD COLUMN file_key TEXT NOT NULL DEFAULT ''"],['mime_type',"ALTER TABLE application_documents ADD COLUMN mime_type TEXT NOT NULL DEFAULT ''"],['file_size',"ALTER TABLE application_documents ADD COLUMN file_size INTEGER NOT NULL DEFAULT 0"],['sha256',"ALTER TABLE application_documents ADD COLUMN sha256 TEXT NOT NULL DEFAULT ''"],['scan_status',"ALTER TABLE application_documents ADD COLUMN scan_status TEXT NOT NULL DEFAULT 'not_scanned'"]])if(!applicationDocumentColumns.has(name))db.exec(sql);
+db.exec("CREATE TABLE IF NOT EXISTS practical_assessment_evidence (id INTEGER PRIMARY KEY,assessment_id INTEGER NOT NULL REFERENCES practical_assessments(id) ON DELETE CASCADE,uploaded_by INTEGER NOT NULL REFERENCES users(id),file_name TEXT NOT NULL,file_key TEXT NOT NULL UNIQUE,mime_type TEXT NOT NULL,file_size INTEGER NOT NULL CHECK(file_size>0 AND file_size<=524288),sha256 TEXT NOT NULL,scan_status TEXT NOT NULL CHECK(scan_status='clean'),created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");db.exec('CREATE INDEX IF NOT EXISTS idx_practical_evidence_assessment ON practical_assessment_evidence(assessment_id,created_at)');
 const invoiceColumns=new Set(db.prepare('PRAGMA table_info(invoices)').all().map(x=>x.name));for(const [name,sql] of [['subtotal_amount','ALTER TABLE invoices ADD COLUMN subtotal_amount INTEGER NOT NULL DEFAULT 0'],['discount_amount','ALTER TABLE invoices ADD COLUMN discount_amount INTEGER NOT NULL DEFAULT 0'],['discount_reason',"ALTER TABLE invoices ADD COLUMN discount_reason TEXT NOT NULL DEFAULT ''"]])if(!invoiceColumns.has(name))db.exec(sql);db.exec('UPDATE invoices SET subtotal_amount=amount WHERE subtotal_amount=0');
 const certificateColumns=new Set(db.prepare('PRAGMA table_info(certificates)').all().map(x=>x.name));if(!certificateColumns.has('expires_on'))db.exec('ALTER TABLE certificates ADD COLUMN expires_on TEXT');
 const examColumns=new Set(db.prepare('PRAGMA table_info(exams)').all().map(x=>x.name));if(!examColumns.has('max_attempts'))db.exec('ALTER TABLE exams ADD COLUMN max_attempts INTEGER NOT NULL DEFAULT 1 CHECK(max_attempts BETWEEN 1 AND 10)');if(!examColumns.has('retake_delay_minutes'))db.exec('ALTER TABLE exams ADD COLUMN retake_delay_minutes INTEGER NOT NULL DEFAULT 0 CHECK(retake_delay_minutes BETWEEN 0 AND 43200)');
@@ -323,6 +324,40 @@ const server=http.createServer(async(req,res)=>{try{
   db.exec('BEGIN IMMEDIATE');try{db.prepare("UPDATE practical_assessments SET score=?,status=?,feedback=?,assessed_at=CURRENT_TIMESTAMP WHERE id=? AND status='scheduled'").run(score,status,feedback,id);const insertRubric=db.prepare('INSERT INTO practical_assessment_rubric_scores(assessment_id,criterion_id,awarded_points,note,assessed_by) VALUES(?,?,?,?,?)');for(const item of rubricRows)insertRubric.run(id,item.criterionId,item.points,item.note,u.user_id);audit(u,'ASSESS','practical_assessment',id);db.exec('COMMIT');return send(res,200,{ok:true,score,rubricCriteriaScored:rubricRows.length});}catch(err){db.exec('ROLLBACK');throw err;}
  }
 
+
+ const practicalEvidenceFile=url.pathname.match(/^\\/api\\/practical-assessment-evidence\\/(\\d+)\\/file$/);
+ if(req.method==='GET'&&practicalEvidenceFile){
+  const id=Number(practicalEvidenceFile[1]),evidence=db.prepare('SELECT e.*,pa.participant_id,pa.assessor_user_id,pa.cohort_id FROM practical_assessment_evidence e JOIN practical_assessments pa ON pa.id=e.assessment_id WHERE e.id=?').get(id);
+  if(!evidence)return send(res,404,{error:'Bukti asesmen tidak ditemukan'});
+  const allowed=admin(u)||(u.role==='participant'&&u.participant_id===evidence.participant_id)||(u.role==='assessor'&&u.user_id===evidence.assessor_user_id&&!!db.prepare('SELECT 1 FROM cohort_assessors WHERE cohort_id=? AND assessor_user_id=?').get(evidence.cohort_id,u.user_id));
+  if(!allowed)return send(res,403,{error:'Tidak memiliki akses ke bukti asesmen ini'});
+  if(evidence.scan_status!=='clean'||!/^[a-f0-9-]{36}\\.(pdf|png|jpg)$/.test(evidence.file_key))return send(res,423,{error:'Berkas belum lolos pemeriksaan keamanan'});
+  const file=resolve(PRIVATE_DOCUMENTS,evidence.file_key);if(!file.startsWith(PRIVATE_DOCUMENTS+'/')||!existsSync(file))return send(res,404,{error:'Berkas tidak ditemukan'});
+  const safeName=evidence.file_name.replace(/[^\\w.\\- ]/g,'_').slice(0,120)||'bukti';
+  audit(u,'DOWNLOAD','practical_assessment_evidence',id);res.writeHead(200,{'content-type':evidence.mime_type,'content-length':evidence.file_size,'content-disposition':"attachment; filename=\\""+safeName+"\\"",'cache-control':'no-store','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; sandbox"});return res.end(readFileSync(file));
+ }
+ const practicalEvidence=url.pathname.match(/^\\/api\\/practical-assessments\\/(\\d+)\\/evidence$/);
+ if(practicalEvidence){
+  const assessmentId=Number(practicalEvidence[1]),assessment=db.prepare('SELECT * FROM practical_assessments WHERE id=?').get(assessmentId);if(!assessment)return send(res,404,{error:'Jadwal asesmen tidak ditemukan'});
+  const owner=u.role==='participant'&&u.participant_id===assessment.participant_id,assessor=u.role==='assessor'&&u.user_id===assessment.assessor_user_id&&!!db.prepare('SELECT 1 FROM cohort_assessors WHERE cohort_id=? AND assessor_user_id=?').get(assessment.cohort_id,u.user_id);
+  if(req.method==='GET'){
+   if(!admin(u)&&!owner&&!assessor)return send(res,403,{error:'Tidak memiliki akses ke bukti asesmen ini'});
+   return send(res,200,{items:db.prepare('SELECT e.id,e.assessment_id,e.uploaded_by,e.file_name,e.mime_type,e.file_size,e.sha256,e.scan_status,e.created_at,u.name uploader_name FROM practical_assessment_evidence e JOIN users u ON u.id=e.uploaded_by WHERE e.assessment_id=? ORDER BY e.created_at,e.id').all(assessmentId)});
+  }
+  if(req.method==='POST'){
+   if(!admin(u)&&!owner)return send(res,403,{error:'Hanya peserta pemilik asesmen atau admin yang dapat mengunggah bukti'});
+   if(assessment.status!=='scheduled')return send(res,409,{error:'Bukti hanya dapat ditambahkan sebelum asesmen dinilai'});
+   const b=await body(req),fileName=Array.from(String(b.fileName||'').replaceAll(String.fromCharCode(92),'/').split('/').pop()).filter(c=>c.charCodeAt(0)>=32&&c.charCodeAt(0)!==127).join('').trim().slice(0,120),data=String(b.fileData||''),comma=data.indexOf(','),header=data.slice(0,comma),payload=data.slice(comma+1),mime=header==='data:application/pdf;base64'?'application/pdf':header==='data:image/png;base64'?'image/png':header==='data:image/jpeg;base64'?'image/jpeg':'';
+   if(!fileName||comma<0||!mime||payload.length>700000||!/^[A-Za-z0-9+/]+={0,2}$/.test(payload))return send(res,400,{error:'File PDF, PNG, atau JPEG maksimal 512 KiB wajib diunggah'});
+   const bytes=Buffer.from(payload,'base64');if(!bytes.length||bytes.length>512*1024||bytes.toString('base64')!==payload)return send(res,400,{error:'Ukuran atau encoding berkas tidak valid'});
+   const valid=mime==='application/pdf'?bytes.subarray(0,5).toString('ascii')==='%PDF-':mime==='image/png'?bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])):bytes.subarray(0,3).equals(Buffer.from([255,216,255]));
+   const extension=extname(fileName).toLowerCase();if(!valid||!(mime==='application/pdf'&&extension==='.pdf'||mime==='image/png'&&extension==='.png'||mime==='image/jpeg'&&['.jpg','.jpeg'].includes(extension)))return send(res,400,{error:'Isi dan ekstensi berkas tidak cocok'});
+   const key=randomUUID()+'.'+(mime==='application/pdf'?'pdf':mime==='image/png'?'png':'jpg'),file=resolve(PRIVATE_DOCUMENTS,key);writeFileSync(file,bytes,{mode:0o600,flag:'wx'});
+   try{const scanStatus=scanPrivateDocument(file);if(scanStatus!=='clean'){try{unlinkSync(file);}catch{}return send(res,423,{error:scanStatus==='infected'?'Berkas terdeteksi berbahaya':'Pemindaian antivirus tidak tersedia; berkas ditolak',scanStatus});}
+    const result=db.prepare("INSERT INTO practical_assessment_evidence(assessment_id,uploaded_by,file_name,file_key,mime_type,file_size,sha256,scan_status) VALUES(?,?,?,?,?,?,?,'clean')").run(assessmentId,u.user_id,fileName,key,mime,bytes.length,hash(bytes));audit(u,'UPLOAD','practical_assessment_evidence',result.lastInsertRowid);return send(res,201,{id:Number(result.lastInsertRowid),scanStatus:'clean',fileSize:bytes.length});
+   }catch(err){try{unlinkSync(file);}catch{}throw err;}
+  }
+ }
  if(req.method==='GET'&&(url.pathname==='/api/reports/finance'||url.pathname==='/api/reports/finance.csv')){
   if(!finance(u))return send(res,403,{error:'Forbidden'});
   const from=String(url.searchParams.get('from')||''),to=String(url.searchParams.get('to')||'');
