@@ -21,12 +21,14 @@ This tracker separates implemented capabilities from release acceptance. A green
 - [x] Password recovery implementation; live email-provider acceptance remains outstanding.
 - [x] ClamAV adapter, fail-closed document quarantine and EICAR stub-based test coverage; real host scanner acceptance remains outstanding.
 - [x] Finance Officer least-privilege implementation and scholarship/discount ledger rules with mandatory reason.
+- [x] Finance Officer exam isolation regression: exam-bank listing, attempt creation and attempt submission now reject finance-only accounts even though their internal database role is `lpk_admin`; verified by LPK CI run #47079341619 on commit `ffd2adfb56901224e92366aceaed950461629aef` (14 tests passed / 0 failed). This closes the specific exam-route role-bypass finding; the broader authorization matrix remains NOT DONE.
 - [x] Institutional identity settings support HTTPS public URL, logo and signature uploads; official identity remains pending and must not be fabricated.
 - [x] Role authorization audit baseline documented in [AUTHORIZATION-MATRIX.md](AUTHORIZATION-MATRIX.md); documentation is not proof that the matrix has passed.
 - [x] Assessor rubric route syntax corrected; CI #502 passed on commit `4797fd240cd4ac81f084cb65691380a9b5e181e1`.
 - [x] Practical-assessment evidence storage/API and participant upload UI added; PDF/PNG/JPEG signature and extension validation, 512 KiB limit, private UUID storage, 0600 permissions, SHA-256 metadata, fail-closed ClamAV scanning, assignment-scoped assessor download, participant ownership and audit events covered by integration tests. LPK CI run #47047822525 passed on commit `a2f8327b58db077ff8b7fc4438dd132dac501c80`. Participant upload/list/download controls and assessor evidence links are present in the UI.
 - [ ] Assessor cross-program rubric IDOR regression test added on commit `0b9218c75ca23a0213922af18c0dd8932c4146f0`; awaiting CI execution and review.
 - [x] Latest verified LPK CI run #490 (GitHub Actions run ID 46995824906): SUCCESS. The job completed Node syntax checks for `src/server.js` and `scripts/bootstrap-admin.mjs`, then `npm run test:lpk` successfully. The preceding acceptance baseline reported 14 tests passed / 0 failed; retain actual run logs as evidence for any expanded test-count claim.
+- [x] Latest verified LPK CI run #47079341619 on commit `ffd2adfb56901224e92366aceaed950461629aef`: SUCCESS. Node syntax checks and `npm run test:lpk` passed; **14 tests passed / 0 failed**, including Finance Officer exam-bank and attempt-route denial tests.
 
 ## Outstanding release gates
 
