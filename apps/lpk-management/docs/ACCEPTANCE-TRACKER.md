@@ -23,6 +23,8 @@ This tracker separates implemented capabilities from release acceptance. A green
 - [x] Finance Officer least-privilege implementation and scholarship/discount ledger rules with mandatory reason.
 - [x] Institutional identity settings support HTTPS public URL, logo and signature uploads; official identity remains pending and must not be fabricated.
 - [x] Role authorization audit baseline documented in [AUTHORIZATION-MATRIX.md](AUTHORIZATION-MATRIX.md); documentation is not proof that the matrix has passed.
+- [x] Assessor rubric route syntax corrected; CI #502 passed on commit `4797fd240cd4ac81f084cb65691380a9b5e181e1`.
+- [ ] Assessor cross-program rubric IDOR regression test added on commit `0b9218c75ca23a0213922af18c0dd8932c4146f0`; awaiting CI execution and review.
 - [x] Latest verified LPK CI run #490 (GitHub Actions run ID 46995824906): SUCCESS. The job completed Node syntax checks for `src/server.js` and `scripts/bootstrap-admin.mjs`, then `npm run test:lpk` successfully. The preceding acceptance baseline reported 14 tests passed / 0 failed; retain actual run logs as evidence for any expanded test-count claim.
 
 ## Outstanding release gates
@@ -44,7 +46,7 @@ This tracker separates implemented capabilities from release acceptance. A green
 
 ## Security findings to close
 
-1. The assessor rubric-read route currently checks the assessor role but does not visibly constrain the competency unit to a cohort assigned to that assessor. Add object-scope enforcement and IDOR tests before release.
+1. The assessor rubric-read route now requires an assessor assignment in a cohort for the competency unit's program. A cross-program denial regression test has been added; CI evidence is pending. Same-program cohort scoping and broader object-level tests still require review.
 2. Practical-assessment evidence attachment lifecycle is not implemented/accepted end-to-end. Require private storage, content validation, malware scan fail-closed behavior, assignment-scoped assessor access, participant ownership checks and audit events.
 3. Apply the complete allow/deny and cross-object tests in [AUTHORIZATION-MATRIX.md](AUTHORIZATION-MATRIX.md). Do not mark the matrix complete based on documentation alone.
 
