@@ -16,6 +16,9 @@ This document records the role boundaries visible in the current API implementat
 
 ## Current API boundary observations
 
+**Finance Officer enforcement update (CI verified 2026-12-03):** a server-side default-deny route allowlist now restricts finance-only sessions to `/api/me`, minimal `/api/finance/participants`, invoice list/create, payment list/record, and finance reconciliation endpoints. `/api/me` also reports the normalized `finance_officer` role after page reload. Regression assertions cover denied academic, participant, settings, dashboard, and exam routes plus allowed finance workflows (CI run `47080376118`, commit `6ce86ef8dee973d3db43d2d8735183361927ec84`, 14/14 tests). This closes the finance-only API isolation checks covered by those assertions; it does not complete the full authorization matrix.
+
+
 | Resource / action | Super Admin / LPK Admin | Finance Officer | Instructor | Assessor | Participant |
 |---|---|---|---|---|---|
 | Programs / participants / users administration | Admin-only | Deny | Deny | Deny | Deny |
