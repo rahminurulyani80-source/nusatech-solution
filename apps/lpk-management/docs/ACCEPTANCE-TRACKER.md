@@ -29,6 +29,7 @@ This tracker separates implemented capabilities from release acceptance. A green
 - [ ] Assessor cross-program rubric IDOR regression test added on commit `0b9218c75ca23a0213922af18c0dd8932c4146f0`; awaiting CI execution and review.
 - [x] Latest verified LPK CI run #490 (GitHub Actions run ID 46995824906): SUCCESS. The job completed Node syntax checks for `src/server.js` and `scripts/bootstrap-admin.mjs`, then `npm run test:lpk` successfully. The preceding acceptance baseline reported 14 tests passed / 0 failed; retain actual run logs as evidence for any expanded test-count claim.
 - [x] Latest verified LPK CI run #47079341619 on commit `ffd2adfb56901224e92366aceaed950461629aef`: SUCCESS. Node syntax checks and `npm run test:lpk` passed; **14 tests passed / 0 failed**, including Finance Officer exam-bank and attempt-route denial tests.
+- [x] Finance Officer API isolation strengthened: server-side default-deny allowlist now permits only session identity, minimal billing participant references, invoices, payments and finance reconciliation; `/api/me` returns the normalized `finance_officer` role after session reload. CI run #47080376118 on commit `6ce86ef8dee973d3db43d2d8735183361927ec84`: SUCCESS, **14 tests passed / 0 failed**. Regression assertions deny dashboard, programs, cohorts, sessions, attendance read/write, materials, assignments, submissions, results, participants, settings and exam endpoints while preserving finance workflows.
 
 ## Outstanding release gates
 
