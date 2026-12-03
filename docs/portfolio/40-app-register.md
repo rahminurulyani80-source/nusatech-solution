@@ -112,3 +112,10 @@ A new test in `tests/garment/local-server.test.mjs` verifies the local server re
 ### Sequencing reconciliation — 1 December 2026
 
 The repository already contains University Management source, migrations, runtime and recent commits, so it cannot accurately be described as having no implementation work. Its register status remains PROSES, but it is **paused** and must not receive further development until Garment Management is DONE. This run made no University changes. The approved portfolio remains exactly 40 applications and 0/40 DONE.
+
+
+## Scope enforcement note — 3 December 2026
+
+The fixed portfolio remains exactly the 40 numbered entries above. A separate LPK Management issue (#5) and WIP/DRAFT PR #6 are present in the repository, but LPK Management is **not** one of the 40 approved portfolio entries. Per the fixed-portfolio owner requirement, issue #5 and PR #6 are paused / out of portfolio pending explicit owner approval to change the portfolio. Preserve existing LPK artifacts; do not continue implementation, tests, documentation or release work, and do not count LPK among the 40. Evidence: [issue #5](https://github.com/rahminurulyani80-source/nusatech-solution/issues/5), [PR #6](https://github.com/rahminurulyani80-source/nusatech-solution/pull/6).
+
+Garment remains the sole active application. Its latest verified green CI is on PR #4 head 7705920766078479d3bbe7a30bcfac9491a0c695, not main. PR #4 remains OPEN/DRAFT and unmerged. Role-definition create/edit API and UI are still missing; assigning existing roles to users does not satisfy role-catalog administration. See [3 December progress report](../progress/2026-12-03.md).
