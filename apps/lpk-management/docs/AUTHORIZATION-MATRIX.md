@@ -23,11 +23,13 @@ This document records the role boundaries visible in the current API implementat
 | Finance participant reference list | Deny unless finance-only | Allow minimal fields | Deny | Deny | Deny |
 | Cohort assessor assignment | Allow | Deny | Deny | Deny | Deny |
 | Competency unit list | Allow | Deny | Active program units | Assigned cohort units | Own cohort program units |
-| Rubric read | Allow | Deny | Deny | Allow only when assessor is assigned to a cohort in the competency unit's program; cross-program denial regression added, same-program cohort scope still to review | Deny |
+| Rubric read | Allow | Deny | Deny | Allow when assigned to at least one cohort in the competency unit's program; rubric is program-level and shared across that program's cohorts | Deny |
 | Rubric create | Allow | Deny | Deny | Deny | Deny |
 | Practical assessment schedule | Allow | Deny | Deny | Deny | Deny |
 | Practical assessment list | All | Deny | Deny | Assigned assessor's assessments | Own assessments |
-| Practical assessment evaluate | Allow | Deny | Deny | Own assigned assessment only | Deny |
+| Practical assessment evaluate | Allow | Deny | Deny | Own assigned assessment and active cohort assignment only | Deny |
+| Practical evidence upload | Allow | Deny | Deny | Deny | Own scheduled assessment only |
+| Practical evidence list / download | Allow | Deny | Deny | Only evidence for own actively assigned cohort assessment | Own evidence only |
 | Attendance list | Allow | Deny | Assigned sessions | Deny | Own attendance |
 | Attendance record | Admin; assigned instructor session | Deny | Assigned session only | Deny | Deny |
 | Exam author / publish | Allow | Deny | Deny | Deny | Deny |
@@ -39,7 +41,7 @@ This document records the role boundaries visible in the current API implementat
 
 ## Explicit unresolved security checks
 
-1. **Assessor rubric scope:** the rubric GET endpoint now requires an assessor assignment in a cohort for the competency unit's program. A cross-program IDOR regression test is present. Review whether program-wide visibility is intended or whether the rubric must be limited to the exact assigned cohort; retain tests for both outcomes.
+1. **Assessor rubric scope:** rubric criteria are attached to competency units within a program and intentionally shared across cohorts of that program. The GET endpoint requires at least one active cohort assignment in that program; cross-program denial regression is present. Assessment records and evidence require the exact cohort assignment.
 2. **Practical evidence lifecycle:** private UUID storage, file signature/extension validation, size limits, fail-closed malware scanning, assigned-assessor access, participant ownership checks and upload/download audit events are implemented and covered by CI integration tests. Remaining: assessor calibration, production ClamAV validation, retention/deletion policy and browser E2E.
 3. **Instructor cohort scoping:** test every read/write endpoint with an instructor assigned to a different cohort and with a participant outside the instructor's cohort.
 4. **Participant IDOR:** test changing participant, cohort, attempt, assessment, assignment, invoice, certificate and document IDs in every path and request body.
