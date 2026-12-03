@@ -325,7 +325,7 @@ const server=http.createServer(async(req,res)=>{try{
  }
 
 
- const practicalEvidenceFile=url.pathname.match(/^\\/api\\/practical-assessment-evidence\\/(\\d+)\\/file$/);
+ const practicalEvidenceFile=url.pathname.match(/^\/api\/practical-assessment-evidence\/(\d+)\/file$/);
  if(req.method==='GET'&&practicalEvidenceFile){
   const id=Number(practicalEvidenceFile[1]),evidence=db.prepare('SELECT e.*,pa.participant_id,pa.assessor_user_id,pa.cohort_id FROM practical_assessment_evidence e JOIN practical_assessments pa ON pa.id=e.assessment_id WHERE e.id=?').get(id);
   if(!evidence)return send(res,404,{error:'Bukti asesmen tidak ditemukan'});
@@ -336,7 +336,7 @@ const server=http.createServer(async(req,res)=>{try{
   const safeName=evidence.file_name.replace(/[^\\w.\\- ]/g,'_').slice(0,120)||'bukti';
   audit(u,'DOWNLOAD','practical_assessment_evidence',id);res.writeHead(200,{'content-type':evidence.mime_type,'content-length':evidence.file_size,'content-disposition':"attachment; filename=\\""+safeName+"\\"",'cache-control':'no-store','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; sandbox"});return res.end(readFileSync(file));
  }
- const practicalEvidence=url.pathname.match(/^\\/api\\/practical-assessments\\/(\\d+)\\/evidence$/);
+ const practicalEvidence=url.pathname.match(/^\/api\/practical-assessments\/(\d+)\/evidence$/);
  if(practicalEvidence){
   const assessmentId=Number(practicalEvidence[1]),assessment=db.prepare('SELECT * FROM practical_assessments WHERE id=?').get(assessmentId);if(!assessment)return send(res,404,{error:'Jadwal asesmen tidak ditemukan'});
   const owner=u.role==='participant'&&u.participant_id===assessment.participant_id,assessor=u.role==='assessor'&&u.user_id===assessment.assessor_user_id&&!!db.prepare('SELECT 1 FROM cohort_assessors WHERE cohort_id=? AND assessor_user_id=?').get(assessment.cohort_id,u.user_id);
