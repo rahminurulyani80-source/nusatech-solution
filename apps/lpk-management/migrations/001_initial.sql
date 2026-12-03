@@ -37,6 +37,20 @@ CREATE INDEX IF NOT EXISTS idx_cohort_assessors_user ON cohort_assessors(assesso
 CREATE TABLE IF NOT EXISTS practical_assessments(id INTEGER PRIMARY KEY,cohort_id INTEGER NOT NULL REFERENCES cohorts(id) ON DELETE CASCADE,participant_id INTEGER NOT NULL REFERENCES participants(id) ON DELETE CASCADE,competency_unit_id INTEGER NOT NULL REFERENCES competency_units(id),assessor_user_id INTEGER NOT NULL REFERENCES users(id),assessment_date TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'scheduled' CHECK(status IN ('scheduled','competent','not_yet_competent')),score REAL CHECK(score IS NULL OR (score>=0 AND score<=100)),feedback TEXT NOT NULL DEFAULT '',created_by INTEGER REFERENCES users(id),created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,assessed_at TEXT,UNIQUE(cohort_id,participant_id,competency_unit_id,assessment_date));
 CREATE INDEX IF NOT EXISTS idx_practical_assessments_assessor ON practical_assessments(assessor_user_id,assessment_date,status);
 CREATE INDEX IF NOT EXISTS idx_practical_assessments_participant ON practical_assessments(participant_id,assessment_date);
+CREATE TABLE IF NOT EXISTS practical_assessment_evidence(
+ id INTEGER PRIMARY KEY,
+ assessment_id INTEGER NOT NULL REFERENCES practical_assessments(id) ON DELETE CASCADE,
+ uploaded_by INTEGER NOT NULL REFERENCES users(id),
+ file_name TEXT NOT NULL,
+ file_key TEXT NOT NULL UNIQUE,
+ mime_type TEXT NOT NULL,
+ file_size INTEGER NOT NULL CHECK(file_size>0 AND file_size<=524288),
+ sha256 TEXT NOT NULL,
+ scan_status TEXT NOT NULL CHECK(scan_status='clean'),
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_practical_evidence_assessment ON practical_assessment_evidence(assessment_id,created_at);
+
 CREATE TABLE IF NOT EXISTS competency_rubric_criteria(id INTEGER PRIMARY KEY,competency_unit_id INTEGER NOT NULL REFERENCES competency_units(id) ON DELETE CASCADE,title TEXT NOT NULL,description TEXT NOT NULL DEFAULT '',max_points REAL NOT NULL CHECK(max_points>0 AND max_points<=1000),position INTEGER NOT NULL DEFAULT 0,active INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE(competency_unit_id,title));
 CREATE INDEX IF NOT EXISTS idx_competency_rubric_unit ON competency_rubric_criteria(competency_unit_id,active,position);
 CREATE TABLE IF NOT EXISTS practical_assessment_rubric_scores(id INTEGER PRIMARY KEY,assessment_id INTEGER NOT NULL REFERENCES practical_assessments(id) ON DELETE CASCADE,criterion_id INTEGER NOT NULL REFERENCES competency_rubric_criteria(id),awarded_points REAL NOT NULL CHECK(awarded_points>=0),note TEXT NOT NULL DEFAULT '',assessed_by INTEGER REFERENCES users(id),created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE(assessment_id,criterion_id));
