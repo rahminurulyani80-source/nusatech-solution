@@ -308,7 +308,7 @@ const server=http.createServer(async(req,res)=>{try{
  }
  if(req.method==='GET'&&url.pathname==='/api/practical-assessments'){
   const base='SELECT pa.*,c.name cohort_name,p.registration_no,p.name participant_name,cu.code competency_code,cu.title competency_title,u.name assessor_name FROM practical_assessments pa JOIN cohorts c ON c.id=pa.cohort_id JOIN participants p ON p.id=pa.participant_id JOIN competency_units cu ON cu.id=pa.competency_unit_id JOIN users u ON u.id=pa.assessor_user_id';
-  const items=u.role==='participant'?db.prepare(base+' WHERE pa.participant_id=? ORDER BY pa.assessment_date DESC').all(u.participant_id||-1):u.role==='assessor'?db.prepare(base+' WHERE pa.assessor_user_id=? ORDER BY pa.assessment_date,pa.id').all(u.user_id):admin(u)?db.prepare(base+' ORDER BY pa.assessment_date DESC,pa.id DESC').all():null;
+  const items=u.role==='participant'?db.prepare(base+' WHERE pa.participant_id=? ORDER BY pa.assessment_date DESC').all(u.participant_id||-1):u.role==='assessor'?db.prepare(base+' WHERE pa.assessor_user_id=? AND EXISTS (SELECT 1 FROM cohort_assessors ca WHERE ca.cohort_id=pa.cohort_id AND ca.assessor_user_id=?) ORDER BY pa.assessment_date,pa.id').all(u.user_id,u.user_id):admin(u)?db.prepare(base+' ORDER BY pa.assessment_date DESC,pa.id DESC').all():null;
   if(!items)return send(res,403,{error:'Forbidden'});return send(res,200,{items});
  }
  const evaluateMatch=url.pathname.match(/^\/api\/practical-assessments\/(\d+)\/evaluate$/);
