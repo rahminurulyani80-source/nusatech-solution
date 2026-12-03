@@ -40,7 +40,7 @@ This document records the role boundaries visible in the current API implementat
 ## Explicit unresolved security checks
 
 1. **Assessor rubric scope:** the rubric GET endpoint now requires an assessor assignment in a cohort for the competency unit's program. A cross-program IDOR regression test is present. Review whether program-wide visibility is intended or whether the rubric must be limited to the exact assigned cohort; retain tests for both outcomes.
-2. **Practical evidence lifecycle:** no accepted end-to-end evidence attachment flow is documented yet. Require private storage, MIME/signature validation, size limits, malware scan fail-closed behavior, assessor-only access to assigned evidence, participant ownership checks, and audit events.
+2. **Practical evidence lifecycle:** private UUID storage, file signature/extension validation, size limits, fail-closed malware scanning, assigned-assessor access, participant ownership checks and upload/download audit events are implemented and covered by CI integration tests. Remaining: assessor calibration, production ClamAV validation, retention/deletion policy and browser E2E.
 3. **Instructor cohort scoping:** test every read/write endpoint with an instructor assigned to a different cohort and with a participant outside the instructor's cohort.
 4. **Participant IDOR:** test changing participant, cohort, attempt, assessment, assignment, invoice, certificate and document IDs in every path and request body.
 5. **Finance isolation:** test direct access to participant, attendance, exam, learning, assessment, certificate issuance, user administration and audit endpoints; deny by default.
