@@ -194,6 +194,7 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  const alumniReport=await fetch(base+'/api/reports/alumni?from=2026-12-01&to=2026-12-31',{headers:{cookie}}).then(r=>r.json());assert.equal(alumniReport.summary.followup_count,1);assert.equal(alumniReport.summary.employment_rate,100);
  const learnerAlumni=await fetch(base+'/api/alumni',{headers:{cookie:pcookie}}).then(r=>r.json());assert.equal(learnerAlumni.items.length,1);
 
+ assert.equal((await post('/certificates',{participantId:participant.id,programId:unrelatedProgramData.id,certificateNo:'LPK-CERT-WRONG-PROGRAM'})).status,400,'certificate cannot be issued under a program different from the participant enrollment');
  const issued=await post('/certificates',{participantId:participant.id,certificateNo:'LPK-CERT-0001'});assert.equal(issued.status,201);const certificate=await issued.json();
  const verified=await fetch(base+'/api/certificates/verify/LPK-CERT-0001').then(r=>r.json());assert.equal(verified.valid,true);
  assert.equal((await post('/certificates/'+certificate.id+'/revoke',{})).status,200);
