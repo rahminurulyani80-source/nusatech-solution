@@ -243,7 +243,7 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  const opsUrl=base+'/api/reports/operations?from=2026-12-01&to=2026-12-31';
  const ops=await fetch(opsUrl,{headers:{cookie}});
  assert.equal(ops.status,200,await ops.clone().text());const opsReport=await ops.json();
- assert.equal(opsReport.participants.find(x=>x.status==='completed').count,1);
+ assert.equal(opsReport.participant_status_snapshot.find(x=>x.status==='completed').count,1,'participant status is a current snapshot, not a date-filtered enrollment count');
  assert.equal(opsReport.attendance.find(x=>x.status==='present').count,1);
  assert.equal(opsReport.exams.attempt_count,7);
  assert.equal(opsReport.exams.passed_count,6);
