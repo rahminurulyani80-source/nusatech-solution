@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {mkdtempSync,rmSync,existsSync,readdirSync,statSync} from 'node:fs';
+import {mkdtempSync,rmSync,existsSync,readdirSync,statSync,mkdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {execFileSync,spawnSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 test('LPK backup captures committed WAL data and restore preserves verified records',()=>{
  const dir=mkdtempSync(join(tmpdir(),'lpk-backup-test-')),data=join(dir,'data'),backup=join(dir,'backup.sqlite'),dbPath=join(data,'lpk.sqlite');
- const env={...process.env,LPK_DATA_DIR:data};let db;
+ const env={...process.env,LPK_DATA_DIR:data};let db;mkdirSync(data,{recursive:true});
  try{
   db=new DatabaseSync(dbPath);db.exec("PRAGMA journal_mode=WAL;");db.exec("PRAGMA foreign_keys=ON;");db.exec(readFileSync('apps/lpk-management/migrations/001_initial.sql','utf8'));
   db.prepare('INSERT INTO programs(code,name) VALUES(?,?)').run('TEST','Record Original');
