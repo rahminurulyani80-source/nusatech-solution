@@ -35,6 +35,8 @@ This tracker separates implemented capabilities from release acceptance. A green
 
 - [x] Concurrent exam submission protection: submission checks the attempt state again inside a SQLite `BEGIN IMMEDIATE` transaction; repeat submissions return HTTP 409 and exactly one concurrent answer set can commit. Regression also confirms expired attempts cannot be replayed. LPK CI run #595 (GitHub Actions run ID `47330744271`) on commit `0c7b2c91ac6f73cd7659429a5f115417a4655f0b`: SUCCESS, **14 tests passed / 0 failed**; syntax checks and `npm run test:lpk` passed.
 
+- [x] Assessor cross-cohort assessment isolation: a second assessor assigned to a separate cohort and participant cannot expose assessment evidence or submit an evaluation against the first assessor's cohort. The first assessor sees only their own scheduled assessment. LPK CI run #47334716665 on commit `3e5ef343077df32bbcecc9fe87b1fd3ded8a2a1b`: SUCCESS, **14 tests passed / 0 failed**.
+
 ## Outstanding release gates
 
 | Gate | Required evidence | Status |
