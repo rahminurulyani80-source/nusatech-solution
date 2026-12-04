@@ -39,6 +39,8 @@ This tracker separates implemented capabilities from release acceptance. A green
 
 - [x] Instructor competency-unit list is scoped to programs/classes with an assigned training session; unrelated program units are not returned. Regression included in LPK CI run #47335202835 on commit `c8b61f9dfa87615c50b4c661f29ac257aef72060`: SUCCESS, **14 tests passed / 0 failed**.
 
+- [x] Instructor and assessor program lists are scoped to programs represented by their assigned training sessions/cohorts; regression confirms neither role receives unrelated program records. Instructor competency-unit list is likewise scoped to assigned teaching cohorts. LPK CI run #47335382158 on commit `0b6dec689509e40d575db61f6ea542166867d561`: SUCCESS, **14 tests passed / 0 failed**.
+
 ## Outstanding release gates
 
 | Gate | Required evidence | Status |
