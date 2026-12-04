@@ -19,7 +19,14 @@ A local-first LPK management system built with Node.js 22.13+ and SQLite. Use sy
 - Institution settings for HTTPS public URL, institution identity, logo and authorized-signature assets. Identity remains pending until formally approved.
 - Privacy notice, audit log, alumni follow-up, operational reports, installation and SQLite backup/restore scripts.
 
-## User documentation\n\n- [Panduan Pengguna LPK (Bahasa Indonesia)](./docs/USER-MANUAL.md)\n- [Rencana penerimaan dan kriteria rilis](./docs/RELEASE-ACCEPTANCE-PLAN.md)\n- [Matriks hak akses](./docs/AUTHORIZATION-MATRIX.md)\n\n## Run locally
+## User documentation
+
+- [Panduan Pengguna LPK (Bahasa Indonesia)](./docs/USER-MANUAL.md)
+- [Rencana penerimaan dan kriteria rilis](./docs/RELEASE-ACCEPTANCE-PLAN.md)
+- [Matriks hak akses](./docs/AUTHORIZATION-MATRIX.md)
+- [Acceptance tracker](./docs/ACCEPTANCE-TRACKER.md)
+
+## Run locally
 
 Requires Node.js 22.13 or later. From the repository root:
 
