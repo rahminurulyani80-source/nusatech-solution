@@ -56,11 +56,21 @@ const server=http.createServer(async(req,res)=>{try{
  if(req.method==='POST'&&url.pathname==='/api/public/password-reset/confirm'){
   const b=await body(req),email=String(b.email||'').trim().toLowerCase(),code=String(b.code||''),password=String(b.newPassword||'');
   if(password.length<14||password.length>256||!/^\d{6}$/.test(code))return send(res,400,{error:'Kode valid dan password baru minimal 14 karakter wajib diisi'});
-  const reset=db.prepare('SELECT r.*,u.active FROM password_reset_requests r JOIN users u ON u.id=r.user_id WHERE r.email=? COLLATE NOCASE ORDER BY r.created_at DESC LIMIT 1').get(email);
-  if(!reset||!reset.active||reset.attempts>=5||Date.now()>Date.parse(reset.expires_at)||otpHash(reset.id,'password_reset',code)!==reset.code_hash){if(reset)db.prepare('UPDATE password_reset_requests SET attempts=attempts+1 WHERE id=?').run(reset.id);return send(res,400,{error:'Kode tidak valid atau kedaluwarsa'});}
-  const salt=randomBytes(16).toString('hex'),passwordHash=salt+':'+scryptSync(password,salt,64).toString('hex');
-  db.exec('BEGIN IMMEDIATE');try{db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(passwordHash,reset.user_id);db.prepare('DELETE FROM sessions WHERE user_id=?').run(reset.user_id);db.prepare('DELETE FROM password_reset_requests WHERE id=?').run(reset.id);audit({user_id:reset.user_id},'PASSWORD_RESET','user',reset.user_id);db.exec('COMMIT');}catch(err){db.exec('ROLLBACK');throw err;}
-  return send(res,200,{ok:true,message:'Password berhasil diperbarui. Silakan masuk kembali.'});
+  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))return send(res,400,{error:'Email atau kode pemulihan tidak valid'});
+  db.exec('BEGIN IMMEDIATE');try{
+   const reset=db.prepare('SELECT r.*,u.active FROM password_reset_requests r JOIN users u ON u.id=r.user_id WHERE r.email=? COLLATE NOCASE ORDER BY r.created_at DESC LIMIT 1').get(email);
+   if(!reset||!reset.active||reset.attempts>=5||Date.now()>Date.parse(reset.expires_at)||otpHash(reset.id,'password_reset',code)!==reset.code_hash){
+    if(reset)db.prepare('UPDATE password_reset_requests SET attempts=attempts+1 WHERE id=? AND attempts<5').run(reset.id);
+    db.exec('COMMIT');return send(res,400,{error:'Kode tidak valid atau kedaluwarsa'});
+   }
+   const salt=randomBytes(16).toString('hex'),passwordHash=salt+':'+scryptSync(password,salt,64).toString('hex');
+   const changed=db.prepare('UPDATE users SET password_hash=? WHERE id=? AND active=1').run(passwordHash,reset.user_id);
+   if(changed.changes!==1){db.exec('ROLLBACK');return send(res,400,{error:'Kode tidak valid atau kedaluwarsa'});}
+   db.prepare('DELETE FROM sessions WHERE user_id=?').run(reset.user_id);
+   db.prepare('DELETE FROM password_reset_requests WHERE id=?').run(reset.id);
+   audit({user_id:reset.user_id},'PASSWORD_RESET','user',reset.user_id);db.exec('COMMIT');
+   return send(res,200,{ok:true,message:'Password berhasil diperbarui. Silakan masuk kembali.'});
+  }catch(err){db.exec('ROLLBACK');throw err;}
  }
 
  if(req.method==='GET'&&url.pathname.startsWith('/api/certificates/verify/')){let no;try{no=decodeURIComponent(url.pathname.slice('/api/certificates/verify/'.length));}catch{return send(res,400,{valid:false,error:'Nomor sertifikat tidak valid'});}if(!no||no.length>180)return send(res,400,{valid:false,error:'Nomor sertifikat tidak valid'});const cert=db.prepare("SELECT c.certificate_no,c.issued_at,c.expires_on,c.status,p.name participant_name,pr.name program_name,CASE WHEN c.status='valid' AND (c.expires_on IS NULL OR date(c.expires_on)>=date('now')) THEN 1 ELSE 0 END is_valid FROM certificates c JOIN participants p ON p.id=c.participant_id LEFT JOIN programs pr ON pr.id=c.program_id WHERE c.certificate_no=?").get(no);return cert?send(res,200,{valid:Boolean(cert.is_valid),certificate:{certificate_no:cert.certificate_no,issued_at:cert.issued_at,expires_on:cert.expires_on,status:cert.status,participant_name:cert.participant_name,program_name:cert.program_name}}):send(res,404,{valid:false,error:'Sertifikat tidak ditemukan'});}
