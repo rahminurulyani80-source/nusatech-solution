@@ -154,3 +154,12 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Correct email-format validation is retained in the confirmation endpoint.
 - [x] LPK Management CI push run [#47408181517](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47408181517) and pull-request run [#47408193938](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47408193938) on commit `764effcd33351782c27c393e3d5fa3bd120ee634`: SUCCESS. Both completed Node syntax checks and `npm run test:lpk`.
 - [ ] Live email delivery, multi-process production load, user-facing browser recovery E2E, and production deployment acceptance remain pending.
+
+
+## Exam publication and question-bank locking — 2026-12-05
+
+- [x] Individual question creation now uses `BEGIN IMMEDIATE` and reloads the exam publication state inside the transaction before inserting. A question cannot be added after publication, including when an edit request races with publication.
+- [x] Exam publication now uses `BEGIN IMMEDIATE`, rechecks the exam and question count while holding the write lock, and performs a conditional `published=0` update before audit/commit.
+- [x] Added a concurrent integration test that races question creation against publication. The publication must succeed; the question edit may only succeed if it commits first, otherwise it must receive HTTP 409. The final exam remains published.
+- [ ] CI for commit `a2a8daffa328ecd2445d96d9e17b43830e9ab272` has not yet appeared in the workflow/status lookup; do not treat this change as verified until push and PR checks complete.
+- [ ] Browser-based exam authoring and concurrent multi-process acceptance remain open.
