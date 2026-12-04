@@ -80,3 +80,14 @@ Do not invent, prefill or approve any official identity. Keep institution name, 
 ## Exit criteria
 
 Release may be considered only when every applicable item above has reproducible evidence, all critical/high findings are resolved or formally accepted, backup restoration is demonstrated, and the institution signs off. Until then, keep PR #6 Draft and unmerged; label the application **IN PROGRESS — NOT PRODUCTION-READY**.
+
+
+## Automated verification evidence
+
+| Date (UTC) | Commit | Evidence | Result |
+|---|---|---|---|
+| 2026-12-04 | `14b52bc604e7697c04734aff15c01426e587fcf3` | GitHub Actions LPK Management CI, run [#47355854694](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47355854694) | SUCCESS |
+| 2026-12-04 | same commit | Node syntax checks for `src/server.js` and `scripts/bootstrap-admin.mjs` | SUCCESS |
+| 2026-12-04 | same commit | `npm run test:lpk`: 15 tests passed, 0 failed; includes backup/restore, API integration, role restrictions, public application, finance, and frontend JavaScript/essay workflow smoke checks | SUCCESS |
+
+This evidence applies only to the exact commit shown. Documentation-only commits after it do not change the code tested by that run. These automated checks do **not** close the manual, provider, deployment, privacy, security, accessibility, browser end-to-end, or institution sign-off gates listed above. Keep the application **IN PROGRESS — NOT PRODUCTION-READY** until each gate has its own reproducible evidence.
