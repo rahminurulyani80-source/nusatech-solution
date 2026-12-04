@@ -214,4 +214,5 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 ## Learning-material URL safety regression — 2026-12-05
 
 - [x] Added integration coverage proving learning-material creation rejects `javascript:`, `data:`, `file:` and protocol-relative URLs with HTTP 400, while allowing an omitted optional URL. The existing server-side validation accepts only absolute HTTP/HTTPS URLs.
-- [ ] Await CI verification for the test-only change; this does not replace the broader browser E2E and authorization acceptance gates.
+- [x] The first CI attempt exposed an outdated fixture count after adding the extra optional-link material; the expected learner material count was corrected from 2 to 3. The application behavior was unchanged.
+- [ ] Await CI verification for the corrected test-only change; this does not replace the broader browser E2E and authorization acceptance gates.
