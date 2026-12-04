@@ -142,11 +142,11 @@ const server=http.createServer(async(req,res)=>{try{
   const u=user;
   const token=randomBytes(32).toString('hex'),csrf=randomBytes(24).toString('hex');
   db.prepare('INSERT INTO sessions(token_hash,user_id,csrf_token,expires_at) VALUES(?,?,?,?)').run(hash(token),u.id,csrf,new Date(Date.now()+8*DAY).toISOString());
-  audit({user_id:u.id},'LOGIN','user',u.id);res.setHeader('set-cookie',COOKIE+'='+token+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=691200');
+  audit({user_id:u.id},'LOGIN','user',u.id);const secureCookie=publicUrl().protocol==='https:'?'; Secure':'';res.setHeader('set-cookie',COOKIE+'='+token+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=691200'+secureCookie);
   return send(res,200,{user:{id:u.id,name:u.name,email:u.email,role:u.finance_only===1?'finance_officer':u.role,participantId:u.participant_id},csrfToken:csrf});
  }
  const u=auth(req);
- if(req.method==='POST'&&url.pathname==='/api/logout'){if(!u)return send(res,401,{error:'Login required'});if(req.headers['x-csrf-token']!==u.csrf_token)return send(res,403,{error:'CSRF invalid'});db.prepare('DELETE FROM sessions WHERE token_hash=?').run(u.token_hash);res.setHeader('set-cookie',COOKIE+'=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');return send(res,200,{ok:true});}
+ if(req.method==='POST'&&url.pathname==='/api/logout'){if(!u)return send(res,401,{error:'Login required'});if(req.headers['x-csrf-token']!==u.csrf_token)return send(res,403,{error:'CSRF invalid'});db.prepare('DELETE FROM sessions WHERE token_hash=?').run(u.token_hash);res.setHeader('set-cookie',COOKIE+'=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'+(publicUrl().protocol==='https:'?'; Secure':''));return send(res,200,{ok:true});}
  if(!u)return send(res,401,{error:'Login required'});
  if(req.method!=='GET'&&req.headers['x-csrf-token']!==u.csrf_token)return send(res,403,{error:'CSRF invalid'});
  if(u.finance_only===1){const financeRoute=(req.method==='GET'&&['/api/me','/api/finance/participants','/api/invoices','/api/payments','/api/reports/finance','/api/reports/finance.csv'].includes(url.pathname))||(req.method==='POST'&&url.pathname==='/api/invoices')||(req.method==='POST'&&/^\/api\/invoices\/\d+\/payments$/.test(url.pathname));if(!financeRoute)return send(res,403,{error:'Finance Officer hanya dapat mengakses modul keuangan'});}
