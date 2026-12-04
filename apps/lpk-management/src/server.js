@@ -321,7 +321,7 @@ const server=http.createServer(async(req,res)=>{try{
   if(!submission)return send(res,404,{error:'Pengumpulan tidak ditemukan'});
   if(u.role==='instructor'&&!db.prepare('SELECT id FROM training_sessions WHERE cohort_id=? AND instructor_user_id=?').get(submission.cohort_id,u.user_id))return send(res,403,{error:'Instruktur tidak ditugaskan pada kelas ini'});
   const score=Number(b.score);if(!Number.isFinite(score)||score<0||score>submission.max_score)return send(res,400,{error:'Nilai harus berada dalam rentang 0 sampai nilai maksimal'});
-  db.prepare("UPDATE assignment_submissions SET score=?,feedback=?,graded_by=?,graded_at=CURRENT_TIMESTAMP,status='graded' WHERE id=?").run(score,String(b.feedback||'').slice(0,5000),u.user_id,id);audit(u,'GRADE','assignment_submission',id);return send(res,200,{ok:true});
+  db.exec('BEGIN IMMEDIATE');try{const current=db.prepare('SELECT status FROM assignment_submissions WHERE id=?').get(id);if(!current||current.status!=='submitted'){db.exec('ROLLBACK');return send(res,409,{error:'Pengumpulan sudah dinilai atau belum berstatus submitted'});}db.prepare("UPDATE assignment_submissions SET score=?,feedback=?,graded_by=?,graded_at=CURRENT_TIMESTAMP,status='graded' WHERE id=? AND status='submitted'").run(score,String(b.feedback||'').slice(0,5000),u.user_id,id);audit(u,'GRADE','assignment_submission',id);db.exec('COMMIT');return send(res,200,{ok:true});}catch(err){db.exec('ROLLBACK');throw err;}
  }
 
  if(req.method==='GET'&&url.pathname==='/api/competency-units'){
