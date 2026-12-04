@@ -198,3 +198,14 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Alumni report now separates total follow-up events from unique graduates. Employment status distribution and employment rate use each graduate's latest follow-up record within the selected date range (date, then record ID as deterministic tie-breaker), preventing repeated follow-ups from inflating the graduate denominator or employment count.
 - [x] Regression coverage adds two follow-up events for the same graduate with different statuses; the report must return two events, one unique graduate, and the latest status only.
 - [x] CI verification passed: push run [#47410647187](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47410647187) completed dependency installation, Node syntax checks and `npm run test:lpk`; pull-request checks [#47410656771](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47410656771), [#47410656822](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47410656822) and [#47410656774](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47410656774) all completed successfully for the tested source commit.
+
+
+## Report authorization and database restore hardening — 2026-12-05
+
+- [x] Added role-boundary integration checks for finance reconciliation, global operational reports, alumni reports, and audit-log access. Finance Officer access to finance reconciliation is intentionally allowed; Finance Officer, instructor, assessor, and participant roles are denied global operational/alumni reports and the global audit log. Instructor, assessor, and participant roles are denied finance reconciliation.
+- [x] Added finance CSV formula-injection regression coverage for descriptions beginning with spreadsheet formula characters.
+- [x] Restore now rejects the live database as its own source, validates the backup read-only, stages and verifies the replacement before atomically renaming it into place, retains a pre-restore safety copy, and verifies the restored database. The service must still be stopped before restore.
+- [x] Added tests rejecting a live-database self-restore and a corrupt backup while retaining the existing verified backup/restore round-trip test.
+- [x] An initial role-boundary test incorrectly expected Finance Officer to be denied the finance report; CI exposed the mismatch. The test was corrected to match the intended least-privilege finance role, not to weaken the application authorization.
+- [x] LPK CI push run [#47411888667](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47411888667) on commit `8c51ad9f7feb6a38cd3dfd9f35de54e7039051d5`: SUCCESS. Node syntax checks and `npm run test:lpk` passed.
+- [ ] Clean-clone installation, migration rollback, independent restore drill on the target host, and production backup scheduling/retention remain open.
