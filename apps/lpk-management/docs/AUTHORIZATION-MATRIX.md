@@ -35,12 +35,15 @@ This document records the role boundaries visible in the current API implementat
 | Practical evidence list / download | Allow | Deny | Deny | Only evidence for own actively assigned cohort assessment | Own evidence only |
 | Attendance list | Allow | Deny | Assigned sessions | Deny | Own attendance |
 | Attendance record | Admin; assigned instructor session | Deny | Assigned session only | Deny | Deny |
+| Exam bank list/read | Allow | Deny | Deny | Deny | Published exams for own program only |
 | Exam author / publish | Allow | Deny | Deny | Deny | Deny |
 | Exam attempt | Admin-assisted or own participant | Deny | Deny | Deny | Own participant identity |
 | Exam manual grading | Allow | Deny | Current implementation admin-only | Deny | Deny |
 | Certificate list | Admin/finance helper | Allow | Deny | Deny | Own certificates |
 | Certificate issue / revoke | Allow | Deny | Deny | Deny | Deny |
 | Audit log / operational reports | Admin-only | Finance report only | Deny | Deny | Deny |
+
+**Exam-bank read isolation update (CI verified 2026-12-04):** the exam-bank listing endpoint now uses default-deny access for non-admin, non-participant roles. Instructors and assessors receive HTTP 403; participants see only published exams for their own program; admins retain full exam administration visibility. Regression assertions cover both instructor and assessor denials. LPK CI run #600, commit `395620ed2804db639d7881ceb1396d1445875579`: SUCCESS, 14/14 tests, 0 failures. This closes only the exam-bank listing checks for those roles; the full authorization matrix remains incomplete.
 
 ## Explicit unresolved security checks
 
