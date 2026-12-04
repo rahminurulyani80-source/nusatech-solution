@@ -67,3 +67,10 @@ test('essay exams can be authored, completed and manually graded from the browse
  assert.match(applicationScript,/api\('\/essay-attempts'\)/);
  assert.match(applicationScript,/api\('\/attempts\/'\+form\.dataset\.attempt\+'\/grade'/);
 });
+
+test('role-specific refresh avoids administrator-only dashboard and instructor-only pages are scoped',()=>{
+ assert.match(applicationScript,/const d=isAdmin\?await api\('\/dashboard'\)/);
+ assert.match(applicationScript,/isInstructor\?Promise\.resolve\(\{items:\[\]\}\):api\('\/exams'\)/);
+ assert.match(applicationScript,/const allowed=\['attendance','classes','learning','results'\]/);
+ assert.match(applicationScript,/\$\('adminStats'\)\.classList\.toggle\('hidden',!isAdmin\)/);
+});
