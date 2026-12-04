@@ -225,3 +225,9 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Initial CI run [#47415961150](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47415961150) caught a stale operations-report fixture count after adding the second attendance record. The expected aggregate was corrected from 1 to 2; no application code was changed.
 - [x] Corrected regression suite passed LPK Management CI push run [#47416050777](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47416050777) on test commit `ef11d5e7e1b22380f5fe86e50924fcef06d0b48d`; dependency installation, both Node syntax checks and `npm run test:lpk` succeeded.
 - [ ] This targeted attendance test does not complete the broader instructor authorization matrix.
+
+
+## Current branch-head verification — 2026-12-05
+
+- [x] GitHub Actions LPK Management CI run [#47416117711](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47416117711), workflow run #883, verified exact branch-head commit `6e4f40634097ed82ce9e5743eb84e0f82e7ce7f0`: SUCCESS. Dependency installation, Node syntax checks for `src/server.js` and `scripts/bootstrap-admin.mjs`, and `npm run test:lpk` all completed successfully.
+- [ ] This is automated CI evidence only. It does not close the outstanding browser E2E, clean-clone installation, live email/SMS/WhatsApp, production antivirus, host-level backup/restore, security review or institution sign-off gates. PR #6 remains Draft and unmerged.
