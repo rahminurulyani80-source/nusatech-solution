@@ -170,3 +170,11 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Exam publication/question-edit concurrency passed CI push #811 and PR #812 on commit `b2ac748594c4fad6dd376c5edb626a99b40c8b6c` (see workflow evidence linked in repository Actions).
 - [x] Attendance follow-up: a proposed cross-session overwrite test assumed a single row per participant/date. The test showed the application accepts separate session entries on the same date, so the proposed guard and that invalid test were reverted; no attendance behavior change remains from that experiment.
 - [x] Final branch validation after the revert: push #820 and PR #821 passed Node syntax checks and `npm run test:lpk`.
+
+
+## Practical assessment evidence final-state protection — 2026-12-05
+
+- [x] After antivirus scanning completes, evidence upload now opens `BEGIN IMMEDIATE` and reloads the practical assessment status before inserting the evidence record. If the assessment is no longer `scheduled`, the transaction is rolled back, the temporary private file is removed, and the API returns HTTP 409.
+- [x] Added integration coverage confirming evidence upload is rejected after an assessment has been graded.
+- [x] LPK CI push run #828 and pull-request run #829 passed Node syntax checks and `npm run test:lpk`.
+- [ ] Real ClamAV host acceptance, scanner timeout behavior on the target host, and multi-process filesystem/database failure drills remain pending.
