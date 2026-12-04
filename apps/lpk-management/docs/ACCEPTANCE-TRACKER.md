@@ -178,3 +178,16 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Added integration coverage confirming evidence upload is rejected after an assessment has been graded.
 - [x] LPK CI push run #828 and pull-request run #829 passed Node syntax checks and `npm run test:lpk`.
 - [ ] Real ClamAV host acceptance, scanner timeout behavior on the target host, and multi-process filesystem/database failure drills remain pending.
+
+
+## Certificate issuance current-status protection — 2026-12-05
+
+- [x] Certificate creation now starts `BEGIN IMMEDIATE` and reloads the participant status and enrolled program inside the transaction before inserting. A participant who is no longer `completed` cannot receive a certificate based on a stale pre-transaction read.
+- [x] Integration test changes a participant from `completed` to `active`, confirms certificate issuance is rejected with HTTP 400, then restores the completed state for the remaining certificate checks.
+- [x] LPK CI push run #834 and pull-request run #835 passed Node syntax checks and `npm run test:lpk`.
+
+## Practical evidence and certificate CI evidence — 2026-12-05
+
+- [x] Practical evidence upload rechecks assessment status inside a write transaction after scanning; uploads after grading are rejected with HTTP 409 and the temporary file is removed. Integration test verifies the post-grading rejection.
+- [x] LPK CI push run #828 and pull-request run #829 passed Node syntax checks and `npm run test:lpk`.
+- [ ] Real ClamAV host acceptance, scanner timeout behavior on the target host, multi-process filesystem/database failure drills, and production certificate workflow acceptance remain pending.
