@@ -137,3 +137,11 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Regression test deliberately changes an otherwise verified document to `scan_status='not_scanned'` and confirms admission is rejected with HTTP 422; after restoring `clean`, the existing acceptance flow succeeds.
 - [x] LPK Management CI push run [#47407216196](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47407216196) and pull-request run [#47407226232](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47407226232) on commit `bc123ea82131f6c75e5f5d57ec69d9026ce1d32b`: SUCCESS. Both completed Node syntax checks and `npm run test:lpk`.
 - [ ] This targeted CI evidence does not close browser admission E2E, live OTP-provider delivery, real ClamAV host acceptance, private-document retention/privacy review, or the full authorization matrix.
+
+
+## Applicant OTP confirmation hardening — 2026-12-05
+
+- [x] OTP confirmation now serializes the read/check/update sequence with SQLite `BEGIN IMMEDIATE`, so concurrent requests cannot pass a stale attempt-count check and exceed the five-attempt limit. The verification channel's already-confirmed state is checked before the shared retry limit, making successful confirmation idempotent without reopening an unverified channel.
+- [x] Regression test confirms a previously verified email channel continues to return success idempotently after the shared attempt limit is reached, while the still-unverified phone channel returns HTTP 429.
+- [x] LPK Management CI push run [#47407499552](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47407499552) and pull-request run [#47407510415](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47407510415) on commit `969dc8b7cfbab762c83ddd78169f0fac35e7118e`: SUCCESS. Both completed Node syntax checks and `npm run test:lpk`.
+- [ ] Real email/SMS provider delivery, production secret handling, resend/rate-limit behavior under multi-process load, and browser registration E2E remain pending external acceptance.
