@@ -8,7 +8,7 @@ A local-first LPK management system built with Node.js 22.13+ and SQLite. Use sy
 
 - Authentication, scrypt password hashing, CSRF protection, HttpOnly/SameSite sessions, login throttling, password recovery and session revocation.
 - Programs, participants, cohorts, enrollment, instructors, training sessions and attendance.
-- MCQ and essay exams, published question-bank locking, server-enforced timers, automatic scoring, manual essay grading, configurable attempts and remedial waiting periods.
+- MCQ and essay exams, published question-bank locking, server-enforced timers, automatic scoring, an admin-only browser grading queue for essay answers with per-question feedback, configurable attempts and remedial waiting periods.
 - Learning materials, assignments, submissions and grading.
 - Competency units, assessor assignment, weighted rubrics, practical assessment outcomes and private practical-evidence uploads/downloads.
 - Certificates, expiry-aware public QR verification, printing and revocation.
@@ -19,7 +19,7 @@ A local-first LPK management system built with Node.js 22.13+ and SQLite. Use sy
 - Institution settings for HTTPS public URL, institution identity, logo and authorized-signature assets. Identity remains pending until formally approved.
 - Privacy notice, audit log, alumni follow-up, operational reports, installation and SQLite backup/restore scripts.
 
-## Run locally
+## User documentation\n\n- [Panduan Pengguna LPK (Bahasa Indonesia)](./docs/USER-MANUAL.md)\n- [Rencana penerimaan dan kriteria rilis](./docs/RELEASE-ACCEPTANCE-PLAN.md)\n- [Matriks hak akses](./docs/AUTHORIZATION-MATRIX.md)\n\n## Run locally
 
 Requires Node.js 22.13 or later. From the repository root:
 
