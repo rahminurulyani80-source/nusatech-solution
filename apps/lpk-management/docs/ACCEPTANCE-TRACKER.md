@@ -129,3 +129,11 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Regression test confirms a timed-out attempt is closed with score 0, stores no late answers, and rejects a second submission with HTTP 409.
 - [x] LPK CI push run [#47406627824](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47406627824) and pull-request run [#47406638985](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47406638985) on commit `a367fea110d508ff8e5a8cf380750360739fbeb6`: SUCCESS. Both completed Node syntax checks and `npm run test:lpk`.
 - [ ] This targeted test does not replace full browser exam lifecycle E2E or real-world load/concurrency acceptance.
+
+
+## Admission document transaction hardening — 2026-12-05
+
+- [x] Admission acceptance now begins a SQLite `BEGIN IMMEDIATE` transaction before reloading the application and checking required documents. Required documents must still be `verified`, have a stored private file, and have `scan_status='clean'` before participant creation. Missing or non-clean requirements roll back the transaction and return HTTP 422.
+- [x] Regression test deliberately changes an otherwise verified document to `scan_status='not_scanned'` and confirms admission is rejected with HTTP 422; after restoring `clean`, the existing acceptance flow succeeds.
+- [x] LPK Management CI push run [#47407216196](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47407216196) and pull-request run [#47407226232](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47407226232) on commit `bc123ea82131f6c75e5f5d57ec69d9026ce1d32b`: SUCCESS. Both completed Node syntax checks and `npm run test:lpk`.
+- [ ] This targeted CI evidence does not close browser admission E2E, live OTP-provider delivery, real ClamAV host acceptance, private-document retention/privacy review, or the full authorization matrix.
