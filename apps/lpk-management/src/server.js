@@ -225,7 +225,7 @@ const server=http.createServer(async(req,res)=>{try{
    return send(res,201,{attemptId:Number(r.lastInsertRowid),durationMinutes:exam.duration_minutes,questions:qs.map(q=>q.question_type==='essay'?({id:q.id,prompt:q.prompt,questionType:'essay',points:q.points}):({id:q.id,prompt:q.prompt,questionType:'mcq',points:q.points,options:{A:q.option_a,B:q.option_b,C:q.option_c,D:q.option_d}}))});
   }catch(err){try{db.exec('ROLLBACK');}catch{}if(String(err.message).includes('UNIQUE constraint failed'))return send(res,409,{error:'Percobaan ujian lain sedang diproses; muat ulang dan coba kembali'});throw err;}
  }
- const gradeAttempt=url.pathname.match(/^\\/api\\/attempts\\/(\\d+)\\/grade$/);
+ const gradeAttempt=url.pathname.match(/^\/api\/attempts\/(\d+)\/grade$/);
  if(req.method==='POST'&&gradeAttempt){
   if(!admin(u))return send(res,403,{error:'Forbidden'});
   const b=await body(req),id=Number(gradeAttempt[1]);
