@@ -113,3 +113,11 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 
 - [x] The assessor cross-program rubric-read regression described above is confirmed in the current integration test suite and included in both LPK CI workflows for commit `d18d73d3313a712a2ebe8ac32779974599d8c1b2`: push run [#47389929426](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47389929426) and pull-request run [#47389937539](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47389937539), both SUCCESS. The jobs completed `npm run test:lpk`; no expanded test count is asserted here.
 - [ ] Remaining same-program cohort/object isolation, complete authorization matrix, browser E2E, provider/host acceptance, operational drills and institutional sign-off remain open.
+
+
+## Follow-up verification — 2026-12-05 (continued)
+
+- [x] Invoice due-date and payment-date validation now rejects impossible calendar dates (for example, 2026-02-30); regression tests are included in the LPK suite. LPK CI run #769 (GitHub Actions run ID `47405173614`) on commit `1f45c81411cdc0bf52bbf596b7ef2b7952981993`: SUCCESS.
+- [x] Assignment grading is immutable after the first accepted grade. The grade endpoint serializes writes in a SQLite transaction, accepts only submissions still in `submitted` state, and returns HTTP 409 for a second or concurrent grade. Regression test is included. LPK CI run #773 (push, run ID `47405799273`) and run #774 (pull request, run ID `47405809989`) on commit `71ab2dfb9c0b66422a25c0a4f11189a5dc8c5a62`: SUCCESS.
+- [x] Certificate issuance now binds the certificate's program to the participant's enrolled program. Supplying another program ID is rejected with HTTP 400; regression test uses a second unrelated program. LPK CI run #776 (push, run ID `47406175846`) and run #777 (pull request, run ID `47406187051`): SUCCESS. The run completed Node syntax checks and `npm run test:lpk`.
+- [ ] These targeted CI checks do not close browser E2E, real email/SMS provider delivery, real ClamAV host acceptance, full authorization/IDOR matrix, clean-host operational drills, production hardening or official institution sign-off.
