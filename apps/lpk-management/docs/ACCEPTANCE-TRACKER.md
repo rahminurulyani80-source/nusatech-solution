@@ -215,4 +215,5 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 
 - [x] Added integration coverage proving learning-material creation rejects `javascript:`, `data:`, `file:` and protocol-relative URLs with HTTP 400, while allowing an omitted optional URL. The existing server-side validation accepts only absolute HTTP/HTTPS URLs.
 - [x] The first CI attempt exposed an outdated fixture count after adding the extra optional-link material; the expected learner material count was corrected from 2 to 3. The application behavior was unchanged.
-- [ ] Await CI verification for the corrected test-only change; this does not replace the broader browser E2E and authorization acceptance gates.
+- [x] Corrected regression suite passed LPK Management CI push run [#47415595709](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47415595709) on exact commit `821966b75a3461e3bc06f147065f2687595890fa`; dependency installation, both Node syntax checks and `npm run test:lpk` succeeded.
+- [ ] This targeted regression does not replace broader browser E2E and authorization acceptance gates.
