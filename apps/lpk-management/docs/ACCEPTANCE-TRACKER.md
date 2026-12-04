@@ -209,3 +209,9 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] An initial role-boundary test incorrectly expected Finance Officer to be denied the finance report; CI exposed the mismatch. The test was corrected to match the intended least-privilege finance role, not to weaken the application authorization.
 - [x] LPK CI push run [#47411888667](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47411888667) on commit `8c51ad9f7feb6a38cd3dfd9f35de54e7039051d5`: SUCCESS. Node syntax checks and `npm run test:lpk` passed.
 - [ ] Clean-clone installation, migration rollback, independent restore drill on the target host, and production backup scheduling/retention remain open.
+
+
+## Learning-material URL safety regression — 2026-12-05
+
+- [x] Added integration coverage proving learning-material creation rejects `javascript:`, `data:`, `file:` and protocol-relative URLs with HTTP 400, while allowing an omitted optional URL. The existing server-side validation accepts only absolute HTTP/HTTPS URLs.
+- [ ] Await CI verification for the test-only change; this does not replace the broader browser E2E and authorization acceptance gates.
