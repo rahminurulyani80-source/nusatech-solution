@@ -94,3 +94,13 @@ Update this tracker only when code and reproducible evidence exist. Do not mark 
 
 - [x] Finance Officer certificate-list isolation: `GET /api/certificates` now permits only administrators and participants (scoped to their own records); Finance Officer receives 403. Regression is included in LPK CI run #47334066508 on commit `3131082b92b1a04dfc08d7cecb55f79352ea63df`: SUCCESS, **14 tests passed / 0 failed**.
 - [x] Exam-bank listing now follows default-deny role policy: instructors and assessors receive 403; participants see published exams only for their own program; administrators retain access. Regression tests for instructor and assessor denial passed in LPK CI run #600 on commit `395620ed2804db639d7881ceb1396d1445875579` (**14 passed / 0 failed**). The full role/object/action matrix remains NOT DONE.
+
+
+## Latest repository verification — 2026-12-04
+
+- [x] README documentation formatting corrected and committed as `337d7eea74132c9b1000bbd4e8acd29f4f94b311`.
+- [x] GitHub Actions LPK Management CI run [#47388846871](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47388846871) completed with **SUCCESS** on that exact commit.
+- [x] CI completed dependency installation, syntax checks for `src/server.js` and `scripts/bootstrap-admin.mjs`, and `npm run test:lpk` successfully.
+- [ ] This CI result does not close browser E2E, provider delivery, real ClamAV, full authorization/IDOR, production deployment, privacy/accessibility, or institutional sign-off gates. Those remain open until separate evidence is attached.
+
+Do not infer a test count from the workflow summary; retain the run logs as the authoritative evidence for the exact test output.
