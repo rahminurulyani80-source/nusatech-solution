@@ -83,7 +83,7 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  assert.equal((await post('/applications/'+rejectedId+'/decision',{decision:'accepted',registrationNo:'LPK-ADM-0002'})).status,409,'rejected application cannot later be accepted');
  assert.equal((await post('/applications',{applicationNo:'APP-BAD',applicantName:'Email Invalid',email:'not-an-email',programId:program.id})).status,400);
 
- const co=await post('/cohorts',{programId:program.id,code:'WEB-BATCH-1',name:'Batch Web 1',startDate:'2026-12-01',endDate:'2027-01-01'});assert.equal(co.status,201);const cohort=await co.json();
+ assert.equal((await post('/cohorts',{programId:program.id,code:'INVALID-DATE',name:'Tanggal tidak valid',startDate:'2026-02-30',endDate:'2027-01-01'})).status,400,'cohort creation rejects impossible calendar dates');const co=await post('/cohorts',{programId:program.id,code:'WEB-BATCH-1',name:'Batch Web 1',startDate:'2026-12-01',endDate:'2027-01-01'});assert.equal(co.status,201);const cohort=await co.json();
  assert.equal((await post('/cohorts/'+cohort.id+'/enroll',{participantId:participant.id})).status,201);
  const instructor=await post('/users',{email:'instructor@example.test',name:'Instruktur Uji',password:'Strong-Instructor-Password-2026',role:'instructor'});assert.equal(instructor.status,201);const instructorUser=await instructor.json();
  const session=await post('/sessions',{cohortId:cohort.id,title:'Sesi HTML',startsAt:'2026-12-02T09:00:00',endsAt:'2026-12-02T11:00:00',instructorUserId:instructorUser.id});assert.equal(session.status,201);const trainingSession=await session.json();
