@@ -22,6 +22,7 @@ const initialPublicUrl=process.env.LPK_PUBLIC_URL||'http://127.0.0.1:'+Number(pr
 const setting=k=>db.prepare('SELECT setting_value FROM app_settings WHERE setting_key=?').get(k)?.setting_value||'';
 const HOST=process.env.LPK_HOST||'127.0.0.1',PORT=Number(process.env.LPK_PORT||8789),COOKIE='lpk_session',DAY=86400000,PRIVACY_VERSION='LPK-PRIVACY-2026-12-03-v1';if(!['http:','https:'].includes(new URL(setting('public_url')).protocol))throw Error('LPK_PUBLIC_URL must use HTTP or HTTPS');
 const hash=s=>createHash('sha256').update(s).digest('hex');
+const validCalendarDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
 db.exec("CREATE TABLE IF NOT EXISTS applicant_verifications (id TEXT PRIMARY KEY,email TEXT NOT NULL,phone TEXT NOT NULL,email_code_hash TEXT NOT NULL,phone_code_hash TEXT NOT NULL,email_expires_at TEXT NOT NULL,phone_expires_at TEXT NOT NULL,verified_email_at TEXT,verified_phone_at TEXT,attempts INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
 db.exec("CREATE TABLE IF NOT EXISTS password_reset_requests (id TEXT PRIMARY KEY,user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,email TEXT NOT NULL,code_hash TEXT NOT NULL,expires_at TEXT NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
 const otpHash=(id,channel,code)=>hash(id+'|'+channel+'|'+code+'|'+(process.env.LPK_OTP_PEPPER||''));
@@ -443,7 +444,7 @@ const server=http.createServer(async(req,res)=>{try{
  if(req.method==='POST'&&url.pathname==='/api/invoices'){
   if(!finance(u))return send(res,403,{error:'Forbidden'});
   const b=await body(req),participantId=Number(b.participantId),subtotal=Number(b.subtotalAmount??b.amount),discount=Number(b.discountAmount??0),amount=subtotal-discount,discountReason=String(b.discountReason||'').trim(),invoiceNo=String(b.invoiceNo||'').trim(),dueDate=String(b.dueDate||'');
-  if(!participantId||!db.prepare('SELECT id FROM participants WHERE id=?').get(participantId)||!invoiceNo||!Number.isSafeInteger(subtotal)||subtotal<=0||!Number.isSafeInteger(discount)||discount<0||discount>=subtotal||(discount>0&&(!discountReason||discountReason.length>300))||!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)||!b.description)return send(res,400,{error:'Peserta, nomor tagihan, subtotal, diskon valid (dengan alasan), uraian, dan tanggal jatuh tempo wajib diisi'});
+  if(!participantId||!db.prepare('SELECT id FROM participants WHERE id=?').get(participantId)||!invoiceNo||!Number.isSafeInteger(subtotal)||subtotal<=0||!Number.isSafeInteger(discount)||discount<0||discount>=subtotal||(discount>0&&(!discountReason||discountReason.length>300))||!validCalendarDate(dueDate)||!b.description)return send(res,400,{error:'Peserta, nomor tagihan, subtotal, diskon valid (dengan alasan), uraian, dan tanggal jatuh tempo wajib diisi'});
   const r=db.prepare("INSERT INTO invoices(invoice_no,participant_id,description,amount,due_date,created_by,subtotal_amount,discount_amount,discount_reason) VALUES(?,?,?,?,?,?,?,?,?)").run(invoiceNo,participantId,String(b.description).trim(),amount,dueDate,u.user_id,subtotal,discount,discountReason);
   audit(u,'CREATE','invoice',r.lastInsertRowid);return send(res,201,{id:Number(r.lastInsertRowid)});
  }
@@ -452,7 +453,7 @@ const server=http.createServer(async(req,res)=>{try{
   if(!finance(u))return send(res,403,{error:'Forbidden'});
   const b=await body(req),invoiceId=Number(paymentMatch[1]),amount=Number(b.amount),invoice=db.prepare('SELECT * FROM invoices WHERE id=?').get(invoiceId);
   if(!invoice||invoice.status==='cancelled')return send(res,404,{error:'Tagihan tidak ditemukan atau dibatalkan'});
-  if(!Number.isSafeInteger(amount)||amount<=0||!/^\d{4}-\d{2}-\d{2}$/.test(String(b.paymentDate||'')))return send(res,400,{error:'Nominal pembayaran dan tanggal pembayaran wajib valid'});
+  if(!Number.isSafeInteger(amount)||amount<=0||!validCalendarDate(String(b.paymentDate||'')))return send(res,400,{error:'Nominal pembayaran dan tanggal pembayaran wajib valid'});
   db.exec('BEGIN IMMEDIATE');try{
    const paid=db.prepare('SELECT COALESCE(SUM(amount),0) n FROM payments WHERE invoice_id=?').get(invoiceId).n;
    if(amount>invoice.amount-paid){db.exec('ROLLBACK');return send(res,409,{error:'Pembayaran melebihi sisa tagihan',outstanding:invoice.amount-paid});}
