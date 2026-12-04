@@ -78,3 +78,5 @@ This tracker separates implemented capabilities from release acceptance. A green
 7. Complete clean-clone installation, migration rollback, backup/restore drills, production hardening and institutional acceptance.
 
 Update this tracker only when code and reproducible evidence exist. Do not mark a gate complete based only on a plan, UI presence or a passing unrelated test.
+
+- [x] Exam-bank listing now follows default-deny role policy: instructors and assessors receive 403; participants see published exams only for their own program; administrators retain access. Regression tests for instructor and assessor denial passed in LPK CI run #600 on commit `395620ed2804db639d7881ceb1396d1445875579` (**14 passed / 0 failed**). The full role/object/action matrix remains NOT DONE.
