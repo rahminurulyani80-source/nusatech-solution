@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {mkdtempSync,rmSync,existsSync,readdirSync,statSync,mkdirSync} from 'node:fs';
+import {mkdtempSync,rmSync,existsSync,readdirSync,statSync,mkdirSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {execFileSync,spawnSync} from 'node:child_process';
@@ -19,7 +19,7 @@ test('LPK backup captures committed WAL data and restore preserves verified reco
   const overwrite=spawnSync(process.execPath,['--experimental-sqlite','apps/lpk-management/scripts/backup-db.mjs',backup],{cwd:process.cwd(),env,encoding:'utf8'});
   assert.notEqual(overwrite.status,0,'existing backup must never be overwritten');
   const selfRestore=spawnSync(process.execPath,['--experimental-sqlite','apps/lpk-management/scripts/restore-db.mjs',dbPath],{cwd:process.cwd(),env,encoding:'utf8'});assert.notEqual(selfRestore.status,0,'restore must reject the live database as its own source');
-  const invalidBackup=join(dir,'invalid.sqlite');require('node:fs').writeFileSync(invalidBackup,'not a sqlite database');const invalidRestore=spawnSync(process.execPath,['--experimental-sqlite','apps/lpk-management/scripts/restore-db.mjs',invalidBackup],{cwd:process.cwd(),env,encoding:'utf8'});assert.notEqual(invalidRestore.status,0,'restore must reject a corrupt backup');
+  const invalidBackup=join(dir,'invalid.sqlite');writeFileSync(invalidBackup,'not a sqlite database');const invalidRestore=spawnSync(process.execPath,['--experimental-sqlite','apps/lpk-management/scripts/restore-db.mjs',invalidBackup],{cwd:process.cwd(),env,encoding:'utf8'});assert.notEqual(invalidRestore.status,0,'restore must reject a corrupt backup');
   db.prepare("UPDATE programs SET name='Changed' WHERE code='TEST'").run();db.close();db=null;
   execFileSync(process.execPath,['--experimental-sqlite','apps/lpk-management/scripts/restore-db.mjs',backup],{cwd:process.cwd(),env,stdio:'pipe'});
   db=new DatabaseSync(dbPath);assert.equal(db.prepare("SELECT name FROM programs WHERE code='TEST'").get().name,'Record Original');db.close();db=null;
