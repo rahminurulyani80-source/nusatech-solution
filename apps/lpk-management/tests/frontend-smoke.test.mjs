@@ -84,9 +84,10 @@ test('administrator browser supports atomic bulk question-bank import',()=>{
 
 
 test('HTML escaping helper neutralizes hostile participant and applicant text before innerHTML rendering',()=>{
- const match=applicationScript.match(/function esc\\(v\\)\\{[\\s\\S]*?\\}\\nfunction money/);
- assert.ok(match,'shared HTML escaping helper should exist');
- const source=match[0].replace(/\\nfunction money[\\s\\S]*$/,'');
+ const start=applicationScript.indexOf('function esc(v){');
+ const end=applicationScript.indexOf('\\nfunction money',start);
+ assert.ok(start>=0&&end>start,'shared HTML escaping helper should exist');
+ const source=applicationScript.slice(start,end);
  const escapeHtml=new Function('return ('+source+')')();
  const hostile='<img src=x onerror=alert(1)> & "quoted" \'single\'';
  assert.equal(escapeHtml(hostile),'&lt;img src=x onerror=alert(1)&gt; &amp; &quot;quoted&quot; &#39;single&#39;');
