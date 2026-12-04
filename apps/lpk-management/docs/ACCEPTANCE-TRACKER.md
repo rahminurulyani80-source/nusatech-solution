@@ -26,7 +26,7 @@ This tracker separates implemented capabilities from release acceptance. A green
 - [x] Role authorization audit baseline documented in [AUTHORIZATION-MATRIX.md](AUTHORIZATION-MATRIX.md); documentation is not proof that the matrix has passed.
 - [x] Assessor rubric route syntax corrected; CI #502 passed on commit `4797fd240cd4ac81f084cb65691380a9b5e181e1`.
 - [x] Practical-assessment evidence storage/API and participant upload UI added; PDF/PNG/JPEG signature and extension validation, 512 KiB limit, private UUID storage, 0600 permissions, SHA-256 metadata, fail-closed ClamAV scanning, assignment-scoped assessor download, participant ownership and audit events covered by integration tests. LPK CI run #47047822525 passed on commit `a2f8327b58db077ff8b7fc4438dd132dac501c80`. Participant upload/list/download controls and assessor evidence links are present in the UI.
-- [ ] Assessor cross-program rubric IDOR regression test added on commit `0b9218c75ca23a0213922af18c0dd8932c4146f0`; awaiting CI execution and review.
+- [x] Assessor cross-program rubric IDOR regression: the integration test creates a second program and competency unit, then verifies an assessor assigned only to the first program receives HTTP 403 when reading the second program's rubric. The test is present in `tests/lpk.integration.test.mjs` and ran in LPK CI run #759 (push) and #760 (pull request) on commit `d18d73d3313a712a2ebe8ac32779974599d8c1b2`; both workflows completed successfully. This closes only the cross-program rubric-read regression, not same-program cohort isolation or the full authorization matrix.
 - [x] Latest verified LPK CI run #490 (GitHub Actions run ID 46995824906): SUCCESS. The job completed Node syntax checks for `src/server.js` and `scripts/bootstrap-admin.mjs`, then `npm run test:lpk` successfully. The preceding acceptance baseline reported 14 tests passed / 0 failed; retain actual run logs as evidence for any expanded test-count claim.
 - [x] Latest verified LPK CI run #47079341619 on commit `ffd2adfb56901224e92366aceaed950461629aef`: SUCCESS. Node syntax checks and `npm run test:lpk` passed; **14 tests passed / 0 failed**, including Finance Officer exam-bank and attempt-route denial tests.
 - [x] Finance Officer API isolation strengthened: server-side default-deny allowlist now permits only session identity, minimal billing participant references, invoices, payments and finance reconciliation; `/api/me` returns the normalized `finance_officer` role after session reload. CI run #47080376118 on commit `6ce86ef8dee973d3db43d2d8735183361927ec84`: SUCCESS, **14 tests passed / 0 failed**. Regression assertions deny dashboard, programs, cohorts, sessions, attendance read/write, materials, assignments, submissions, results, participants, settings and exam endpoints while preserving finance workflows.
@@ -83,7 +83,7 @@ This tracker separates implemented capabilities from release acceptance. A green
 ## Next implementation order
 
 1. Complete practical-assessment evidence acceptance: assessor calibration, real ClamAV host verification, retention policy and browser E2E.
-2. Fix assessor rubric-read object scope and add cross-cohort IDOR regression tests.
+2. Extend assessor authorization coverage to same-program cohort/object boundaries and complete the full role × object × action matrix.
 3. Complete question-bank lifecycle and exam timer/replay boundary acceptance.
 4. Finish private-document preview/retention/privacy controls and broader finance audit.
 5. Add browser E2E for the complete applicant-to-certificate journey.
@@ -107,3 +107,9 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 
 
 - [x] Repository package metadata corrected: root package is now named `nusatech-solution` rather than the legacy `nusatech-garment-management`, with a monorepo description. LPK CI run #760 (GitHub Actions run ID `47389937539`) on commit `d18d73d3313a712a2ebe8ac32779974599d8c1b2`: SUCCESS. Dependency installation, Node syntax checks for the LPK server and admin bootstrap, and `npm run test:lpk` all completed successfully. This verifies the metadata change did not break the LPK CI path; it does not close any outstanding release-acceptance gates.
+
+
+## Follow-up verification — 2026-12-05
+
+- [x] The assessor cross-program rubric-read regression described above is confirmed in the current integration test suite and included in both LPK CI workflows for commit `d18d73d3313a712a2ebe8ac32779974599d8c1b2`: push run [#47389929426](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47389929426) and pull-request run [#47389937539](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47389937539), both SUCCESS. The jobs completed `npm run test:lpk`; no expanded test count is asserted here.
+- [ ] Remaining same-program cohort/object isolation, complete authorization matrix, browser E2E, provider/host acceptance, operational drills and institutional sign-off remain open.
