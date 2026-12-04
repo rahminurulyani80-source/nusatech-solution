@@ -56,7 +56,7 @@ const server=http.createServer(async(req,res)=>{try{
  if(req.method==='POST'&&url.pathname==='/api/public/password-reset/confirm'){
   const b=await body(req),email=String(b.email||'').trim().toLowerCase(),code=String(b.code||''),password=String(b.newPassword||'');
   if(password.length<14||password.length>256||!/^\d{6}$/.test(code))return send(res,400,{error:'Kode valid dan password baru minimal 14 karakter wajib diisi'});
-  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))return send(res,400,{error:'Email atau kode pemulihan tidak valid'});
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return send(res,400,{error:'Email atau kode pemulihan tidak valid'});
   db.exec('BEGIN IMMEDIATE');try{
    const reset=db.prepare('SELECT r.*,u.active FROM password_reset_requests r JOIN users u ON u.id=r.user_id WHERE r.email=? COLLATE NOCASE ORDER BY r.created_at DESC LIMIT 1').get(email);
    if(!reset||!reset.active||reset.attempts>=5||Date.now()>Date.parse(reset.expires_at)||otpHash(reset.id,'password_reset',code)!==reset.code_hash){
