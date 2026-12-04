@@ -121,3 +121,11 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Assignment grading is immutable after the first accepted grade. The grade endpoint serializes writes in a SQLite transaction, accepts only submissions still in `submitted` state, and returns HTTP 409 for a second or concurrent grade. Regression test is included. LPK CI run #773 (push, run ID `47405799273`) and run #774 (pull request, run ID `47405809989`) on commit `71ab2dfb9c0b66422a25c0a4f11189a5dc8c5a62`: SUCCESS.
 - [x] Certificate issuance now binds the certificate's program to the participant's enrolled program. Supplying another program ID is rejected with HTTP 400; regression test uses a second unrelated program. LPK CI run #776 (push, run ID `47406175846`) and run #777 (pull request, run ID `47406187051`): SUCCESS. The run completed Node syntax checks and `npm run test:lpk`.
 - [ ] These targeted CI checks do not close browser E2E, real email/SMS provider delivery, real ClamAV host acceptance, full authorization/IDOR matrix, clean-host operational drills, production hardening or official institution sign-off.
+
+
+## Exam timeout hardening — 2026-12-05
+
+- [x] Expired attempt closure now uses `BEGIN IMMEDIATE` and an update constrained to `submitted_at IS NULL`. This prevents a stale timeout request from overwriting an already-submitted result and ensures the timeout audit event is committed with the state transition.
+- [x] Regression test confirms a timed-out attempt is closed with score 0, stores no late answers, and rejects a second submission with HTTP 409.
+- [x] LPK CI push run [#47406627824](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47406627824) and pull-request run [#47406638985](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47406638985) on commit `a367fea110d508ff8e5a8cf380750360739fbeb6`: SUCCESS. Both completed Node syntax checks and `npm run test:lpk`.
+- [ ] This targeted test does not replace full browser exam lifecycle E2E or real-world load/concurrency acceptance.
