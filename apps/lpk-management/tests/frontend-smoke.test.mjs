@@ -57,3 +57,13 @@ test('super-admin session dashboard has a guarded revoke control',()=>{
  assert.match(applicationScript,/revokeAdminSession/);
  assert.match(applicationScript,/me\?\.role!=='super_admin'/);
 });
+
+test('essay exams can be authored, completed and manually graded from the browser UI',()=>{
+ assert.match(html,/name="questionType"/);
+ assert.match(html,/id="mcqFields"/);
+ assert.match(html,/essayGradeForm/);
+ assert.match(applicationScript,/q\.questionType==='essay'/);
+ assert.match(applicationScript,/awaiting_manual_grading/);
+ assert.match(applicationScript,/api\('\/essay-attempts'\)/);
+ assert.match(applicationScript,/api\('\/attempts\/'\+form\.dataset\.attempt\+'\/grade'/);
+});
