@@ -522,7 +522,7 @@ const server=http.createServer(async(req,res)=>{try{
   const instructorWorkload=db.prepare("SELECT u.id instructor_id,u.name instructor_name,COUNT(ts.id) session_count FROM users u LEFT JOIN training_sessions ts ON ts.instructor_user_id=u.id AND date(ts.starts_at) BETWEEN ? AND ? WHERE u.role='instructor' AND u.active=1 GROUP BY u.id,u.name ORDER BY session_count DESC,u.name").all(from,to);
   const certificateStats=db.prepare("SELECT status,COUNT(*) count FROM certificates WHERE date(issued_at) BETWEEN ? AND ? GROUP BY status ORDER BY status").all(from,to);
   audit(u,'REPORT','operations',null);
-  return send(res,200,{from,to,participants:participantStatuses,attendance:attendanceStatuses,exams:{attempt_count:examStats.attempt_count,average_score:examStats.average_score,passed_count:examStats.passed_count,pass_rate:examStats.attempt_count?Math.round(examStats.passed_count*10000/examStats.attempt_count)/100:0},instructor_workload:instructorWorkload,certificates:certificateStats});
+  return send(res,200,{from,to,participant_status_snapshot:participantStatuses,attendance:attendanceStatuses,exams:{attempt_count:examStats.attempt_count,average_score:examStats.average_score,passed_count:examStats.passed_count,pass_rate:examStats.attempt_count?Math.round(examStats.passed_count*10000/examStats.attempt_count)/100:0},instructor_workload:instructorWorkload,certificates:certificateStats});
  }
  if(req.method==='GET'&&url.pathname==='/api/audit'){if(!admin(u))return send(res,403,{error:'Forbidden'});return send(res,200,{items:db.prepare('SELECT a.*,u.name user_name FROM audit_log a LEFT JOIN users u ON u.id=a.user_id ORDER BY a.id DESC LIMIT 200').all()});}
  return send(res,404,{error:'Not found'});
