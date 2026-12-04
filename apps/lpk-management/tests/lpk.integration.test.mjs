@@ -254,6 +254,15 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  assert.equal(opsReport.exams.pass_rate,85.71);
  assert.equal((await fetch(opsUrl,{headers:{cookie:pcookie}})).status,403,'participants cannot access operational reports');
  assert.equal((await fetch(base+'/api/reports/operations?from=2026-02-30&to=2026-12-31',{headers:{cookie}})).status,400,'invalid operational report dates must be rejected');
+ const lifecycleDb=new DatabaseSync(join(dir,'lpk.sqlite'));
+ lifecycleDb.prepare("UPDATE users SET role='lpk_admin' WHERE id=?").run(instructorUser.id);
+ assert.equal((await fetch(base+'/api/dashboard',{headers:{cookie:icookie}})).status,200,'an existing session must immediately reflect a newly assigned admin role');
+ lifecycleDb.prepare("UPDATE users SET role='instructor' WHERE id=?").run(instructorUser.id);
+ assert.equal((await fetch(base+'/api/dashboard',{headers:{cookie:icookie}})).status,403,'an existing session must immediately lose admin permissions after role downgrade');
+ lifecycleDb.prepare('UPDATE users SET active=0 WHERE id=?').run(instructorUser.id);
+ assert.equal((await fetch(base+'/api/programs',{headers:{cookie:icookie}})).status,401,'deactivated accounts must lose access even when an old session cookie exists');
+ lifecycleDb.prepare('UPDATE users SET active=1 WHERE id=?').run(instructorUser.id);
+ lifecycleDb.close();
  const logout=await fetch(base+'/api/logout',{method:'POST',headers:{cookie,'x-csrf-token':csrf}});assert.equal(logout.status,200);assert.equal((await fetch(base+'/api/programs',{headers:{cookie}})).status,401,'logout revokes the server-side session');
 
 });
