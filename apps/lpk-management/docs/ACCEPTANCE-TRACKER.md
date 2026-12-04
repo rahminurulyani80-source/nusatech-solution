@@ -145,3 +145,12 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Regression test confirms a previously verified email channel continues to return success idempotently after the shared attempt limit is reached, while the still-unverified phone channel returns HTTP 429.
 - [x] LPK Management CI push run [#47407499552](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47407499552) and pull-request run [#47407510415](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47407510415) on commit `969dc8b7cfbab762c83ddd78169f0fac35e7118e`: SUCCESS. Both completed Node syntax checks and `npm run test:lpk`.
 - [ ] Real email/SMS provider delivery, production secret handling, resend/rate-limit behavior under multi-process load, and browser registration E2E remain pending external acceptance.
+
+
+## Password-reset replay and concurrency hardening — 2026-12-05
+
+- [x] Password-reset confirmation now runs the lookup, attempt-limit check, OTP validation, password update, session revocation, and one-time token deletion in a single SQLite `BEGIN IMMEDIATE` transaction.
+- [x] Concurrent confirmations using the same valid reset code are covered by an integration test; exactly one request succeeds and the other receives HTTP 400. The existing test also confirms old sessions are revoked and the previous password no longer works.
+- [x] Correct email-format validation is retained in the confirmation endpoint.
+- [x] LPK Management CI push run [#47408181517](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47408181517) and pull-request run [#47408193938](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47408193938) on commit `764effcd33351782c27c393e3d5fa3bd120ee634`: SUCCESS. Both completed Node syntax checks and `npm run test:lpk`.
+- [ ] Live email delivery, multi-process production load, user-facing browser recovery E2E, and production deployment acceptance remain pending.
