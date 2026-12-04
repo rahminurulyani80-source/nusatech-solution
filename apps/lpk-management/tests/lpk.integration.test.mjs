@@ -151,6 +151,8 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  assert.equal((await fetch(base+'/api/practical-assessment-evidence/'+ownerEvidence.id+'/file',{headers:{cookie:pcookie}})).status,200,'participant can download own evidence');
  assert.equal((await ppost('/attempts',{examId:unrelatedExamData.id,participantId:participant.id})).status,403,'participant cannot start another program exam even by direct API request');
  const material=await post('/materials',{cohortId:cohort.id,title:'Modul HTML',content:'Belajar struktur dokumen HTML',resourceUrl:'https://example.test/modul'});assert.equal(material.status,201);
+ for(const unsafeUrl of ['javascript:alert(1)','data:text/html,<script>alert(1)</script>','file:///etc/passwd','//evil.example/path']){const rejected=await post('/materials',{cohortId:cohort.id,title:'Tautan tidak aman',content:'Uji validasi URL',resourceUrl:unsafeUrl});assert.equal(rejected.status,400,'material URLs must reject unsafe or non-absolute protocols: '+unsafeUrl);}
+ const emptyMaterialLink=await post('/materials',{cohortId:cohort.id,title:'Materi tanpa tautan',content:'Materi lokal'});assert.equal(emptyMaterialLink.status,201,'material URL remains optional');
  assert.equal((await ppost('/materials',{cohortId:cohort.id,title:'Tidak boleh',content:'x'})).status,403);
  assert.equal((await ppost('/assignments',{cohortId:cohort.id,title:'Tidak boleh',instructions:'x',dueDate:'2026-12-31'})).status,403);
  const assignment=await post('/assignments',{cohortId:cohort.id,title:'Praktik HTML',instructions:'Buat halaman profil sederhana.',dueDate:'2026-12-31',maxScore:100});assert.equal(assignment.status,201);const assignmentData=await assignment.json();
