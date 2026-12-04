@@ -41,6 +41,8 @@ This tracker separates implemented capabilities from release acceptance. A green
 
 - [x] Instructor and assessor program lists are scoped to programs represented by their assigned training sessions/cohorts; regression confirms neither role receives unrelated program records. Instructor competency-unit list is likewise scoped to assigned teaching cohorts. LPK CI run #47335382158 on commit `0b6dec689509e40d575db61f6ea542166867d561`: SUCCESS, **14 tests passed / 0 failed**.
 
+- [x] SQLite backup snapshot hardening: backup now uses `VACUUM INTO` to capture a consistent database image including committed WAL pages, refuses to overwrite an existing backup or target the live database, applies owner-only file permissions, and verifies integrity plus foreign keys. Regression keeps a WAL-mode connection open during backup, confirms the committed record is present in the snapshot, checks file permissions and overwrite refusal, then restores and verifies the original record while retaining a pre-restore safety copy. LPK CI run #639 (GitHub Actions run ID `47340193119`) on commit `0eacd6f089655d783a7ad1be45c289a30f913b1d`: SUCCESS, **14 tests passed / 0 failed**. This verifies the backup/restore script behavior in CI; a production-host restore drill remains outstanding.
+
 ## Outstanding release gates
 
 | Gate | Required evidence | Status |
