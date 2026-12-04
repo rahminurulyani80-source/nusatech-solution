@@ -60,7 +60,7 @@ Akses dibatasi di sisi server. Menyembunyikan menu pada browser bukan pengganti 
 
 ### 3.5 Ujian pilihan ganda dan essay
 1. Admin membuat ujian, memilih program, durasi, nilai lulus, batas percobaan, dan jeda remedial.
-2. Tambahkan soal pilihan ganda atau essay. Pilihan ganda memerlukan opsi A–D dan kunci jawaban.
+2. Tambahkan soal satu per satu atau impor bank soal melalui JSON (1–200 soal per proses). Pilihan ganda memerlukan opsi A–D dan kunci jawaban; essay cukup berisi pertanyaan dan bobot nilai.
 3. Periksa kembali bank soal sebelum publikasi. Bank soal terkunci setelah ujian diterbitkan.
 4. Peserta memulai ujian melalui menu Ruang Ujian. Waktu diperiksa oleh server; bukan hanya penghitung waktu browser.
 5. Jawaban pilihan ganda dinilai otomatis. Jawaban essay masuk antrean penilaian manual.
