@@ -90,4 +90,7 @@ Release may be considered only when every applicable item above has reproducible
 | 2026-12-04 | same commit | Node syntax checks for `src/server.js` and `scripts/bootstrap-admin.mjs` | SUCCESS |
 | 2026-12-04 | same commit | `npm run test:lpk`: 15 tests passed, 0 failed; includes backup/restore, API integration, role restrictions, public application, finance, and frontend JavaScript/essay workflow smoke checks | SUCCESS |
 
+| 2026-12-04 | `a08ca4d1f1106060dc63e72439bb56a814dab36f` | GitHub Actions LPK Management CI, push run [#47356496234](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47356496234) and Pull Request run [#47356506196](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47356506196) | SUCCESS |
+| 2026-12-04 | same commit | Node syntax checks for server and bootstrap script; `npm run test:lpk`: 17 tests passed, 0 failed. Added role-scoped dashboard/navigation checks and bulk question import UI smoke coverage. | SUCCESS |
+
 This evidence applies only to the exact commit shown. Documentation-only commits after it do not change the code tested by that run. These automated checks do **not** close the manual, provider, deployment, privacy, security, accessibility, browser end-to-end, or institution sign-off gates listed above. Keep the application **IN PROGRESS — NOT PRODUCTION-READY** until each gate has its own reproducible evidence.
