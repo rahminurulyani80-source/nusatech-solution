@@ -93,14 +93,19 @@ const server=http.createServer(async(req,res)=>{try{
  if(req.method==='POST'&&url.pathname==='/api/public/verification/confirm'){
   const b=await body(req),id=String(b.verificationId||''),channel=String(b.channel||''),code=String(b.code||'');
   if(!/^[a-f0-9-]{36}$/.test(id)||!['email','phone'].includes(channel)||!/^\d{6}$/.test(code))return send(res,400,{error:'Data verifikasi tidak valid'});
-  const row=db.prepare('SELECT * FROM applicant_verifications WHERE id=?').get(id);if(!row)return send(res,400,{error:'Kode tidak valid atau kedaluwarsa'});
-  if(row.attempts>=5)return send(res,429,{error:'Batas percobaan tercapai; minta kode baru'});
-  const verifiedAt=channel==='email'?row.verified_email_at:row.verified_phone_at,expires=channel==='email'?row.email_expires_at:row.phone_expires_at,expected=channel==='email'?row.email_code_hash:row.phone_code_hash;
-  if(verifiedAt)return send(res,200,{ok:true,channel,verified:true});
-  if(Date.now()>Date.parse(expires)||otpHash(id,channel,code)!==expected){db.prepare('UPDATE applicant_verifications SET attempts=attempts+1 WHERE id=?').run(id);return send(res,400,{error:'Kode tidak valid atau kedaluwarsa'});}
-  db.prepare('UPDATE applicant_verifications SET '+(channel==='email'?'verified_email_at':'verified_phone_at')+'=CURRENT_TIMESTAMP WHERE id=?').run(id);
-  const updated=db.prepare('SELECT verified_email_at,verified_phone_at FROM applicant_verifications WHERE id=?').get(id);
-  return send(res,200,{ok:true,channel,verified:true,complete:Boolean(updated.verified_email_at&&updated.verified_phone_at)});
+  db.exec('BEGIN IMMEDIATE');try{
+   const row=db.prepare('SELECT * FROM applicant_verifications WHERE id=?').get(id);if(!row){db.exec('ROLLBACK');return send(res,400,{error:'Kode tidak valid atau kedaluwarsa'});}
+   const verifiedAt=channel==='email'?row.verified_email_at:row.verified_phone_at;
+   if(verifiedAt){db.exec('COMMIT');return send(res,200,{ok:true,channel,verified:true,complete:Boolean(row.verified_email_at&&row.verified_phone_at)});}
+   if(row.attempts>=5){db.exec('ROLLBACK');return send(res,429,{error:'Batas percobaan tercapai; minta kode baru'});}
+   const expires=channel==='email'?row.email_expires_at:row.phone_expires_at,expected=channel==='email'?row.email_code_hash:row.phone_code_hash;
+   if(Date.now()>Date.parse(expires)||otpHash(id,channel,code)!==expected){db.prepare('UPDATE applicant_verifications SET attempts=attempts+1 WHERE id=? AND attempts<5').run(id);db.exec('COMMIT');return send(res,400,{error:'Kode tidak valid atau kedaluwarsa'});}
+   const column=channel==='email'?'verified_email_at':'verified_phone_at';
+   const marked=db.prepare('UPDATE applicant_verifications SET '+column+'=CURRENT_TIMESTAMP WHERE id=? AND '+column+' IS NULL AND attempts<5').run(id);
+   if(marked.changes!==1){db.exec('ROLLBACK');return send(res,429,{error:'Batas percobaan tercapai; minta kode baru'});}
+   const updated=db.prepare('SELECT verified_email_at,verified_phone_at FROM applicant_verifications WHERE id=?').get(id);
+   db.exec('COMMIT');return send(res,200,{ok:true,channel,verified:true,complete:Boolean(updated.verified_email_at&&updated.verified_phone_at)});
+  }catch(err){db.exec('ROLLBACK');throw err;}
  }
  if(req.method==='POST'&&url.pathname==='/api/public/application-status'){
   const b=await body(req),ip=req.socket.remoteAddress||'unknown',key=hash('public-application-status|'+ip),now=new Date(),attempt=db.prepare('SELECT * FROM login_attempts WHERE attempt_key=?').get(key);
