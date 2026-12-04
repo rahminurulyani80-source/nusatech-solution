@@ -191,3 +191,10 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Practical evidence upload rechecks assessment status inside a write transaction after scanning; uploads after grading are rejected with HTTP 409 and the temporary file is removed. Integration test verifies the post-grading rejection.
 - [x] LPK CI push run #828 and pull-request run #829 passed Node syntax checks and `npm run test:lpk`.
 - [ ] Real ClamAV host acceptance, scanner timeout behavior on the target host, multi-process filesystem/database failure drills, and production certificate workflow acceptance remain pending.
+
+
+## Additional report correctness hardening — 2026-12-05
+
+- [x] Alumni report now separates total follow-up events from unique graduates. Employment status distribution and employment rate use each graduate's latest follow-up record within the selected date range (date, then record ID as deterministic tie-breaker), preventing repeated follow-ups from inflating the graduate denominator or employment count.
+- [x] Regression coverage adds two follow-up events for the same graduate with different statuses; the report must return two events, one unique graduate, and the latest status only.
+- [ ] CI verification for this report change is pending. Do not treat the implementation as CI-verified until the push and pull-request workflows pass.
