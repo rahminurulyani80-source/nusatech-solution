@@ -217,3 +217,10 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] The first CI attempt exposed an outdated fixture count after adding the extra optional-link material; the expected learner material count was corrected from 2 to 3. The application behavior was unchanged.
 - [x] Corrected regression suite passed LPK Management CI push run [#47415595709](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47415595709) on exact commit `821966b75a3461e3bc06f147065f2687595890fa`; dependency installation, both Node syntax checks and `npm run test:lpk` succeeded.
 - [ ] This targeted regression does not replace broader browser E2E and authorization acceptance gates.
+
+
+## Instructor attendance isolation regression — 2026-12-05
+
+- [x] Added a two-cohort/two-instructor integration scenario: the second instructor can record attendance for their assigned session; the first instructor cannot read that participant's attendance or submit attendance against the second instructor's session.
+- [x] Initial CI run [#47415961150](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47415961150) caught a stale operations-report fixture count after adding the second attendance record. The expected aggregate was corrected from 1 to 2; no application code was changed.
+- [ ] Await CI verification of the corrected regression suite. This targeted attendance test does not complete the broader instructor authorization matrix.
