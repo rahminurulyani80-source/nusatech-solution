@@ -33,6 +33,8 @@ This tracker separates implemented capabilities from release acceptance. A green
 - [x] Exam attempt creation and retake quota checks now run under SQLite `BEGIN IMMEDIATE` to serialize concurrent starts, expire stale active attempts atomically, and prevent simultaneous requests from exceeding the active-attempt/max-attempt rules. Concurrent-start regression returns exactly one 201 and one 409. CI run #47080743267 on commit `f0a117bb1dacd391922add64d85f79b77378bcaf`: SUCCESS, **14 tests passed / 0 failed**.
 - [x] Unapproved institutional identity regression: a clean database must return blank institution name/address/signatory fields, no logo/signature assets, and `officialIdentityStatus='pending'`. CI run #47080863057 on commit `1a141420f29fffe06cb0551145da621188a99b30`: SUCCESS, **14 tests passed / 0 failed**.
 
+- [x] Concurrent exam submission protection: submission checks the attempt state again inside a SQLite `BEGIN IMMEDIATE` transaction; repeat submissions return HTTP 409 and exactly one concurrent answer set can commit. Regression also confirms expired attempts cannot be replayed. LPK CI run #595 (GitHub Actions run ID `47330744271`) on commit `0c7b2c91ac6f73cd7659429a5f115417a4655f0b`: SUCCESS, **14 tests passed / 0 failed**; syntax checks and `npm run test:lpk` passed.
+
 ## Outstanding release gates
 
 | Gate | Required evidence | Status |
