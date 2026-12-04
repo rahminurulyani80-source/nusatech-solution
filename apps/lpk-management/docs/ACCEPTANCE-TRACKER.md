@@ -231,3 +231,10 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 
 - [x] GitHub Actions LPK Management CI run [#47416117711](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47416117711), workflow run #883, verified exact branch-head commit `6e4f40634097ed82ce9e5743eb84e0f82e7ce7f0`: SUCCESS. Dependency installation, Node syntax checks for `src/server.js` and `scripts/bootstrap-admin.mjs`, and `npm run test:lpk` all completed successfully.
 - [ ] This is automated CI evidence only. It does not close the outstanding browser E2E, clean-clone installation, live email/SMS/WhatsApp, production antivirus, host-level backup/restore, security review or institution sign-off gates. PR #6 remains Draft and unmerged.
+
+
+## Account lifecycle authorization regression — 2026-12-05
+
+- [x] Added an integration scenario proving an already-authenticated instructor session immediately receives updated permissions after promotion to LPK Admin, loses those permissions immediately after role downgrade, and receives HTTP 401 after account deactivation even when the old session cookie is still presented.
+- [x] LPK Management CI push run [#47416999239](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47416999239) and PR run [#47417008014](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47417008014) both SUCCESS on exact commit `2a8a6b9be8f973ae8d82205a47a8437698dbf3cc`; dependency installation, server/bootstrap syntax checks and `npm run test:lpk` passed. Related schema/runtime and repository-wide University test checks [#47417007909](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47417007909) and [#47417008106](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47417008106) also passed.
+- [ ] Finance-only flag transitions, user deletion/reassignment, complete per-endpoint role matrix, and host/browser acceptance remain open. This test is not evidence that all account lifecycle cases are complete.
