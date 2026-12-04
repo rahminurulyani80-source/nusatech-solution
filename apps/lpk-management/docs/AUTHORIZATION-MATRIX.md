@@ -53,7 +53,7 @@ This document records the role boundaries visible in the current API implementat
 4. **Participant IDOR:** test changing participant, cohort, attempt, assessment, assignment, invoice, certificate and document IDs in every path and request body.
 5. **Finance isolation:** test direct access to participant, attendance, exam, learning, assessment, certificate issuance, user administration and audit endpoints; deny by default.
 6. **Role lifecycle:** test inactive accounts, revoked sessions, role changes during an active session, and finance-only flag changes.
-7. **HTTP controls:** verify CSRF on every state-changing session-authenticated endpoint, session cookie flags, security headers, request-size limits and rate limits.
+7. **HTTP controls:** CSRF, HTTPS session-cookie flags, and JSON/API plus public HTML security headers have targeted CI regression coverage (LPK CI run #658, 14/14). Remaining: exhaustively map CSRF on every mutating endpoint, verify proxy/HSTS behavior on the real host, CSP compatibility in supported browsers, request-size-limit coverage and browser E2E.
 8. **Private files:** test guessed UUIDs, traversal strings, wrong owner, wrong assessor, revoked/inactive account, MIME mismatch, infected file and scanner unavailable.
 9. **Exports and reports:** test CSV formula injection, date-range validation, tenant/object scoping and audit events.
 10. **Production deployment:** HTTPS proxy trust, secure cookies, secrets rotation, backups, restore and monitoring require host-level evidence.
