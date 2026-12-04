@@ -505,10 +505,10 @@ const server=http.createServer(async(req,res)=>{try{
   const from=String(url.searchParams.get('from')||''),to=String(url.searchParams.get('to')||'');
   const validDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
   if(!validDate(from)||!validDate(to)||from>to)return send(res,400,{error:'Rentang tanggal alumni tidak valid'});
-  const statuses=db.prepare('SELECT employment_status,COUNT(*) count FROM alumni_followups WHERE followup_date BETWEEN ? AND ? GROUP BY employment_status ORDER BY employment_status').all(from,to);
-  const items=db.prepare('SELECT af.*,p.registration_no,p.name participant_name FROM alumni_followups af JOIN participants p ON p.id=af.participant_id WHERE af.followup_date BETWEEN ? AND ? ORDER BY af.followup_date DESC,p.name').all(from,to);
-  const total=statuses.reduce((n,x)=>n+x.count,0),employed=statuses.filter(x=>['employed','self_employed'].includes(x.employment_status)).reduce((n,x)=>n+x.count,0);
-  return send(res,200,{from,to,summary:{followup_count:total,employed_count:employed,employment_rate:total?Math.round(employed*10000/total)/100:0},statuses,items});
+  const items=db.prepare('SELECT af.*,p.registration_no,p.name participant_name FROM alumni_followups af JOIN participants p ON p.id=af.participant_id WHERE af.followup_date BETWEEN ? AND ? ORDER BY af.followup_date DESC,p.name,af.id DESC').all(from,to);
+  const latest=db.prepare('SELECT employment_status,COUNT(*) count FROM (SELECT employment_status,ROW_NUMBER() OVER(PARTITION BY participant_id ORDER BY followup_date DESC,id DESC) rn FROM alumni_followups WHERE followup_date BETWEEN ? AND ?) WHERE rn=1 GROUP BY employment_status ORDER BY employment_status').all(from,to);
+  const followupCount=items.length,alumniCount=latest.reduce((n,x)=>n+x.count,0),employed=latest.filter(x=>['employed','self_employed'].includes(x.employment_status)).reduce((n,x)=>n+x.count,0);
+  return send(res,200,{from,to,summary:{followup_count:followupCount,alumni_count:alumniCount,employed_count:employed,employment_rate:alumniCount?Math.round(employed*10000/alumniCount)/100:0},statuses:latest,items});
  }
 
  if(req.method==='GET'&&url.pathname==='/api/reports/operations'){
