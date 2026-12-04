@@ -37,6 +37,8 @@ This tracker separates implemented capabilities from release acceptance. A green
 
 - [x] Assessor cross-cohort assessment isolation: a second assessor assigned to a separate cohort and participant cannot expose assessment evidence or submit an evaluation against the first assessor's cohort. The first assessor sees only their own scheduled assessment. LPK CI run #47334716665 on commit `3e5ef343077df32bbcecc9fe87b1fd3ded8a2a1b`: SUCCESS, **14 tests passed / 0 failed**.
 
+- [x] Instructor competency-unit list is scoped to programs/classes with an assigned training session; unrelated program units are not returned. Regression included in LPK CI run #47335202835 on commit `c8b61f9dfa87615c50b4c661f29ac257aef72060`: SUCCESS, **14 tests passed / 0 failed**.
+
 ## Outstanding release gates
 
 | Gate | Required evidence | Status |
