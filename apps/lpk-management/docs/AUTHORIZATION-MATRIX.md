@@ -73,3 +73,6 @@ The application remains **NOT DONE / NOT production-ready** until all unresolved
 
 
 **Instructor attendance cohort isolation regression — 2026-12-05:** added a two-cohort/two-instructor integration scenario. The second instructor can record attendance for their assigned session; the first instructor cannot read that participant's attendance or submit attendance against the second instructor's session. This is a targeted attendance scope check only; other instructor endpoints remain subject to the unresolved matrix above.
+
+
+**Account lifecycle regression (CI verified 2026-12-05):** an authenticated instructor session was tested while its account role changed to LPK Admin and back to instructor. The same session immediately gained then lost admin permissions, demonstrating that authorization is derived from the current active user record rather than a stale role snapshot. Deactivating the account caused the existing session cookie to receive HTTP 401. LPK CI push #887 and PR #888 passed on commit `2a8a6b9be8f973ae8d82205a47a8437698dbf3cc`. This closes only the tested role-change and deactivation paths; finance-only transitions, user deletion/reassignment and the full endpoint matrix remain open.
