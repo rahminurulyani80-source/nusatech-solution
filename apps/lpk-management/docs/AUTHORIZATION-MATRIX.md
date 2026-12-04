@@ -70,3 +70,6 @@ This document records the role boundaries visible in the current API implementat
 ## Release rule
 
 The application remains **NOT DONE / NOT production-ready** until all unresolved checks have implementation, automated tests and documented acceptance evidence. Keep PR #6 Draft and unmerged.
+
+
+**Instructor attendance cohort isolation regression — 2026-12-05:** added a two-cohort/two-instructor integration scenario. The second instructor can record attendance for their assigned session; the first instructor cannot read that participant's attendance or submit attendance against the second instructor's session. This is a targeted attendance scope check only; other instructor endpoints remain subject to the unresolved matrix above.
