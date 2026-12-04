@@ -161,7 +161,7 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  const submission=await ppost('/assignments/'+assignmentData.id+'/submissions',{submissionText:'<html><body>Profil</body></html>'});assert.equal(submission.status,201);
  const submitted=await fetch(base+'/api/submissions',{headers:{cookie:pcookie}}).then(r=>r.json());assert.equal(submitted.items.length,1);const submissionId=submitted.items[0].id;
  assert.equal((await ppost('/submissions/'+submissionId+'/grade',{score:90,feedback:'Bagus'})).status,403,'participants cannot grade submissions');
- assert.equal((await ipost('/submissions/'+submissionId+'/grade',{score:90,feedback:'Bagus'})).status,200,'assigned instructor can grade');
+ assert.equal((await ipost('/submissions/'+submissionId+'/grade',{score:90,feedback:'Bagus'})).status,200,'assigned instructor can grade');assert.equal((await post('/submissions/'+submissionId+'/grade',{score:95,feedback:'Nilai ulang'})).status,409,'graded assignment result is immutable');
  const graded=await fetch(base+'/api/submissions',{headers:{cookie:pcookie}}).then(r=>r.json());assert.equal(graded.items[0].score,90);assert.equal(graded.items[0].status,'graded');
  assert.equal((await ppost('/assignments/'+assignmentData.id+'/submissions',{submissionText:'Perbaikan'})).status,409,'graded assignment cannot be resubmitted');
  assert.equal((await ipost('/attempts',{examId:exam.id,participantId:participant.id})).status,403,'instructors must not impersonate participants in exams');
