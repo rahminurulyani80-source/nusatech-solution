@@ -163,3 +163,10 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Added a concurrent integration test that races question creation against publication. The publication must succeed; the question edit may only succeed if it commits first, otherwise it must receive HTTP 409. The final exam remains published.
 - [x] After correcting the learner exam-list fixture to include the newly published exam, CI push run [#47408772831](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47408772831) and pull-request run [#47408780358](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47408780358) on commit `b2ac748594c4fad6dd376c5edb626a99b40c8b6c`: SUCCESS. Node syntax checks and `npm run test:lpk` passed.
 - [ ] Browser-based exam authoring and concurrent multi-process acceptance remain open.
+
+
+## Follow-up verification — 2026-12-05
+
+- [x] Exam publication/question-edit concurrency passed CI push #811 and PR #812 on commit `b2ac748594c4fad6dd376c5edb626a99b40c8b6c` (see workflow evidence linked in repository Actions).
+- [x] Attendance follow-up: a proposed cross-session overwrite test assumed a single row per participant/date. The test showed the application accepts separate session entries on the same date, so the proposed guard and that invalid test were reverted; no attendance behavior change remains from that experiment.
+- [x] Final branch validation after the revert: push #820 and PR #821 passed Node syntax checks and `npm run test:lpk`.
