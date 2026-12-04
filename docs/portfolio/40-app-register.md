@@ -119,3 +119,17 @@ The repository already contains University Management source, migrations, runtim
 The fixed portfolio remains exactly the 40 numbered entries above. A separate LPK Management issue (#5) and WIP/DRAFT PR #6 are present in the repository, but LPK Management is **not** one of the 40 approved portfolio entries. Per the fixed-portfolio owner requirement, issue #5 and PR #6 are paused / out of portfolio pending explicit owner approval to change the portfolio. Preserve existing LPK artifacts; do not continue implementation, tests, documentation or release work, and do not count LPK among the 40. Evidence: [issue #5](https://github.com/rahminurulyani80-source/nusatech-solution/issues/5), [PR #6](https://github.com/rahminurulyani80-source/nusatech-solution/pull/6).
 
 Garment remains the sole active application. Its latest verified green CI is on PR #4 head 7705920766078479d3bbe7a30bcfac9491a0c695, not main. PR #4 remains OPEN/DRAFT and unmerged. Role-definition create/edit API and UI are still missing; assigning existing roles to users does not satisfy role-catalog administration. See [3 December progress report](../progress/2026-12-03.md).
+
+
+## Project Manager run — 4 December 2026
+
+The fixed register remains exactly 40 applications. Garment is the sole active product (PROSES); University remains PROSES / PAUSED; the other 38 are BELUM MULAI; 0/40 DONE. No application status was advanced in this run.
+
+- Main branch head inspected: `4697c729f257165ca343a49eb25e7b51d0944c87`.
+- Garment issue #2 and install/schema issue #1 remain OPEN. Role-definition create/edit API and UI remain a known blocker. No Garment production code or test was changed in this run.
+- PR #4 remains OPEN/DRAFT at head `7705920766078479d3bbe7a30bcfac9491a0c695`; its 2 Dec green results remain PR-only evidence, not main evidence.
+- LPK issue #5 and PR #6 remain outside the approved portfolio and paused. Existing files and branch are preserved.
+- Unexpected workflow activity was detected on the LPK feature branch `df8d24d66e3346712ac0d23086638d79a1002881`: LPK CI run [47132582343](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47132582343) passed syntax and `npm run test:lpk`; University CI run [47132582360](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47132582360) also ran and passed on that same LPK branch. This is workflow-trigger behavior, not authorized University work and not evidence of University release readiness. The owner runbook forbids further University tests while paused; the workflow path-filter configuration needs correction before unrelated branches trigger University tests.
+- Issue #2, issue #3, issue #5 and PR #6 received explicit runbook comments preserving the local-only Garment target, University pause and LPK scope freeze.
+
+No local shell command, application test, deployment, owner-machine install, backup/restore drill, cloud action, or production DB change was performed in this run. No source commit was created.
