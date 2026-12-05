@@ -249,5 +249,6 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 
 ## Participant cross-cohort assignment visibility — 2026-12-05
 
-- [ ] Added a second-cohort participant regression asserting the participant can see the assignment in their enrolled cohort and cannot see an assignment belonging to another cohort. This is a targeted assignment-list IDOR check; it does not complete participant IDOR coverage for other resources.
-- [ ] Await CI verification for commit `bc9bd7138fe580435d2cecd8a486ebca73e669e4`; broader role × object × action, browser E2E and host acceptance remain open.
+- [x] Added a second-cohort participant regression asserting the participant can see the assignment in their enrolled cohort and cannot see an assignment belonging to another cohort. This is a targeted assignment-list IDOR check; it does not complete participant IDOR coverage for other resources.
+- [x] Initial test commit `bc9bd7138fe580435d2cecd8a486ebca73e669e4` failed CI because an `await` expression was placed inside a non-async array callback. The failure was isolated to test syntax; server and bootstrap syntax checks passed.
+- [ ] Corrected test expression in commit `5f5359f9adf74ba3c560f911b135a08afbedf593`; await fresh LPK CI verification. Broader role × object × action, browser E2E and host acceptance remain open.
