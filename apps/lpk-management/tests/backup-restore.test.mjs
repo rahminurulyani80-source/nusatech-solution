@@ -14,15 +14,15 @@ test('LPK backup captures committed WAL data and restore preserves verified reco
   db.prepare('INSERT INTO programs(code,name) VALUES(?,?)').run('TEST','Record Original');
   assert.ok(existsSync(dbPath+'-wal'),'test fixture should have a live WAL file');
   execFileSync(process.execPath,['--experimental-sqlite','apps/lpk-management/scripts/backup-db.mjs',backup],{cwd:process.cwd(),env,stdio:'pipe'});
-  assert.equal((new DatabaseSync(backup)).prepare("SELECT name FROM programs WHERE code='TEST'").get().name,'Record Original','backup must include committed records still present in WAL');
+  const backupDb=new DatabaseSync(backup,{readOnly:true});assert.equal(backupDb.prepare("SELECT name FROM programs WHERE code='TEST'").get().name,'Record Original','backup must include committed records still present in WAL');backupDb.close();
   assert.equal(statSync(backup).mode&0o777,0o600,'backup permissions must be owner-only');
   const overwrite=spawnSync(process.execPath,['--experimental-sqlite','apps/lpk-management/scripts/backup-db.mjs',backup],{cwd:process.cwd(),env,encoding:'utf8'});
   assert.notEqual(overwrite.status,0,'existing backup must never be overwritten');
   const selfRestore=spawnSync(process.execPath,['--experimental-sqlite','apps/lpk-management/scripts/restore-db.mjs',dbPath],{cwd:process.cwd(),env,encoding:'utf8'});assert.notEqual(selfRestore.status,0,'restore must reject the live database as its own source');
-  const invalidBackup=join(dir,'invalid.sqlite');writeFileSync(invalidBackup,'not a sqlite database');const invalidRestore=spawnSync(process.execPath,['--experimental-sqlite','apps/lpk-management/scripts/restore-db.mjs',invalidBackup],{cwd:process.cwd(),env,encoding:'utf8'});assert.notEqual(invalidRestore.status,0,'restore must reject a corrupt backup');
+  const invalidBackup=join(dir,'invalid.sqlite');writeFileSync(invalidBackup,'not a sqlite database');const invalidRestore=spawnSync(process.execPath,['--experimental-sqlite','apps/lpk-management/scripts/restore-db.mjs',invalidBackup],{cwd:process.cwd(),env,encoding:'utf8'});assert.notEqual(invalidRestore.status,0,'restore must reject a corrupt backup');const afterRejectedRestore=new DatabaseSync(dbPath,{readOnly:true});assert.equal(afterRejectedRestore.prepare("SELECT name FROM programs WHERE code='TEST'").get().name,'Record Original','rejected restore must leave the live database unchanged');afterRejectedRestore.close();
   db.prepare("UPDATE programs SET name='Changed' WHERE code='TEST'").run();db.close();db=null;
   execFileSync(process.execPath,['--experimental-sqlite','apps/lpk-management/scripts/restore-db.mjs',backup],{cwd:process.cwd(),env,stdio:'pipe'});
   db=new DatabaseSync(dbPath);assert.equal(db.prepare("SELECT name FROM programs WHERE code='TEST'").get().name,'Record Original');db.close();db=null;
-  assert.ok(readdirSync(data).some(name=>name.startsWith('lpk.sqlite.pre-restore-')),'restore should retain a safety copy');
+  const safetyName=readdirSync(data).find(name=>name.startsWith('lpk.sqlite.pre-restore-'));assert.ok(safetyName,'restore should retain a safety copy');assert.equal(statSync(join(data,safetyName)).mode&0o777,0o600,'restore safety copy permissions must be owner-only');const safetyDb=new DatabaseSync(join(data,safetyName),{readOnly:true});assert.equal(safetyDb.prepare("SELECT name FROM programs WHERE code='TEST'").get().name,'Changed','safety copy must preserve the pre-restore database contents');safetyDb.close();
  }finally{try{db?.close();}catch{}rmSync(dir,{recursive:true,force:true});}
 });
