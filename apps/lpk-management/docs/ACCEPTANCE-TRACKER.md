@@ -252,3 +252,10 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Added a second-cohort participant regression asserting the participant can see the assignment in their enrolled cohort and cannot see an assignment belonging to another cohort. This is a targeted assignment-list IDOR check; it does not complete participant IDOR coverage for other resources.
 - [x] Initial test commit `bc9bd7138fe580435d2cecd8a486ebca73e669e4` failed CI because an `await` expression was placed inside a non-async array callback. The failure was isolated to test syntax; server and bootstrap syntax checks passed.
 - [ ] Corrected test expression in commit `5f5359f9adf74ba3c560f911b135a08afbedf593`; await fresh LPK CI verification. Broader role × object × action, browser E2E and host acceptance remain open.
+
+
+## Cross-cohort assignment visibility test fixture correction — 2026-12-05
+
+- [x] CI run `47483770382` on commit `5f5359f9adf74ba3c560f911b135a08afbedf593` completed syntax checks but exposed a test-fixture ordering defect: the new assertion referenced `assignmentData` before its declaration. The failure was in the regression test, not evidence of a production endpoint failure.
+- [x] Corrected the assertion to compare the known first-cohort assignment title (`Praktik HTML`) instead of a later-declared variable. Correction committed as `262385a3189d2dffa4dd3cd4d89c36f60245419a`.
+- [ ] Await CI verification for the corrected test. The assignment visibility scenario and broader authorization/IDOR, browser E2E, and host acceptance remain open until verified.
