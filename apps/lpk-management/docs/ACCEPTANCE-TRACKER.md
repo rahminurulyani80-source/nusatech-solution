@@ -246,3 +246,8 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] The first test placement changed operational-report fixture totals. The scenario was moved after report assertions; no application behavior was changed by this correction.
 - [x] Corrected integration suite passed LPK Management CI push run [#47445973929](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47445973929) and pull-request run [#47445983810](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47445983810) on exact commit `62476e9321498bc249291aecb93eeb971745dcdd`: SUCCESS. Tracker evidence records 18 tests passed / 0 failed; Node syntax checks and `npm run test:lpk` passed.
 - [ ] This closes only the cross-participant exam-attempt submission case. Systematic participant IDOR coverage across every resource, full role × object × action authorization, browser E2E and production-host acceptance remain open.
+
+## Participant cross-cohort assignment visibility — 2026-12-05
+
+- [ ] Added a second-cohort participant regression asserting the participant can see the assignment in their enrolled cohort and cannot see an assignment belonging to another cohort. This is a targeted assignment-list IDOR check; it does not complete participant IDOR coverage for other resources.
+- [ ] Await CI verification for commit `bc9bd7138fe580435d2cecd8a486ebca73e669e4`; broader role × object × action, browser E2E and host acceptance remain open.
