@@ -1,0 +1,278 @@
+# LPK Management — Acceptance Tracker
+
+**Release status: IN PROGRESS — NOT production-ready.**  
+**Branch:** `feature/lpk-management-mvp`  
+**Pull request:** #6 (keep open and Draft until all gates below are evidenced).
+
+This tracker separates implemented capabilities from release acceptance. A green CI run is necessary but does not establish production readiness.
+
+## Verified baseline at 2026-12-03
+
+- [x] Node.js 22 + SQLite application foundation and administrator bootstrap.
+- [x] Session authentication, scrypt password hashing, CSRF validation and login throttling.
+- [x] Program, participant, cohort, enrollment, instructor, training-session and attendance workflows.
+- [x] MCQ and essay exams, timed attempts, automatic MCQ scoring and controlled manual essay grading.
+- [x] Learning materials, assignments, submissions and grading.
+- [x] Competency units, weighted rubrics, assessor assignment and outcomes.
+- [x] Certificates, expiry-aware public verification, printing and revocation.
+- [x] Invoices, partial/full payments, receipts and finance reconciliation.
+- [x] Public application form, consent capture, admission decisions and private document storage/download controls.
+- [x] Applicant email + SMS/WhatsApp OTP and application-status lookup implementation; live provider acceptance remains outstanding.
+- [x] Password recovery implementation; live email-provider acceptance remains outstanding.
+- [x] ClamAV adapter, fail-closed document quarantine and EICAR stub-based test coverage; real host scanner acceptance remains outstanding.
+- [x] Finance Officer least-privilege implementation and scholarship/discount ledger rules with mandatory reason.
+- [x] Finance Officer exam isolation regression: exam-bank listing, attempt creation and attempt submission now reject finance-only accounts even though their internal database role is `lpk_admin`; verified by LPK CI run #47079341619 on commit `ffd2adfb56901224e92366aceaed950461629aef` (14 tests passed / 0 failed). This closes the specific exam-route role-bypass finding; the broader authorization matrix remains NOT DONE.
+- [x] Institutional identity settings support HTTPS public URL, logo and signature uploads; official identity remains pending and must not be fabricated.
+- [x] Role authorization audit baseline documented in [AUTHORIZATION-MATRIX.md](AUTHORIZATION-MATRIX.md); documentation is not proof that the matrix has passed.
+- [x] Assessor rubric route syntax corrected; CI #502 passed on commit `4797fd240cd4ac81f084cb65691380a9b5e181e1`.
+- [x] Practical-assessment evidence storage/API and participant upload UI added; PDF/PNG/JPEG signature and extension validation, 512 KiB limit, private UUID storage, 0600 permissions, SHA-256 metadata, fail-closed ClamAV scanning, assignment-scoped assessor download, participant ownership and audit events covered by integration tests. LPK CI run #47047822525 passed on commit `a2f8327b58db077ff8b7fc4438dd132dac501c80`. Participant upload/list/download controls and assessor evidence links are present in the UI.
+- [x] Assessor cross-program rubric IDOR regression: the integration test creates a second program and competency unit, then verifies an assessor assigned only to the first program receives HTTP 403 when reading the second program's rubric. The test is present in `tests/lpk.integration.test.mjs` and ran in LPK CI run #759 (push) and #760 (pull request) on commit `d18d73d3313a712a2ebe8ac32779974599d8c1b2`; both workflows completed successfully. This closes only the cross-program rubric-read regression, not same-program cohort isolation or the full authorization matrix.
+- [x] Latest verified LPK CI run #490 (GitHub Actions run ID 46995824906): SUCCESS. The job completed Node syntax checks for `src/server.js` and `scripts/bootstrap-admin.mjs`, then `npm run test:lpk` successfully. The preceding acceptance baseline reported 14 tests passed / 0 failed; retain actual run logs as evidence for any expanded test-count claim.
+- [x] Latest verified LPK CI run #47079341619 on commit `ffd2adfb56901224e92366aceaed950461629aef`: SUCCESS. Node syntax checks and `npm run test:lpk` passed; **14 tests passed / 0 failed**, including Finance Officer exam-bank and attempt-route denial tests.
+- [x] Finance Officer API isolation strengthened: server-side default-deny allowlist now permits only session identity, minimal billing participant references, invoices, payments and finance reconciliation; `/api/me` returns the normalized `finance_officer` role after session reload. CI run #47080376118 on commit `6ce86ef8dee973d3db43d2d8735183361927ec84`: SUCCESS, **14 tests passed / 0 failed**. Regression assertions deny dashboard, programs, cohorts, sessions, attendance read/write, materials, assignments, submissions, results, participants, settings and exam endpoints while preserving finance workflows.
+- [x] Exam attempt creation and retake quota checks now run under SQLite `BEGIN IMMEDIATE` to serialize concurrent starts, expire stale active attempts atomically, and prevent simultaneous requests from exceeding the active-attempt/max-attempt rules. Concurrent-start regression returns exactly one 201 and one 409. CI run #47080743267 on commit `f0a117bb1dacd391922add64d85f79b77378bcaf`: SUCCESS, **14 tests passed / 0 failed**.
+- [x] Unapproved institutional identity regression: a clean database must return blank institution name/address/signatory fields, no logo/signature assets, and `officialIdentityStatus='pending'`. CI run #47080863057 on commit `1a141420f29fffe06cb0551145da621188a99b30`: SUCCESS, **14 tests passed / 0 failed**.
+
+- [x] Concurrent exam submission protection: submission checks the attempt state again inside a SQLite `BEGIN IMMEDIATE` transaction; repeat submissions return HTTP 409 and exactly one concurrent answer set can commit. Regression also confirms expired attempts cannot be replayed. LPK CI run #595 (GitHub Actions run ID `47330744271`) on commit `0c7b2c91ac6f73cd7659429a5f115417a4655f0b`: SUCCESS, **14 tests passed / 0 failed**; syntax checks and `npm run test:lpk` passed.
+
+- [x] Assessor cross-cohort assessment isolation: a second assessor assigned to a separate cohort and participant cannot expose assessment evidence or submit an evaluation against the first assessor's cohort. The first assessor sees only their own scheduled assessment. LPK CI run #47334716665 on commit `3e5ef343077df32bbcecc9fe87b1fd3ded8a2a1b`: SUCCESS, **14 tests passed / 0 failed**.
+
+- [x] Instructor competency-unit list is scoped to programs/classes with an assigned training session; unrelated program units are not returned. Regression included in LPK CI run #47335202835 on commit `c8b61f9dfa87615c50b4c661f29ac257aef72060`: SUCCESS, **14 tests passed / 0 failed**.
+
+- [x] Instructor and assessor program lists are scoped to programs represented by their assigned training sessions/cohorts; regression confirms neither role receives unrelated program records. Instructor competency-unit list is likewise scoped to assigned teaching cohorts. LPK CI run #47335382158 on commit `0b6dec689509e40d575db61f6ea542166867d561`: SUCCESS, **14 tests passed / 0 failed**.
+
+- [x] Instructor assignment-list isolation: an instructor assigned to the first cohort cannot see an assignment belonging to the second cohort. LPK CI run #672 (run ID `47345891322`) on commit `49f7789f01d22e0a9228fb994f9f4eb9d7b4143a`: SUCCESS, **14 tests passed / 0 failed**. This is a targeted check; assignment submission and grading isolation still require full cross-cohort coverage.
+- [x] Role/object isolation regression expanded: a first-cohort instructor cannot read or write materials belonging to a second cohort; a participant cannot forge attendance for themselves or another participant through the attendance API. LPK CI run #666 (run ID `47345351967`) on commit `f848fe3f8be0b65d39415e516bdd1d88176e1004`: SUCCESS, **14 tests passed / 0 failed**. This adds targeted regression coverage, not a complete role × object × action authorization audit; participant IDOR across all resources and full browser E2E remain open.
+- [x] Browser/API security response headers: API JSON responses and the public dashboard, registration, and privacy HTML routes now send `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy` disabling camera/microphone/geolocation, and `X-Content-Type-Options: nosniff`; configured HTTPS URLs also receive HSTS (`max-age=31536000`). Regression tests assert these headers on API and public registration responses. LPK CI run #658 (run ID `47344963685`) on commit `186a658f2f7a6ca382bc886dd5a0c07e5d03f1cd`: SUCCESS, **14 tests passed / 0 failed**. This is application-level header evidence only; production reverse-proxy behavior, CSP compatibility review and browser E2E remain outstanding.
+- [x] HTTPS session-cookie hardening: login and logout now add the `Secure` cookie attribute whenever the configured public URL is HTTPS, while retaining `HttpOnly` and `SameSite=Strict`. Integration regression changes the configured public URL to HTTPS, checks the issued and clearing cookie attributes, logs out, and proves the session is revoked. LPK CI run #651 (GitHub Actions run ID `47343962455`) on commit `eccd54ba88394d49d7f4274573fe4742510a896c`: SUCCESS, **14 tests passed / 0 failed**. Host/reverse-proxy HTTPS acceptance and full security-header review remain outstanding.
+
+- [x] SQLite backup snapshot hardening: backup now uses `VACUUM INTO` to capture a consistent database image including committed WAL pages, refuses to overwrite an existing backup or target the live database, applies owner-only file permissions, and verifies integrity plus foreign keys. Regression keeps a WAL-mode connection open during backup, confirms the committed record is present in the snapshot, checks file permissions and overwrite refusal, then restores and verifies the original record while retaining a pre-restore safety copy. LPK CI run #639 (GitHub Actions run ID `47340193119`) on commit `0eacd6f089655d783a7ad1be45c289a30f913b1d`: SUCCESS, **14 tests passed / 0 failed**. This verifies the backup/restore script behavior in CI; a production-host restore drill remains outstanding.
+
+## Outstanding release gates
+
+| Gate | Required evidence | Status |
+|---|---|---|
+| Applicant verification | Real email + phone OTP delivery, expiry, attempts, resend cooldown, provider outage/failure and production secret configuration | IMPLEMENTED — PROVIDER ACCEPTANCE PENDING |
+| Application tracking | Browser E2E for lookup using application number + matching email + phone, mismatch privacy and IP throttling | IMPLEMENTED — E2E ACCEPTANCE PENDING |
+| Malware scanning | Install ClamAV on target host, update signatures, run clean and EICAR files through the real scanner; prove fail-closed behavior | IMPLEMENTED — HOST ACCEPTANCE PENDING |
+| Private documents | Preview/download authorization matrix, MIME sniffing defenses, size limits, retention/deletion policy and audit verification | PARTIAL |
+| Exams | Question-bank lifecycle, timer/replay boundary tests, essay moderation and remedial/retake acceptance | PARTIAL |
+| Practical assessment | Evidence attachment upload/storage/review lifecycle, assessor calibration and rubric boundary/consistency tests | IMPLEMENTED — CI VERIFIED; CALIBRATION & OPERATIONAL ACCEPTANCE PENDING |
+| Finance | Broader finance audit, refund/void/adjustment boundaries and role isolation acceptance | PARTIAL |
+| Authorization/security | Full role × object × action matrix, IDOR tests, rate limits, security headers, privacy and accessibility review | NOT DONE — AUDIT BASELINE ONLY |
+| Browser E2E | Registration → admission → learning → attendance → exams → practical assessment → payment → certificate journey | NOT DONE |
+| Operations | Clean-clone installation, migration rollback, backup integrity, restore drill and documented recovery evidence | NOT DONE |
+| Production | HTTPS/reverse-proxy configuration, secrets, monitoring and operational runbook | NOT DONE |
+| Official identity | Approved institution name/address, public HTTPS URL, logo, authorized signatory/seal and certificate wording | WAITING FOR OFFICIAL APPROVAL |
+
+## Security findings to close
+
+1. The assessor rubric-read route now requires an assessor assignment in a cohort for the competency unit's program. A cross-program denial regression test has been added; CI evidence is pending. Same-program cohort scoping and broader object-level tests still require review.
+2. Practical-assessment evidence attachments are implemented with private storage, file signature/extension validation, 512 KiB limit, fail-closed scan, owner/assigned-assessor authorization and audit events. Remaining work: assessor calibration, real ClamAV host acceptance, retention policy and browser E2E.
+3. Apply the complete allow/deny and cross-object tests in [AUTHORIZATION-MATRIX.md](AUTHORIZATION-MATRIX.md). Do not mark the matrix complete based on documentation alone.
+
+## Mandatory safety and release rules
+
+1. Do not use real participant data in development or acceptance fixtures; use synthetic data.
+2. Never expose private document bytes or applicant personal data through public routes.
+3. Malware scanning must be explicitly reported as unavailable until an actual scanner has run successfully; manual review is not a malware scan.
+4. Do not render an institutional logo, signature, seal or official certificate wording before the institution supplies and approves them. Keep these fields/assets empty and identity status pending.
+5. Do not enable public production registration until OTP, privacy-contact details, retention policy, malware scanning and security review have passed.
+6. Keep PR #6 unmerged and in Draft until all applicable gates have test evidence and an authorized institution representative accepts the release.
+
+## Next implementation order
+
+1. Complete practical-assessment evidence acceptance: assessor calibration, real ClamAV host verification, retention policy and browser E2E.
+2. Extend assessor authorization coverage to same-program cohort/object boundaries and complete the full role × object × action matrix.
+3. Complete question-bank lifecycle and exam timer/replay boundary acceptance.
+4. Finish private-document preview/retention/privacy controls and broader finance audit.
+5. Add browser E2E for the complete applicant-to-certificate journey.
+6. Run real email/SMS provider acceptance and real ClamAV host acceptance when deployment credentials and target host are available.
+7. Complete clean-clone installation, migration rollback, backup/restore drills, production hardening and institutional acceptance.
+
+Update this tracker only when code and reproducible evidence exist. Do not mark a gate complete based only on a plan, UI presence or a passing unrelated test.
+
+- [x] Finance Officer certificate-list isolation: `GET /api/certificates` now permits only administrators and participants (scoped to their own records); Finance Officer receives 403. Regression is included in LPK CI run #47334066508 on commit `3131082b92b1a04dfc08d7cecb55f79352ea63df`: SUCCESS, **14 tests passed / 0 failed**.
+- [x] Exam-bank listing now follows default-deny role policy: instructors and assessors receive 403; participants see published exams only for their own program; administrators retain access. Regression tests for instructor and assessor denial passed in LPK CI run #600 on commit `395620ed2804db639d7881ceb1396d1445875579` (**14 passed / 0 failed**). The full role/object/action matrix remains NOT DONE.
+
+
+## Latest repository verification — 2026-12-04
+
+- [x] README documentation formatting corrected and committed as `337d7eea74132c9b1000bbd4e8acd29f4f94b311`.
+- [x] GitHub Actions LPK Management CI run [#47388846871](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47388846871) completed with **SUCCESS** on that exact commit.
+- [x] CI completed dependency installation, syntax checks for `src/server.js` and `scripts/bootstrap-admin.mjs`, and `npm run test:lpk` successfully.
+- [ ] This CI result does not close browser E2E, provider delivery, real ClamAV, full authorization/IDOR, production deployment, privacy/accessibility, or institutional sign-off gates. Those remain open until separate evidence is attached.
+
+Do not infer a test count from the workflow summary; retain the run logs as the authoritative evidence for the exact test output.
+
+
+- [x] Repository package metadata corrected: root package is now named `nusatech-solution` rather than the legacy `nusatech-garment-management`, with a monorepo description. LPK CI run #760 (GitHub Actions run ID `47389937539`) on commit `d18d73d3313a712a2ebe8ac32779974599d8c1b2`: SUCCESS. Dependency installation, Node syntax checks for the LPK server and admin bootstrap, and `npm run test:lpk` all completed successfully. This verifies the metadata change did not break the LPK CI path; it does not close any outstanding release-acceptance gates.
+
+
+## Follow-up verification — 2026-12-05
+
+- [x] The assessor cross-program rubric-read regression described above is confirmed in the current integration test suite and included in both LPK CI workflows for commit `d18d73d3313a712a2ebe8ac32779974599d8c1b2`: push run [#47389929426](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47389929426) and pull-request run [#47389937539](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47389937539), both SUCCESS. The jobs completed `npm run test:lpk`; no expanded test count is asserted here.
+- [ ] Remaining same-program cohort/object isolation, complete authorization matrix, browser E2E, provider/host acceptance, operational drills and institutional sign-off remain open.
+
+
+## Follow-up verification — 2026-12-05 (continued)
+
+- [x] Invoice due-date and payment-date validation now rejects impossible calendar dates (for example, 2026-02-30); regression tests are included in the LPK suite. LPK CI run #769 (GitHub Actions run ID `47405173614`) on commit `1f45c81411cdc0bf52bbf596b7ef2b7952981993`: SUCCESS.
+- [x] Assignment grading is immutable after the first accepted grade. The grade endpoint serializes writes in a SQLite transaction, accepts only submissions still in `submitted` state, and returns HTTP 409 for a second or concurrent grade. Regression test is included. LPK CI run #773 (push, run ID `47405799273`) and run #774 (pull request, run ID `47405809989`) on commit `71ab2dfb9c0b66422a25c0a4f11189a5dc8c5a62`: SUCCESS.
+- [x] Certificate issuance now binds the certificate's program to the participant's enrolled program. Supplying another program ID is rejected with HTTP 400; regression test uses a second unrelated program. LPK CI run #776 (push, run ID `47406175846`) and run #777 (pull request, run ID `47406187051`): SUCCESS. The run completed Node syntax checks and `npm run test:lpk`.
+- [ ] These targeted CI checks do not close browser E2E, real email/SMS provider delivery, real ClamAV host acceptance, full authorization/IDOR matrix, clean-host operational drills, production hardening or official institution sign-off.
+
+
+## Exam timeout hardening — 2026-12-05
+
+- [x] Expired attempt closure now uses `BEGIN IMMEDIATE` and an update constrained to `submitted_at IS NULL`. This prevents a stale timeout request from overwriting an already-submitted result and ensures the timeout audit event is committed with the state transition.
+- [x] Regression test confirms a timed-out attempt is closed with score 0, stores no late answers, and rejects a second submission with HTTP 409.
+- [x] LPK CI push run [#47406627824](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47406627824) and pull-request run [#47406638985](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47406638985) on commit `a367fea110d508ff8e5a8cf380750360739fbeb6`: SUCCESS. Both completed Node syntax checks and `npm run test:lpk`.
+- [ ] This targeted test does not replace full browser exam lifecycle E2E or real-world load/concurrency acceptance.
+
+
+## Admission document transaction hardening — 2026-12-05
+
+- [x] Admission acceptance now begins a SQLite `BEGIN IMMEDIATE` transaction before reloading the application and checking required documents. Required documents must still be `verified`, have a stored private file, and have `scan_status='clean'` before participant creation. Missing or non-clean requirements roll back the transaction and return HTTP 422.
+- [x] Regression test deliberately changes an otherwise verified document to `scan_status='not_scanned'` and confirms admission is rejected with HTTP 422; after restoring `clean`, the existing acceptance flow succeeds.
+- [x] LPK Management CI push run [#47407216196](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47407216196) and pull-request run [#47407226232](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47407226232) on commit `bc123ea82131f6c75e5f5d57ec69d9026ce1d32b`: SUCCESS. Both completed Node syntax checks and `npm run test:lpk`.
+- [ ] This targeted CI evidence does not close browser admission E2E, live OTP-provider delivery, real ClamAV host acceptance, private-document retention/privacy review, or the full authorization matrix.
+
+
+## Applicant OTP confirmation hardening — 2026-12-05
+
+- [x] OTP confirmation now serializes the read/check/update sequence with SQLite `BEGIN IMMEDIATE`, so concurrent requests cannot pass a stale attempt-count check and exceed the five-attempt limit. The verification channel's already-confirmed state is checked before the shared retry limit, making successful confirmation idempotent without reopening an unverified channel.
+- [x] Regression test confirms a previously verified email channel continues to return success idempotently after the shared attempt limit is reached, while the still-unverified phone channel returns HTTP 429.
+- [x] LPK Management CI push run [#47407499552](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47407499552) and pull-request run [#47407510415](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47407510415) on commit `969dc8b7cfbab762c83ddd78169f0fac35e7118e`: SUCCESS. Both completed Node syntax checks and `npm run test:lpk`.
+- [ ] Real email/SMS provider delivery, production secret handling, resend/rate-limit behavior under multi-process load, and browser registration E2E remain pending external acceptance.
+
+
+## Password-reset replay and concurrency hardening — 2026-12-05
+
+- [x] Password-reset confirmation now runs the lookup, attempt-limit check, OTP validation, password update, session revocation, and one-time token deletion in a single SQLite `BEGIN IMMEDIATE` transaction.
+- [x] Concurrent confirmations using the same valid reset code are covered by an integration test; exactly one request succeeds and the other receives HTTP 400. The existing test also confirms old sessions are revoked and the previous password no longer works.
+- [x] Correct email-format validation is retained in the confirmation endpoint.
+- [x] LPK Management CI push run [#47408181517](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47408181517) and pull-request run [#47408193938](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47408193938) on commit `764effcd33351782c27c393e3d5fa3bd120ee634`: SUCCESS. Both completed Node syntax checks and `npm run test:lpk`.
+- [ ] Live email delivery, multi-process production load, user-facing browser recovery E2E, and production deployment acceptance remain pending.
+
+
+## Exam publication and question-bank locking — 2026-12-05
+
+- [x] Individual question creation now uses `BEGIN IMMEDIATE` and reloads the exam publication state inside the transaction before inserting. A question cannot be added after publication, including when an edit request races with publication.
+- [x] Exam publication now uses `BEGIN IMMEDIATE`, rechecks the exam and question count while holding the write lock, and performs a conditional `published=0` update before audit/commit.
+- [x] Added a concurrent integration test that races question creation against publication. The publication must succeed; the question edit may only succeed if it commits first, otherwise it must receive HTTP 409. The final exam remains published.
+- [x] After correcting the learner exam-list fixture to include the newly published exam, CI push run [#47408772831](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47408772831) and pull-request run [#47408780358](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47408780358) on commit `b2ac748594c4fad6dd376c5edb626a99b40c8b6c`: SUCCESS. Node syntax checks and `npm run test:lpk` passed.
+- [ ] Browser-based exam authoring and concurrent multi-process acceptance remain open.
+
+
+## Follow-up verification — 2026-12-05
+
+- [x] Exam publication/question-edit concurrency passed CI push #811 and PR #812 on commit `b2ac748594c4fad6dd376c5edb626a99b40c8b6c` (see workflow evidence linked in repository Actions).
+- [x] Attendance follow-up: a proposed cross-session overwrite test assumed a single row per participant/date. The test showed the application accepts separate session entries on the same date, so the proposed guard and that invalid test were reverted; no attendance behavior change remains from that experiment.
+- [x] Final branch validation after the revert: push #820 and PR #821 passed Node syntax checks and `npm run test:lpk`.
+
+
+## Practical assessment evidence final-state protection — 2026-12-05
+
+- [x] After antivirus scanning completes, evidence upload now opens `BEGIN IMMEDIATE` and reloads the practical assessment status before inserting the evidence record. If the assessment is no longer `scheduled`, the transaction is rolled back, the temporary private file is removed, and the API returns HTTP 409.
+- [x] Added integration coverage confirming evidence upload is rejected after an assessment has been graded.
+- [x] LPK CI push run #828 and pull-request run #829 passed Node syntax checks and `npm run test:lpk`.
+- [ ] Real ClamAV host acceptance, scanner timeout behavior on the target host, and multi-process filesystem/database failure drills remain pending.
+
+
+## Certificate issuance current-status protection — 2026-12-05
+
+- [x] Certificate creation now starts `BEGIN IMMEDIATE` and reloads the participant status and enrolled program inside the transaction before inserting. A participant who is no longer `completed` cannot receive a certificate based on a stale pre-transaction read.
+- [x] Integration test changes a participant from `completed` to `active`, confirms certificate issuance is rejected with HTTP 400, then restores the completed state for the remaining certificate checks.
+- [x] LPK CI push run #834 and pull-request run #835 passed Node syntax checks and `npm run test:lpk`.
+
+## Practical evidence and certificate CI evidence — 2026-12-05
+
+- [x] Practical evidence upload rechecks assessment status inside a write transaction after scanning; uploads after grading are rejected with HTTP 409 and the temporary file is removed. Integration test verifies the post-grading rejection.
+- [x] LPK CI push run #828 and pull-request run #829 passed Node syntax checks and `npm run test:lpk`.
+- [ ] Real ClamAV host acceptance, scanner timeout behavior on the target host, multi-process filesystem/database failure drills, and production certificate workflow acceptance remain pending.
+
+
+## Additional report correctness hardening — 2026-12-05
+
+- [x] Alumni report now separates total follow-up events from unique graduates. Employment status distribution and employment rate use each graduate's latest follow-up record within the selected date range (date, then record ID as deterministic tie-breaker), preventing repeated follow-ups from inflating the graduate denominator or employment count.
+- [x] Regression coverage adds two follow-up events for the same graduate with different statuses; the report must return two events, one unique graduate, and the latest status only.
+- [x] CI verification passed: push run [#47410647187](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47410647187) completed dependency installation, Node syntax checks and `npm run test:lpk`; pull-request checks [#47410656771](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47410656771), [#47410656822](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47410656822) and [#47410656774](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47410656774) all completed successfully for the tested source commit.
+
+
+## Report authorization and database restore hardening — 2026-12-05
+
+- [x] Added role-boundary integration checks for finance reconciliation, global operational reports, alumni reports, and audit-log access. Finance Officer access to finance reconciliation is intentionally allowed; Finance Officer, instructor, assessor, and participant roles are denied global operational/alumni reports and the global audit log. Instructor, assessor, and participant roles are denied finance reconciliation.
+- [x] Added finance CSV formula-injection regression coverage for descriptions beginning with spreadsheet formula characters.
+- [x] Restore now rejects the live database as its own source, validates the backup read-only, stages and verifies the replacement before atomically renaming it into place, retains a pre-restore safety copy, and verifies the restored database. The service must still be stopped before restore.
+- [x] Added tests rejecting a live-database self-restore and a corrupt backup while retaining the existing verified backup/restore round-trip test.
+- [x] An initial role-boundary test incorrectly expected Finance Officer to be denied the finance report; CI exposed the mismatch. The test was corrected to match the intended least-privilege finance role, not to weaken the application authorization.
+- [x] LPK CI push run [#47411888667](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47411888667) on commit `8c51ad9f7feb6a38cd3dfd9f35de54e7039051d5`: SUCCESS. Node syntax checks and `npm run test:lpk` passed.
+- [ ] Clean-clone installation, migration rollback, independent restore drill on the target host, and production backup scheduling/retention remain open.
+
+
+## Learning-material URL safety regression — 2026-12-05
+
+- [x] Added integration coverage proving learning-material creation rejects `javascript:`, `data:`, `file:` and protocol-relative URLs with HTTP 400, while allowing an omitted optional URL. The existing server-side validation accepts only absolute HTTP/HTTPS URLs.
+- [x] The first CI attempt exposed an outdated fixture count after adding the extra optional-link material; the expected learner material count was corrected from 2 to 3. The application behavior was unchanged.
+- [x] Corrected regression suite passed LPK Management CI push run [#47415595709](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47415595709) on exact commit `821966b75a3461e3bc06f147065f2687595890fa`; dependency installation, both Node syntax checks and `npm run test:lpk` succeeded.
+- [ ] This targeted regression does not replace broader browser E2E and authorization acceptance gates.
+
+
+## Instructor attendance isolation regression — 2026-12-05
+
+- [x] Added a two-cohort/two-instructor integration scenario: the second instructor can record attendance for their assigned session; the first instructor cannot read that participant's attendance or submit attendance against the second instructor's session.
+- [x] Initial CI run [#47415961150](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47415961150) caught a stale operations-report fixture count after adding the second attendance record. The expected aggregate was corrected from 1 to 2; no application code was changed.
+- [x] Corrected regression suite passed LPK Management CI push run [#47416050777](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47416050777) on test commit `ef11d5e7e1b22380f5fe86e50924fcef06d0b48d`; dependency installation, both Node syntax checks and `npm run test:lpk` succeeded.
+- [ ] This targeted attendance test does not complete the broader instructor authorization matrix.
+
+
+## Current branch-head verification — 2026-12-05
+
+- [x] GitHub Actions LPK Management CI run [#47416117711](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47416117711), workflow run #883, verified exact branch-head commit `6e4f40634097ed82ce9e5743eb84e0f82e7ce7f0`: SUCCESS. Dependency installation, Node syntax checks for `src/server.js` and `scripts/bootstrap-admin.mjs`, and `npm run test:lpk` all completed successfully.
+- [ ] This is automated CI evidence only. It does not close the outstanding browser E2E, clean-clone installation, live email/SMS/WhatsApp, production antivirus, host-level backup/restore, security review or institution sign-off gates. PR #6 remains Draft and unmerged.
+
+
+## Account lifecycle authorization regression — 2026-12-05
+
+- [x] Added an integration scenario proving an already-authenticated instructor session immediately receives updated permissions after promotion to LPK Admin, loses those permissions immediately after role downgrade, and receives HTTP 401 after account deactivation even when the old session cookie is still presented.
+- [x] LPK Management CI push run [#47416999239](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47416999239) and PR run [#47417008014](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47417008014) both SUCCESS on exact commit `2a8a6b9be8f973ae8d82205a47a8437698dbf3cc`; dependency installation, server/bootstrap syntax checks and `npm run test:lpk` passed. Related schema/runtime and repository-wide University test checks [#47417007909](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47417007909) and [#47417008106](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47417008106) also passed.
+- [ ] Finance-only flag transitions, user deletion/reassignment, complete per-endpoint role matrix, and host/browser acceptance remain open. This test is not evidence that all account lifecycle cases are complete.
+- [x] Cross-participant exam-attempt ownership regression: a second authenticated participant receives HTTP 403 when attempting to submit another participant's active exam attempt; the authenticated owner can still submit afterward. The test is placed after operational-report fixture assertions so it does not contaminate report counts. LPK CI run `47445973929` on commit `62476e9321498bc249291aecb93eeb971745dcdd`: SUCCESS, **18 tests passed / 0 failed**; Node syntax checks and `npm run test:lpk` passed. This is a targeted exam-attempt ownership check, not completion of the full authorization matrix.
+
+## Cross-participant exam-attempt ownership regression — 2026-12-05 (continued)
+
+- [x] Added a second authenticated participant scenario: the non-owner receives HTTP 403 when submitting another participant's active exam attempt; the authenticated owner can still submit after the denied request.
+- [x] The first test placement changed operational-report fixture totals. The scenario was moved after report assertions; no application behavior was changed by this correction.
+- [x] Corrected integration suite passed LPK Management CI push run [#47445973929](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47445973929) and pull-request run [#47445983810](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47445983810) on exact commit `62476e9321498bc249291aecb93eeb971745dcdd`: SUCCESS. Tracker evidence records 18 tests passed / 0 failed; Node syntax checks and `npm run test:lpk` passed.
+- [ ] This closes only the cross-participant exam-attempt submission case. Systematic participant IDOR coverage across every resource, full role × object × action authorization, browser E2E and production-host acceptance remain open.
+
+## Participant cross-cohort assignment visibility — 2026-12-05
+
+- [x] Added a second-cohort participant regression asserting the participant can see the assignment in their enrolled cohort and cannot see an assignment belonging to another cohort. This is a targeted assignment-list IDOR check; it does not complete participant IDOR coverage for other resources.
+- [x] Initial test commit `bc9bd7138fe580435d2cecd8a486ebca73e669e4` failed CI because an `await` expression was placed inside a non-async array callback. The failure was isolated to test syntax; server and bootstrap syntax checks passed.
+- [ ] Corrected test expression in commit `5f5359f9adf74ba3c560f911b135a08afbedf593`; await fresh LPK CI verification. Broader role × object × action, browser E2E and host acceptance remain open.
+
+
+## Cross-cohort assignment visibility test fixture correction — 2026-12-05
+
+- [x] CI run `47483770382` on commit `5f5359f9adf74ba3c560f911b135a08afbedf593` completed syntax checks but exposed a test-fixture ordering defect: the new assertion referenced `assignmentData` before its declaration. The failure was in the regression test, not evidence of a production endpoint failure.
+- [x] Corrected the assertion to compare the known first-cohort assignment title (`Praktik HTML`) instead of a later-declared variable. Correction committed as `262385a3189d2dffa4dd3cd4d89c36f60245419a`.
+- [ ] Await CI verification for the corrected test. The assignment visibility scenario and broader authorization/IDOR, browser E2E, and host acceptance remain open until verified.
+
+- [x] Corrected test passed LPK CI push run [#47483885624](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47483885624) and pull-request run [#47483891308](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47483891308) on commit `262385a3189d2dffa4dd3cd4d89c36f60245419a`: SUCCESS. Both completed dependency installation, Node syntax checks and `npm run test:lpk`; test result **18 passed / 0 failed**.
+
+
+## Participant ownership regression verification — 2026-12-05
+
+- [x] Commit `78668789350a51af8c7462d136e08e706a6e41ba` passed LPK CI run [#47484033290](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47484033290): dependency installation, both Node syntax checks, and `npm run test:lpk`; **18 tests passed, 0 failed**.
+- [x] Added participant ownership assertions for participant directory, attendance, cohort materials, and submissions. CI evidence above validates this commit.
+- [ ] Added instructor cohort isolation assertions in commit `03c4bd479cfaf02857aba4f3c0532f7e6cf145aa`: instructor participant list, attendance, materials, and submissions must be restricted to assigned cohort. Await CI run and inspect failures before marking verified.
+- [ ] Broader endpoint-by-endpoint IDOR review, browser E2E, clean installation, backup/restore, and production-host acceptance remain open.
+
+
+## Instructor participant-directory isolation — 2026-12-05
+
+- [x] Added a cross-cohort regression: an instructor assigned to cohort 1 cannot see a participant enrolled only in cohort 2 in the participant directory; the instructor assigned to cohort 2 can see that participant. This complements the existing cohort-scoped attendance, materials, assignments and submission checks.
+- [x] Verified on exact commit `030d2059373dd9269cabdaa6f2b3df21d35fbf19`: GitHub Actions LPK Management CI push run [#47520379153](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47520379153) — SUCCESS; dependency installation, server/bootstrap syntax checks and `npm run test:lpk` passed, **18 tests passed / 0 failed**.
+- [ ] This is a targeted instructor directory isolation regression, not completion of the full role × object × action matrix. Browser E2E, clean-clone installation, live OTP provider acceptance, production ClamAV, host restore drill, security/privacy/accessibility review and institutional sign-off remain open. PR #6 remains Draft and unmerged.

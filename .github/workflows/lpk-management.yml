@@ -1,0 +1,25 @@
+name: LPK Management CI
+on:
+  push:
+    branches: [feature/lpk-management-mvp, main]
+    paths:
+      - 'apps/lpk-management/**'
+      - 'package.json'
+      - '.github/workflows/lpk-management.yml'
+  pull_request:
+    paths:
+      - 'apps/lpk-management/**'
+      - 'package.json'
+      - '.github/workflows/lpk-management.yml'
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22.16'
+      - run: npm install --no-audit --no-fund
+      - run: node --check apps/lpk-management/src/server.js
+      - run: node --check apps/lpk-management/scripts/bootstrap-admin.mjs
+      - run: npm run test:lpk

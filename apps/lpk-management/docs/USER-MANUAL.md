@@ -1,0 +1,119 @@
+# Panduan Pengguna — LPK Management System
+
+**Status dokumen:** panduan operasional untuk pengujian dan demonstrasi. Aplikasi masih dalam tahap penerimaan; panduan ini bukan pernyataan bahwa aplikasi sudah siap produksi.
+
+## 1. Gambaran umum
+
+LPK Management System membantu mengelola proses pelatihan dari pendaftaran calon peserta sampai kelulusan, asesmen kompetensi, pembayaran, sertifikat, dan pelacakan alumni.
+
+Modul utama:
+- Pendaftaran calon peserta dan verifikasi OTP.
+- Data peserta, program, kelas/batch, jadwal, instruktur, dan kehadiran.
+- Materi belajar, tugas, pengumpulan, dan penilaian.
+- Ujian pilihan ganda dan essay, batas waktu, nilai otomatis, serta penilaian essay manual.
+- Unit kompetensi, rubrik berbobot, penugasan asesor, asesmen praktik, dan bukti praktik.
+- Tagihan, diskon/beasiswa dengan alasan, pembayaran bertahap, kuitansi, dan rekonsiliasi.
+- Sertifikat, masa berlaku, verifikasi publik, dan pencabutan.
+- Laporan operasional, alumni, audit, serta pengaturan identitas institusi.
+
+## 2. Peran pengguna
+
+| Peran | Tanggung jawab utama |
+|---|---|
+| Super Admin | Mengelola seluruh sistem, akun, pengaturan, dan pencabutan sesi pengguna. |
+| Admin LPK | Mengelola data operasional, penerimaan, pelatihan, ujian, asesmen, keuangan, dan sertifikat. |
+| Instruktur | Mengakses kelas yang ditugaskan, mengelola materi/tugas, mengisi kehadiran sesi, dan menilai tugas. |
+| Asesor | Melihat jadwal asesmen yang ditugaskan, rubrik, bukti praktik, dan mengisi hasil asesmen. |
+| Petugas Keuangan | Mengelola tagihan, pembayaran, kuitansi, dan laporan keuangan tanpa akses administrasi pelatihan atau data pribadi peserta secara luas. |
+| Peserta | Melihat kelas, materi, tugas, ujian, hasil, asesmen sendiri, tagihan sendiri, dan sertifikat sendiri. |
+
+Akses dibatasi di sisi server. Menyembunyikan menu pada browser bukan pengganti pemeriksaan otorisasi API.
+
+## 3. Alur kerja administrator
+
+### 3.1 Persiapan awal
+1. Jalankan aplikasi sesuai panduan instalasi lokal.
+2. Buat akun Super Admin melalui skrip bootstrap. Gunakan email dan kata sandi milik institusi; jangan menyimpan kata sandi pada repositori.
+3. Masuk ke aplikasi dan buat program pelatihan.
+4. Buat akun instruktur, asesor, dan petugas keuangan sesuai kewenangannya.
+
+### 3.2 Penerimaan peserta
+1. Atur persyaratan dokumen untuk program.
+2. Calon peserta mengisi formulir pendaftaran publik dan persetujuan pemrosesan data.
+3. Calon peserta memverifikasi kontak dengan OTP melalui penyedia email/SMS/WhatsApp yang telah dikonfigurasi.
+4. Admin meninjau pendaftaran dan dokumen. Dokumen yang belum lolos pemindaian antivirus tetap dikarantina dan tidak boleh dipakai untuk keputusan penerimaan.
+5. Admin menetapkan keputusan penerimaan dan membuat/menghubungkan data peserta sesuai prosedur lembaga.
+
+### 3.3 Kelas dan kehadiran
+1. Buat kelas/batch pada program yang sesuai.
+2. Daftarkan peserta ke kelas.
+3. Buat jadwal sesi dan tetapkan instruktur.
+4. Instruktur mengisi kehadiran hanya untuk sesi yang menjadi tugasnya. Tanggal kehadiran harus sama dengan tanggal sesi.
+5. Admin meninjau daftar peserta, jadwal, dan rekap kehadiran.
+
+### 3.4 Materi dan tugas
+1. Instruktur membuka kelas yang ditugaskan.
+2. Terbitkan materi dan tautan pendukung.
+3. Buat tugas dengan instruksi, tenggat, dan nilai maksimal.
+4. Peserta mengirim jawaban melalui akun masing-masing.
+5. Instruktur menilai pengumpulan dan memberikan umpan balik. Pengumpulan yang sudah dinilai tidak dapat dikirim ulang tanpa proses koreksi yang disetujui.
+
+### 3.5 Ujian pilihan ganda dan essay
+1. Admin membuat ujian, memilih program, durasi, nilai lulus, batas percobaan, dan jeda remedial.
+2. Tambahkan soal satu per satu atau impor bank soal melalui JSON (1–200 soal per proses). Pilihan ganda memerlukan opsi A–D dan kunci jawaban; essay cukup berisi pertanyaan dan bobot nilai.
+3. Periksa kembali bank soal sebelum publikasi. Bank soal terkunci setelah ujian diterbitkan.
+4. Peserta memulai ujian melalui menu Ruang Ujian. Waktu diperiksa oleh server; bukan hanya penghitung waktu browser.
+5. Jawaban pilihan ganda dinilai otomatis. Jawaban essay masuk antrean penilaian manual.
+6. Admin membuka bagian **Penilaian jawaban essay**, membaca jawaban, memberi nilai untuk setiap soal sesuai bobot, menulis umpan balik, lalu menyimpan.
+7. Hasil essay yang telah dinilai tidak dapat ditimpa melalui pengiriman penilaian biasa.
+
+### 3.6 Asesmen kompetensi praktik
+1. Admin membuat unit kompetensi dan kriteria rubrik beserta bobot.
+2. Admin menugaskan asesor ke kelas.
+3. Admin menjadwalkan peserta, unit kompetensi, asesor, dan tanggal asesmen.
+4. Peserta dapat mengunggah bukti praktik sebelum asesmen dinilai.
+5. Asesor memeriksa bukti, mengisi nilai rubrik dan hasil kompeten/belum kompeten.
+6. Admin meninjau hasil dan bukti sesuai prosedur moderasi lembaga.
+
+### 3.7 Keuangan
+1. Buat tagihan untuk peserta.
+2. Catat diskon/beasiswa dengan alasan yang wajib dicantumkan.
+3. Catat pembayaran penuh atau bertahap berdasarkan bukti transaksi.
+4. Periksa saldo tagihan dan laporan rekonsiliasi.
+5. Koreksi/refund harus mengikuti kebijakan lembaga dan dicatat dalam audit.
+
+### 3.8 Kelulusan dan sertifikat
+1. Pastikan status peserta dan seluruh bukti penyelesaian telah diverifikasi.
+2. Admin menetapkan status peserta selesai sesuai keputusan lembaga.
+3. Terbitkan sertifikat dengan nomor dan, bila diperlukan, tanggal kedaluwarsa.
+4. Uji QR/verifikasi publik, tampilan cetak, status kedaluwarsa, dan pencabutan sertifikat.
+5. Jangan mendistribusikan sertifikat publik sebelum URL HTTPS dan identitas resmi lembaga disahkan.
+
+### 3.9 Alumni dan laporan
+1. Catat tindak lanjut lulusan dengan tanggal dan status pekerjaan/studi.
+2. Gunakan laporan alumni, operasional, dan keuangan sesuai hak akses.
+3. Tinjau log audit untuk aktivitas penting.
+
+## 4. Pengaturan identitas lembaga
+
+Modul pengaturan menyediakan tempat untuk nama/alamat institusi, URL publik HTTPS, logo, dan tanda tangan pejabat. **Semua identitas resmi, logo, tanda tangan, cap, serta redaksi sertifikat harus tetap kosong atau berstatus menunggu pengesahan sampai ada persetujuan tertulis dari institusi.** Jangan menggunakan logo contoh atau tanda tangan rekaan.
+
+URL publik hanya diisi setelah domain dan deployment HTTPS resmi disetujui serta diuji. Jangan menerbitkan QR sertifikat untuk alamat yang belum diverifikasi.
+
+## 5. Instalasi dan akun pertama
+
+Lihat [LOCAL-INSTALLATION.md](./LOCAL-INSTALLATION.md) untuk prasyarat, menjalankan server, bootstrap admin, backup, dan restore. Kata sandi admin pertama wajib dibuat secara privat melalui environment variable saat bootstrap; jangan menaruh kredensial di source code atau GitHub.
+
+## 6. Keamanan dan privasi
+
+- Gunakan data sintetis selama pengembangan dan penerimaan.
+- Gunakan akun terpisah untuk setiap orang; jangan berbagi akun admin.
+- Aktifkan email dan SMS/WhatsApp OTP sebelum membuka pendaftaran publik.
+- Pasang ClamAV, perbarui signature, dan uji EICAR pada host target sebelum menerima dokumen nyata.
+- Simpan database, dokumen, bukti praktik, dan backup di lokasi privat di luar repositori.
+- Tetapkan kebijakan retensi/penghapusan, kontak privasi, dan proses permintaan subjek data sebelum produksi.
+- Jangan membuka server lokal langsung ke internet. Produksi memerlukan HTTPS, reverse proxy, secret management, monitoring, dan runbook.
+
+## 7. Batas status saat ini
+
+Aplikasi masih **IN PROGRESS — NOT PRODUCTION-READY**. CI yang berhasil hanya membuktikan pemeriksaan otomatis yang dijalankan pada commit tersebut. Sebelum produksi tetap wajib dilakukan uji browser end-to-end, uji provider OTP nyata, uji antivirus pada host target, tinjauan keamanan/privasi/aksesibilitas, simulasi restore independen, serta persetujuan resmi institusi. Ikuti [RELEASE-ACCEPTANCE-PLAN.md](./RELEASE-ACCEPTANCE-PLAN.md) dan [AUTHORIZATION-MATRIX.md](./AUTHORIZATION-MATRIX.md).
