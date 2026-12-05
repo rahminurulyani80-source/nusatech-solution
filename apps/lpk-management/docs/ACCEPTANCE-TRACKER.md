@@ -261,3 +261,11 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [ ] Await CI verification for the corrected test. The assignment visibility scenario and broader authorization/IDOR, browser E2E, and host acceptance remain open until verified.
 
 - [x] Corrected test passed LPK CI push run [#47483885624](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47483885624) and pull-request run [#47483891308](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47483891308) on commit `262385a3189d2dffa4dd3cd4d89c36f60245419a`: SUCCESS. Both completed dependency installation, Node syntax checks and `npm run test:lpk`; test result **18 passed / 0 failed**.
+
+
+## Participant ownership regression verification — 2026-12-05
+
+- [x] Commit `78668789350a51af8c7462d136e08e706a6e41ba` passed LPK CI run [#47484033290](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47484033290): dependency installation, both Node syntax checks, and `npm run test:lpk`; **18 tests passed, 0 failed**.
+- [x] Added participant ownership assertions for participant directory, attendance, cohort materials, and submissions. CI evidence above validates this commit.
+- [ ] Added instructor cohort isolation assertions in commit `03c4bd479cfaf02857aba4f3c0532f7e6cf145aa`: instructor participant list, attendance, materials, and submissions must be restricted to assigned cohort. Await CI run and inspect failures before marking verified.
+- [ ] Broader endpoint-by-endpoint IDOR review, browser E2E, clean installation, backup/restore, and production-host acceptance remain open.
