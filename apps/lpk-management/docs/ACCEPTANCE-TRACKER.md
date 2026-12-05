@@ -269,3 +269,10 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Added participant ownership assertions for participant directory, attendance, cohort materials, and submissions. CI evidence above validates this commit.
 - [ ] Added instructor cohort isolation assertions in commit `03c4bd479cfaf02857aba4f3c0532f7e6cf145aa`: instructor participant list, attendance, materials, and submissions must be restricted to assigned cohort. Await CI run and inspect failures before marking verified.
 - [ ] Broader endpoint-by-endpoint IDOR review, browser E2E, clean installation, backup/restore, and production-host acceptance remain open.
+
+
+## Instructor participant-directory isolation — 2026-12-05
+
+- [x] Added a cross-cohort regression: an instructor assigned to cohort 1 cannot see a participant enrolled only in cohort 2 in the participant directory; the instructor assigned to cohort 2 can see that participant. This complements the existing cohort-scoped attendance, materials, assignments and submission checks.
+- [x] Verified on exact commit `030d2059373dd9269cabdaa6f2b3df21d35fbf19`: GitHub Actions LPK Management CI push run [#47520379153](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47520379153) — SUCCESS; dependency installation, server/bootstrap syntax checks and `npm run test:lpk` passed, **18 tests passed / 0 failed**.
+- [ ] This is a targeted instructor directory isolation regression, not completion of the full role × object × action matrix. Browser E2E, clean-clone installation, live OTP provider acceptance, production ClamAV, host restore drill, security/privacy/accessibility review and institutional sign-off remain open. PR #6 remains Draft and unmerged.
