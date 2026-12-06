@@ -1,3 +1,9 @@
+## Additional payment after refund — implementation update (2026-12-07)
+
+- [x] Payment acceptance now uses net payments (gross receipts minus recorded refunds), so a participant can pay the remaining balance after a partial refund instead of being incorrectly blocked by the original gross receipt total.
+- [x] Invoice status and outstanding balance are recalculated from net paid amount when the next payment is received.
+- [ ] Consolidated acceptance should cover full payment then partial refund then additional payment; repeated refunds; payment exceeding net outstanding; full refund followed by a new payment; and invoice status transitions. No tests were run during this implementation pass.
+
 ## Finance report reconciliation boundary — implementation update (2026-12-07)
 
 - [x] Corrected overdue classification so an unpaid balance is overdue when its due date is on or before the report end date, including invoices due exactly on the final day.
