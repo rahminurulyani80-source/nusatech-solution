@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {existsSync,mkdirSync,cpSync,readdirSync,readFileSync,writeFileSync,renameSync,rmSync,statSync,chmodSync} from 'node:fs';
+import {existsSync,mkdirSync,cpSync,readdirSync,readFileSync,writeFileSync,renameSync,rmSync,lstatSync,statSync,chmodSync} from 'node:fs';
 import {dirname,resolve,relative,join} from 'node:path';
 
 const data=resolve(process.env.LPK_DATA_DIR||'var/lpk');
