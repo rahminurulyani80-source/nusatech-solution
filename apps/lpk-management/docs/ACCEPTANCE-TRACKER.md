@@ -1,3 +1,10 @@
+## Finance report refund-period allocation — 2026-12-06
+
+- [x] Corrected per-invoice period receipts: payments are included by payment date, while refunds are deducted independently by refund date, including refunds for payments received before the selected report period.
+- [x] JSON report and CSV export share the same corrected query, so the per-invoice period receipt value is consistent in both views.
+- [x] Updated the Indonesian manual to explain the cash-flow period rule.
+- [ ] Include a case where the original payment predates the report period but its refund falls inside the period; reconcile per-invoice rows, period summary and CSV in the single consolidated acceptance pass. No separate tests were run, per the implementation-first instruction.
+
 ## Reusable question-bank export/import workflow — 2026-12-06
 
 - [x] Updated the administrator import form to accept both a plain JSON question array and the application's own `nusatech-lpk-question-bank-v1` export object.
