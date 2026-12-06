@@ -1,3 +1,9 @@
+## Assessor learning access coverage — 2026-12-07
+
+- [x] Added integration assertions that assessors can read learning materials, assignments, and submissions for their assigned cohort.
+- [x] Added isolation assertions that assessors cannot read those records from another cohort.
+- [ ] Run the updated integration suite in the next consolidated CI pass; assertions are added but not yet verified by a fresh run.
+
 ## CI regression fixes — 2026-12-07
 
 - [x] Corrected the question-bank import frontend smoke assertion to match the implemented JSON parser variable (parsed).
