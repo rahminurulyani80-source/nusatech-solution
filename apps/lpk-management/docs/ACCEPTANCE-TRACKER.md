@@ -777,3 +777,11 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Backup rejects symlinked/non-directory source roots, refuses destination/staging collisions including dangling symlinks, and prevents backup destinations from being placed inside or above private source directories.
 - [x] Backup validates copied directory trees for symlinks and unsupported filesystem entries before publishing the staged archive.
 - [ ] Final acceptance still must cover empty directories, missing one source directory, symlink roots/children, destination collision, interrupted publication, and manifest/content integrity. No tests run during implementation.
+
+## Private backup/restore exact-tree validation — 2026-12-07
+
+- [x] Backup archives now always contain both private root directories, including an empty directory when the corresponding live source is absent, so restore receives a consistent archive layout.
+- [x] Restore enumerates the complete archived trees and rejects symbolic links, unsupported filesystem entries, unmanifested files, missing manifest files, duplicate paths, unsafe paths, and size/SHA-256 mismatches.
+- [x] Restore copies only the verified archive tree into staging; it no longer copies arbitrary extra files that are absent from the manifest.
+- [x] Restore validates the existing live private trees recursively before creating the safety copy, rejecting symlinks and special filesystem entries.
+- [ ] Final acceptance must exercise valid/empty/one-root-missing backups, extra unmanifested files, missing manifest files, nested symlinks, special entries, hash/size tampering, rollback and interrupted swaps. No tests run during implementation.
