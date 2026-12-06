@@ -302,3 +302,12 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Added regression assertions for staging/lock cleanup after success, refusal to overwrite an existing backup, and safe failure when a destination lock already exists.
 - [x] LPK Management CI push run [#47608782142](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47608782142) on commit `a98f95ff34a61dbe5a32844fe1e4852ffdc24e79`: **SUCCESS**. Dependency installation, Node syntax checks and `npm run test:lpk` passed; captured test output reports **19 passed, 0 failed, 0 skipped**.
 - [ ] This verifies automated backup/restore behavior on the CI runner only. A clean-host restore drill, interrupted-process/disk-full simulation, backup storage access controls, and operational runbook sign-off remain open.
+
+
+## Project management — 20 virtual workstreams — 2026-12-06
+
+- [x] Created `docs/20-VIRTUAL-WORKSTREAM-PLAN.md` defining 20 coordinated delivery lanes, dependencies, acceptance evidence, release controls and institution/deployment blockers.
+- [x] Work is organized into three waves: release foundations/security; end-to-end business modules; independent operational and institutional acceptance.
+- [x] Explicit controls retained: no cloud deployment, synthetic data only, loopback-only development service, PR #6 Draft/unmerged, and official institution identity/logo/signature/seal remain blank until formally approved.
+- [ ] Workstream assignments describe the managed execution plan; they are not a claim that 20 independent human workers or autonomous agents are executing in parallel.
+- [ ] The plan does not close any technical or institutional acceptance gate by itself. Each team exit criterion requires reproducible evidence recorded here before DONE.
