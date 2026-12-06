@@ -17,7 +17,7 @@ A local-first LPK management system built with Node.js 22.13+ and SQLite. Use sy
 - Public applicant portal with email and SMS/WhatsApp OTP integration, consent evidence and protected application-status lookup.
 - Private PDF/PNG/JPEG document storage, signature/MIME validation, ClamAV integration, quarantine and fail-closed download/verification controls.
 - Institution settings for HTTPS public URL, institution identity, logo and authorized-signature assets. Identity remains pending until formally approved.
-- Privacy notice, audit log, alumni follow-up, operational reports with aggregate alumni CSV export, draft retention/deletion policy, installation and SQLite backup/restore scripts.
+- Privacy notice, administrator audit-log viewer, alumni follow-up, operational reports and aggregate CSV exports, draft retention/deletion policy, installation and SQLite backup/restore scripts.
 
 ## User documentation
 
