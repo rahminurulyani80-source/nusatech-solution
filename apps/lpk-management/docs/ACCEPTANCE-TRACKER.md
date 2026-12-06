@@ -628,3 +628,12 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] The generator preserves the release-status disclaimer and keeps institution identity, official logo, signatory and public HTTPS identity unfilled.
 - [ ] Generate and visually review the PPTX in the build environment; confirm text fit and slide order before client delivery. The binary deck has not yet been generated or visually accepted.
 - [ ] Keep all feature claims aligned with the current implementation and acceptance status; this presentation does not imply production readiness.
+
+
+## Pending institution identity configuration — 2026-12-06
+
+- [x] Made the public HTTPS URL optional while institution identity status is pending, so an LPK can save settings without inventing an unapproved URL.
+- [x] Kept strict HTTPS validation whenever a public URL is supplied; credentials, query strings and fragments are rejected.
+- [x] Made the official HTTPS URL mandatory when changing identity status to verified, alongside institution name/address, signatory name/title, approved logo and signature.
+- [x] Removed browser-level required validation from the pending-state URL field and clarified the workflow in the Indonesian user manual.
+- [ ] Consolidated acceptance should cover saving all identity fields blank in pending state, valid/invalid optional URLs, and rejection of verified status when any official identity item is missing. No repeated tests run during implementation.
