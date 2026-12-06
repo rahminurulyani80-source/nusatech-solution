@@ -1,4 +1,4 @@
-# LPK Management System
+## Additional reporting capability\n\n- Administrator-only certificate register CSV export with issue-date filtering, audit logging, no-store download headers and spreadsheet formula-injection protection. Export includes personal data; store it securely.\n\n# LPK Management System
 
 **Status: PROSES — functional application under acceptance; NOT production-ready and NOT DONE.**
 
