@@ -589,3 +589,11 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] LPK report screen displays each program's participant outcomes.
 - [x] User manual updated to describe program-level and practical-competency reporting.
 - [ ] Consolidated acceptance should reconcile program totals against participant records, include programs with no participants, and compare API/screen/CSV for the same report period. No separate test run was started; implementation-first instruction remains in effect.
+
+## Certificate revocation workflow in administration UI — 2026-12-06
+
+- [x] Certificate list now exposes a revoke action only to LPK administrators and only for certificates currently marked valid.
+- [x] Revocation requires an explicit confirmation, calls the existing server-side protected endpoint, and refreshes the list after success.
+- [x] Participants retain read-only certificate viewing/printing; no revoke control is rendered for them.
+- [x] User manual documents the revocation workflow and clarifies that revoked certificates cannot be reactivated through this screen.
+- [ ] Consolidated acceptance should verify admin authorization, participant read-only behavior, successful revocation, public verification status after revocation, and rejection of repeated revocation. No separate test run was started, per the implementation-first instruction.
