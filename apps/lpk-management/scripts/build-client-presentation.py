@@ -29,9 +29,9 @@ WHITE = RGBColor(255, 255, 255)
 
 
 def clean_markdown(line: str) -> str:
-    line = re.sub(r"^\\s*(?:[-*]|\\d+\\.)\\s+", "• ", line)
+    line = re.sub(r"^\s*(?:[-*]|\d+\\.)\s+", "• ", line)
     line = line.replace("**", "").replace("__", "").replace("`", "")
-    line = re.sub(r"\\s+", " ", line).strip()
+    line = re.sub(r"\s+", " ", line).strip()
     return line
 
 
@@ -42,7 +42,7 @@ def parse_slides(markdown: str) -> list[tuple[str, list[str]]]:
     body: list[str] = []
     for raw in markdown.splitlines():
         line = raw.strip()
-        match = re.match(r"^## Slide\\s+\\d+\\s+[—-]\\s+(.+)$", line)
+        match = re.match(r"^## Slide\s+\d+\s+[—-]\s+(.+)$", line)
         if match:
             if title is not None:
                 slides.append((title, body))
