@@ -154,6 +154,7 @@ async function refresh(){
  $('alumniParticipant').innerHTML='<option value="">Pilih lulusan selesai</option>'+participants.filter(x=>x.status==='completed').map(x=>'<option value="'+x.id+'">'+esc(x.registration_no+' — '+x.name)+'</option>').join('');
  $('alumniAdmin').classList.toggle('hidden',!['super_admin','lpk_admin'].includes(me?.role));
  $('alumniReportAdmin').classList.toggle('hidden',!['super_admin','lpk_admin'].includes(me?.role));
+ $('alumniDueAdmin').classList.toggle('hidden',!['super_admin','lpk_admin'].includes(me?.role));
 
 
  document.querySelectorAll('.assignmentSubmit').forEach(form=>form.onsubmit=async ev=>{ev.preventDefault();try{const data=new FormData(form);await api('/assignments/'+form.dataset.id+'/submissions','POST',{submissionText:data.get('submissionText')});await refresh();alert('Tugas berhasil dikirim')}catch(err){alert(err.message)}});
