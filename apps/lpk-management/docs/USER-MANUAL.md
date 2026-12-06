@@ -95,6 +95,14 @@ Akses dibatasi di sisi server. Menyembunyikan menu pada browser bukan pengganti 
 2. Gunakan laporan alumni, operasional, dan keuangan sesuai hak akses.
 3. Tinjau log audit untuk aktivitas penting.
 
+### 3.10 Laporan operasional
+1. Buka menu **Laporan** menggunakan akun Super Admin atau Admin LPK.
+2. Tentukan tanggal awal dan akhir periode, lalu pilih **Tampilkan laporan**.
+3. Tinjau ringkasan status peserta, kehadiran, percobaan ujian yang selesai, nilai rata-rata, jumlah dan persentase kelulusan, beban sesi instruktur, serta status sertifikat.
+4. Pilih **Unduh CSV laporan operasional** untuk menyimpan rekap yang dapat dibuka pada aplikasi spreadsheet.
+5. Angka status peserta adalah snapshot seluruh peserta pada saat laporan dibuat; metrik kehadiran, ujian, sesi instruktur, dan sertifikat menggunakan rentang tanggal yang dipilih.
+6. Akses laporan dibatasi untuk administrator. File CSV tidak memuat nama peserta atau data pribadi peserta.
+
 ## 4. Pengaturan identitas lembaga
 
 Modul pengaturan menyediakan tempat untuk nama/alamat institusi, URL publik HTTPS, logo, dan tanda tangan pejabat. **Semua identitas resmi, logo, tanda tangan, cap, serta redaksi sertifikat harus tetap kosong atau berstatus menunggu pengesahan sampai ada persetujuan tertulis dari institusi.** Jangan menggunakan logo contoh atau tanda tangan rekaan.
