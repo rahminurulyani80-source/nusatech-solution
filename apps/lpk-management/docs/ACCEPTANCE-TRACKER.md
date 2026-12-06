@@ -760,3 +760,8 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [ ] Final acceptance must cover special SQL/LIKE characters, empty and no-match searches, page boundaries, 100/101-character input and non-admin denial. No tests run during implementation, per instruction to defer testing until all development is complete.
 
 - [x] Search matching uses literal case-insensitive substring matching (`instr`) rather than SQL `LIKE` patterns, so `%`, `_`, and backslashes are treated as ordinary search characters; all values remain bound parameters.
+
+## Audit log documentation consistency — 2026-12-07
+
+- [x] Reconciled the older user-manual instructions with the current audit workspace: 50 records per page, searchable action/entity/detail/actor fields, previous/next navigation, and refresh behavior. Removed the obsolete reference to a fixed 200-record view.
+- [ ] Final consolidated acceptance still covers audit search/pagination boundaries, administrator-only access, and sensitive-detail review. No tests were run during this documentation correction.
