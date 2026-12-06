@@ -406,3 +406,9 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Updated the administrator user manual with refund entry, mandatory reason/date, refundable-balance limit, zero-net invoice void rule and net reconciliation behavior.
 - [x] LPK Management CI push run [#47626292235](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47626292235) on exact code/test commit `21bb8d166c5a5f69774bf7c552c880b3eb8dc6a0`: **SUCCESS**; server/bootstrap syntax checks and `npm run test:lpk` passed; **20 tests passed, 0 failed, 0 skipped**.
 - [ ] This verifies the additive migration and finance workflow only. All other release gates in this tracker remain in force.
+
+## Finance action authorization regression — 2026-12-06
+
+- [x] Added negative API assertions proving a participant session receives HTTP 403 when attempting either a payment refund or invoice void, even with valid CSRF token and resource IDs.
+- [x] LPK Management CI push run [#47626396551](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47626396551) on exact test commit `491e5121991247a8f02696f3ed24e836a9f9507b`: **SUCCESS**; syntax checks and `npm run test:lpk` passed; **20 tests passed, 0 failed, 0 skipped**.
+- [ ] This closes only the participant-denial checks for the two new finance actions. The complete role × object × action matrix remains open.
