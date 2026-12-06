@@ -1,3 +1,8 @@
+## Invoice payment concurrency guard — implementation update (2026-12-07)
+
+- [x] Re-read invoice existence and cancellation status after acquiring SQLite `BEGIN IMMEDIATE` before accepting a payment. This prevents a payment request that began before a concurrent invoice cancellation from committing against a now-cancelled invoice.
+- [ ] Consolidated acceptance should exercise concurrent invoice void/payment requests and confirm that a cancelled invoice never receives a new payment. No tests were run in this implementation pass.
+
 ## Additional payment after refund — implementation update (2026-12-07)
 
 - [x] Payment acceptance now uses net payments (gross receipts minus recorded refunds), so a participant can pay the remaining balance after a partial refund instead of being incorrectly blocked by the original gross receipt total.
