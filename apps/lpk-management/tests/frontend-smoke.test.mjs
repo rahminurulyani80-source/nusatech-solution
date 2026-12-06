@@ -83,6 +83,14 @@ test('administrator browser supports atomic bulk question-bank import',()=>{
 });
 
 
+
+test('unapproved institution identity is omitted from generated certificates',()=>{
+ const server=readFileSync('apps/lpk-management/src/server.js','utf8');
+ assert.ok(server.includes("institutionName=identityVerified?setting('institution_name'):''"),'pending identity must not be replaced with a fabricated institution label');
+ assert.ok(server.includes("logoData=identityVerified?assetData(setting('logo_key')):''"),'unapproved logo must not appear on certificates');
+ assert.ok(server.includes("signatureData=identityVerified?assetData(setting('signature_key')):''"),'unapproved signature must not appear on certificates');
+});
+
 test('HTML escaping helper neutralizes hostile participant and applicant text before innerHTML rendering',()=>{
  const start=applicationScript.indexOf('function esc(v){');
  const end=applicationScript.indexOf('function money',start);
