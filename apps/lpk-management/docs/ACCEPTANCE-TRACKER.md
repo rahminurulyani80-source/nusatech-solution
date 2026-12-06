@@ -758,3 +758,5 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Added search controls to the audit panel; pagination, refresh and result count retain the current search term.
 - [x] Documented the audit search workflow in the Indonesian user manual.
 - [ ] Final acceptance must cover special SQL/LIKE characters, empty and no-match searches, page boundaries, 100/101-character input and non-admin denial. No tests run during implementation, per instruction to defer testing until all development is complete.
+
+- [x] Search matching uses literal case-insensitive substring matching (`instr`) rather than SQL `LIKE` patterns, so `%`, `_`, and backslashes are treated as ordinary search characters; all values remain bound parameters.
