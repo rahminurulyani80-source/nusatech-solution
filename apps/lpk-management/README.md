@@ -23,7 +23,7 @@ A local-first LPK management system built with Node.js 22.13+ and SQLite. Use sy
 
 - [Panduan Pengguna LPK (Bahasa Indonesia)](./docs/USER-MANUAL.md)
 - [Materi presentasi calon klien (12 slide)](./docs/CLIENT-PRESENTATION.md)
-- Generator PowerPoint editable: `python apps/lpk-management/scripts/build-client-presentation.py` (requires `python-pptx`; output: `apps/lpk-management/dist/LPK-Management-Client-Presentation.pptx`).
+- Generator PowerPoint editable: install the optional dependency with `python -m pip install -r apps/lpk-management/requirements-presentation.txt`, then run `python apps/lpk-management/scripts/build-client-presentation.py` (output: `apps/lpk-management/dist/LPK-Management-Client-Presentation.pptx`).
 - [Draf kebijakan privasi, retensi, dan penghapusan data](./docs/PRIVACY-RETENTION.md) — menunggu persetujuan institusi.
 - [Rencana penerimaan dan kriteria rilis](./docs/RELEASE-ACCEPTANCE-PLAN.md)
 - [Matriks hak akses](./docs/AUTHORIZATION-MATRIX.md)
