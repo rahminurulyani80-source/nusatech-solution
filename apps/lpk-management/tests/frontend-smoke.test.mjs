@@ -102,3 +102,15 @@ test('HTML escaping helper neutralizes hostile participant and applicant text be
  assert.equal(escapeHtml(null),'');
  assert.equal(escapeHtml(0),'0');
 });
+
+test('finance UI exposes controlled refund and void actions with server-backed guards',()=>{
+ const server=readFileSync('apps/lpk-management/src/server.js','utf8');
+ assert.match(html,/class="refund-payment"/);
+ assert.match(html,/class="void-invoice"/);
+ assert.match(applicationScript,/api\('\/payments\/'\+b\.dataset\.id\+'\/refunds','POST'/);
+ assert.match(applicationScript,/api\('\/invoices\/'\+b\.dataset\.id\+'\/void','POST'/);
+ assert.match(server,/payment_refunds/);
+ assert.match(server,/REFUND_PAYMENT/);
+ assert.match(server,/VOID_INVOICE/);
+ assert.match(server,/Tagihan dengan pembayaran bersih tidak nol tidak dapat dibatalkan/);
+});
