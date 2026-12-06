@@ -11,6 +11,7 @@
 - [x] Added an exam workspace editor to select and update question text, type, MCQ options/answer key, points and order.
 - [x] Added a published-exam revision workflow: clone the source exam and question bank into a new draft, preserving the original exam and participant attempt history.
 - [x] Updated README, Indonesian user manual and acceptance tracker.
+- [x] Added atomic schedule conflict prevention: a session cannot overlap another session for the same cohort or assigned instructor; conflict detection and insert are serialized in SQLite.
 - [ ] No manual tests were run during this implementation slice, per project-owner direction to finish development before consolidated testing. Include edit/clone positive and negative paths in the final acceptance pass.
 
 ## Latest verified engineering evidence
