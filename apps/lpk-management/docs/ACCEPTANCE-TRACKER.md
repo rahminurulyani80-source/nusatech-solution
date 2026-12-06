@@ -311,3 +311,11 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Explicit controls retained: no cloud deployment, synthetic data only, loopback-only development service, PR #6 Draft/unmerged, and official institution identity/logo/signature/seal remain blank until formally approved.
 - [ ] Workstream assignments describe the managed execution plan; they are not a claim that 20 independent human workers or autonomous agents are executing in parallel.
 - [ ] The plan does not close any technical or institutional acceptance gate by itself. Each team exit criterion requires reproducible evidence recorded here before DONE.
+
+
+## CSV spreadsheet-formula hardening — 2026-12-06
+
+- [x] Finance CSV export now neutralizes formula-leading text even when whitespace or control characters precede `=`, `+`, `-` or `@`. This also protects legacy/imported values that may bypass current input trimming.
+- [x] Regression coverage exercises direct formula prefixes, leading spaces and a leading tab in stored report text.
+- [x] LPK Management CI run [#47609478014](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47609478014) on exact commit `631ae3933fa3419dfea3407faaf66bf5cdc143c8`: **SUCCESS**; dependency installation, server/bootstrap syntax checks and `npm run test:lpk` passed; **19 tests passed, 0 failed, 0 skipped**.
+- [ ] This closes the targeted CSV formula-injection regression only. Full report authorization/date-range review, broader security matrix and all other release acceptance gates remain open.
