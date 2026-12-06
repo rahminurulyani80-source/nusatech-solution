@@ -412,3 +412,10 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Added negative API assertions proving a participant session receives HTTP 403 when attempting either a payment refund or invoice void, even with valid CSRF token and resource IDs.
 - [x] LPK Management CI push run [#47626396551](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47626396551) on exact test commit `491e5121991247a8f02696f3ed24e836a9f9507b`: **SUCCESS**; syntax checks and `npm run test:lpk` passed; **20 tests passed, 0 failed, 0 skipped**.
 - [ ] This closes only the participant-denial checks for the two new finance actions. The complete role × object × action matrix remains open.
+
+## Finance refund history visibility — 2026-12-06
+
+- [x] Finance Officer and administrator workspaces now show the refund ledger with invoice, participant, amount, refund date, reason, reference and acting user; original payment receipts remain visible separately.
+- [x] Added frontend smoke assertions for the refund-history panel and both role-specific render paths.
+- [x] LPK Management CI push run [#47626490182](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47626490182) on commit `5f98df279f2d7ba569f03b4f61c82131947fa49d`: **SUCCESS**; syntax checks and `npm run test:lpk` passed; **20 tests passed, 0 failed, 0 skipped**.
+- [ ] This closes refund history visibility only; it does not complete all finance reports, full role/object authorization, browser E2E or production acceptance.
