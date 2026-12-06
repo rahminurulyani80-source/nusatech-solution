@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Build a 12-slide editable PPTX from docs/CLIENT-PRESENTATION.md.
+"""Build an editable 12-slide PPTX from docs/CLIENT-PRESENTATION.md.
 
 Requires: python -m pip install python-pptx
 Run from repository root:
   python apps/lpk-management/scripts/build-client-presentation.py
 Output defaults to apps/lpk-management/dist/LPK-Management-Client-Presentation.pptx.
-The deck intentionally keeps all official institution identity fields blank.
+Official institution identity fields intentionally remain blank.
 """
 from __future__ import annotations
 
@@ -28,13 +28,21 @@ PALE = RGBColor(239, 246, 242)
 WHITE = RGBColor(255, 255, 255)
 
 
+def clean_markdown(line: str) -> str:
+    line = re.sub(r"^\\s*(?:[-*]|\\d+\\.)\\s+", "• ", line)
+    line = line.replace("**", "").replace("__", "").replace("`", "")
+    line = re.sub(r"\\s+", " ", line).strip()
+    return line
+
+
 def parse_slides(markdown: str) -> list[tuple[str, list[str]]]:
+    """Keep prose and every list item; never silently truncate slide content."""
     slides: list[tuple[str, list[str]]] = []
     title = None
     body: list[str] = []
     for raw in markdown.splitlines():
         line = raw.strip()
-        match = re.match(r"^## Slide\s+\d+\s+[—-]\s+(.+)$", line)
+        match = re.match(r"^## Slide\\s+\\d+\\s+[—-]\\s+(.+)$", line)
         if match:
             if title is not None:
                 slides.append((title, body))
@@ -42,16 +50,20 @@ def parse_slides(markdown: str) -> list[tuple[str, list[str]]]:
             continue
         if title is None or not line or line == "---" or line.startswith(">"):
             continue
+        if line.startswith("#"):
+            continue
         if line.startswith("**") and line.endswith("**"):
-            body.append(line.strip("*").strip())
-        elif re.match(r"^(?:-|\d+\.)\s+", line):
-            body.append(re.sub(r"^(?:-|\d+\.)\s+", "• ", line))
-        elif line.startswith("**") or line.startswith("*"):
-            body.append(line.replace("**", "").replace("*", "").strip())
+            line = line.strip("*").strip()
+        text = clean_markdown(line)
+        if text:
+            body.append(text)
     if title is not None:
         slides.append((title, body))
     if len(slides) != 12:
         raise ValueError(f"Expected 12 source slides, found {len(slides)}")
+    empty = [str(i + 1) for i, (_, items) in enumerate(slides) if not items]
+    if empty:
+        raise ValueError("Slides have no body content: " + ", ".join(empty))
     return slides
 
 
@@ -78,6 +90,9 @@ def build(output: Path) -> None:
     prs = Presentation()
     prs.slide_width = Inches(13.333)
     prs.slide_height = Inches(7.5)
+    prs.core_properties.title = "LPK Management — Presentasi Calon Klien"
+    prs.core_properties.subject = "Materi demonstrasi; bukan pernyataan siap produksi"
+    prs.core_properties.author = "Nusatech Solution"
     blank = prs.slide_layouts[6]
 
     for index, (title, bullets) in enumerate(slides, start=1):
@@ -104,29 +119,31 @@ def build(output: Path) -> None:
         panel.fill.fore_color.rgb = PALE
         panel.line.fill.background()
 
-        tf_shape = slide.shapes.add_textbox(
-            Inches(1.0), Inches(2.2), Inches(11.25), Inches(4.25)
+        text_shape = slide.shapes.add_textbox(
+            Inches(1.0), Inches(2.13), Inches(11.25), Inches(4.42)
         )
-        tf = tf_shape.text_frame
-        tf.clear()
-        tf.word_wrap = True
-        tf.vertical_anchor = MSO_ANCHOR.TOP
-        tf.margin_left = Inches(0.08)
-        tf.margin_right = Inches(0.08)
-        tf.margin_top = Inches(0.06)
-        tf.margin_bottom = Inches(0.06)
+        frame = text_shape.text_frame
+        frame.clear()
+        frame.word_wrap = True
+        frame.vertical_anchor = MSO_ANCHOR.TOP
+        frame.margin_left = Inches(0.08)
+        frame.margin_right = Inches(0.08)
+        frame.margin_top = Inches(0.06)
+        frame.margin_bottom = Inches(0.06)
 
-        visible = bullets[:8]
-        if not visible:
-            visible = ["Materi dan alur demonstrasi dibahas bersama calon klien."]
-        for item_index, item in enumerate(visible):
-            p = tf.paragraphs[0] if item_index == 0 else tf.add_paragraph()
-            p.text = item.replace("**", "").replace(chr(96), "")
-            p.font.name = "Aptos"
-            p.font.size = Pt(19 if len(visible) <= 5 else 16)
-            p.font.color.rgb = INK
-            p.space_after = Pt(13)
-            p.level = 0
+        total_chars = sum(len(item) for item in bullets)
+        # Dense slides use smaller type, but all source content is retained.
+        font_size = 18 if len(bullets) <= 5 and total_chars < 520 else (
+            15 if len(bullets) <= 9 and total_chars < 850 else 12
+        )
+        for item_index, item in enumerate(bullets):
+            paragraph = frame.paragraphs[0] if item_index == 0 else frame.add_paragraph()
+            paragraph.text = item
+            paragraph.font.name = "Aptos"
+            paragraph.font.size = Pt(font_size)
+            paragraph.font.color.rgb = INK
+            paragraph.space_after = Pt(8 if font_size >= 15 else 5)
+            paragraph.level = 0
 
         add_text(slide, "NUSATECH SOLUTION  •  LPK MANAGEMENT  •  DEMO — NOT PRODUCTION READY",
                  Inches(0.68), Inches(7.05), Inches(10.8), Inches(0.2),
