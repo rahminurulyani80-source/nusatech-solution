@@ -357,3 +357,11 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Added a regression using an already-authenticated Finance Officer session: removing `finance_only` immediately grants the underlying admin role's dashboard permission; restoring `finance_only` immediately removes that permission while preserving access to invoices.
 - [x] LPK Management CI push run [#47615753285](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47615753285) on exact test commit `04981cf3e473e9bf9f8ec3f2c3f518fc117556e3`: **SUCCESS**. Dependency installation, server/bootstrap syntax checks and `npm run test:lpk` passed; captured output confirms **19 tests passed, 0 failed, 0 skipped**.
 - [ ] This closes only the Finance Officer flag-transition regression. Full role × object × action authorization, browser E2E, real OTP/ClamAV host acceptance, privacy/retention, clean-host restore and institution approval remain open.
+
+
+## Public certificate data minimization — 2026-12-06
+
+- [x] Public certificate print no longer queries or displays the participant's internal registration number. Public print retains the certificate number and the fields needed for certificate presentation/verification.
+- [x] Regression asserts that the public printable certificate does not contain the synthetic participant registration number.
+- [x] LPK Management CI push run [#47617241585](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47617241585) on exact commit `b264f7954b00556bc1ff5ccdb129901c7f4aefcb`: **SUCCESS**; server and bootstrap syntax checks passed; **19 tests passed, 0 failed, 0 skipped**.
+- [ ] Public certificate verification still discloses certificate number, participant name and program name by design. Institution/privacy owner must approve this disclosure model and certificate number entropy/rate-limiting before public release. This targeted minimization does not close the broader privacy review or browser E2E gate.
