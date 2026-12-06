@@ -29,7 +29,7 @@ WHITE = RGBColor(255, 255, 255)
 
 
 def clean_markdown(line: str) -> str:
-    line = re.sub(r"^\s*(?:[-*]|\d+\\.)\s+", "• ", line)
+    line = re.sub(r"^\s*(?:[-*]|\d+\.)\s+", "• ", line)
     line = line.replace("**", "").replace("__", "").replace("`", "")
     line = re.sub(r"\s+", " ", line).strip()
     return line
