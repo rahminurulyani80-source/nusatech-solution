@@ -860,3 +860,11 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Cohort enrollment now rejects participants whose lifecycle status is withdrawn or completed; existing program matching and duplicate-membership constraints remain enforced.
 - [x] Added an integration regression assertion for withdrawn-participant enrollment denial.
 - [ ] Confirm the automatic CI run on the branch head. Broader enrollment lifecycle acceptance, including cohort cancellation transitions and historical-record retention, remains part of the final consolidated acceptance pass.
+
+
+## Closed-cohort schedule guard — implementation update (2026-12-07)
+
+- [x] New training sessions are rejected for cohorts marked completed or cancelled.
+- [x] Existing sessions cannot be moved into completed or cancelled cohorts.
+- [x] Added an integration regression assertion for session creation against a cancelled cohort.
+- [ ] Confirm automatic CI on the latest branch head; final acceptance still covers the full cohort/session lifecycle and browser workflow.
