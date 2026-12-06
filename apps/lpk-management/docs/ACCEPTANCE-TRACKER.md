@@ -1,3 +1,9 @@
+## Client presentation alignment — practical evidence controls — 2026-12-06
+
+- [x] Updated slide 6 and the demonstration script to accurately state the PDF/PNG/JPEG 512 KiB limit, private storage, fail-closed antivirus scanning, role-scoped evidence access, download audit, and post-assessment lock.
+- [ ] During client demonstration, use synthetic evidence only. Demonstrate scanner-unavailable rejection only in a controlled acceptance environment; do not disable malware scanning on a live system.
+- [ ] The slide deck remains Markdown source. A distributable PPTX has not yet been generated; do not describe the presentation as a finished PowerPoint file.
+
 ## Practical-assessment evidence operating instructions — 2026-12-06
 
 - [x] Expanded the Indonesian user manual with the implemented evidence rules: PDF/PNG/JPEG, 512 KiB maximum, private storage, antivirus-clean requirement, owner/assigned-assessor/admin access, download audit, and locked evidence/results after assessment.
