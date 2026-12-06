@@ -690,6 +690,6 @@ const server=http.createServer(async(req,res)=>{try{
  }
  if(req.method==='GET'&&url.pathname==='/api/audit'){if(!admin(u))return send(res,403,{error:'Forbidden'});return send(res,200,{items:db.prepare('SELECT a.*,u.name user_name FROM audit_log a LEFT JOIN users u ON u.id=a.user_id ORDER BY a.id DESC LIMIT 200').all()});}
  return send(res,404,{error:'Not found'});
- }catch(e){return send(res,String(e.message).includes('UNIQUE constraint')?409:400,{error:String(e.message)});}});
+ }catch(e){if(String(e?.message||'').includes('UNIQUE constraint'))return send(res,409,{error:'Data sudah terdaftar atau bertentangan dengan data yang ada'});if(String(e?.message||'').includes('Payload too large'))return send(res,413,{error:'Ukuran permintaan melebihi batas'});if(String(e?.message||'').includes('Invalid JSON'))return send(res,400,{error:'Format JSON tidak valid'});process.stderr.write('[LPK API] '+String(e?.stack||e)+'\n');return send(res,500,{error:'Terjadi kesalahan internal. Silakan coba kembali atau hubungi administrator.'});}});
 server.listen(PORT,HOST,()=>process.stdout.write('LPK Management listening on http://'+HOST+':'+PORT+'\n'));
 export {server,db};
