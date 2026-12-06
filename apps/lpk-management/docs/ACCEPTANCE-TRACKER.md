@@ -292,3 +292,13 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] The captured test output reports **19 tests passed, 0 failed, 0 skipped**.
 - [x] The browser smoke checks include guarded session-revocation UI, essay-exam authoring/completion/manual grading, role-specific refresh and page scoping, atomic question-bank import UI, blank unapproved institution identity on generated certificates, and HTML escaping of hostile participant/applicant text.
 - [ ] This run is automated CI evidence only. Browser E2E across the complete applicant-to-certificate journey, the full authorization/IDOR matrix, real OTP provider delivery, real ClamAV host verification, retention/privacy review, clean-host installation/restore drills, production hardening, and institutional approval remain outstanding. PR #6 must remain Draft and unmerged.
+
+
+## Atomic database backup hardening — 2026-12-06
+
+- [x] Backup snapshots are now written to a unique staging file in the destination directory, integrity/foreign-key checked, then atomically renamed into place.
+- [x] A destination lock prevents concurrent backup processes from writing to the same target. Existing backup files remain protected from overwrite.
+- [x] Failure cleanup removes only the current process's staging file and lock; a lock owned by another process is left untouched.
+- [x] Added regression assertions for staging/lock cleanup after success, refusal to overwrite an existing backup, and safe failure when a destination lock already exists.
+- [x] LPK Management CI push run [#47608782142](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47608782142) on commit `a98f95ff34a61dbe5a32844fe1e4852ffdc24e79`: **SUCCESS**. Dependency installation, Node syntax checks and `npm run test:lpk` passed; captured test output reports **19 passed, 0 failed, 0 skipped**.
+- [ ] This verifies automated backup/restore behavior on the CI runner only. A clean-host restore drill, interrupted-process/disk-full simulation, backup storage access controls, and operational runbook sign-off remain open.
