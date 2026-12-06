@@ -1,3 +1,12 @@
+## Attendance correction history — implementation update (2026-12-07)
+
+- [x] Added additive migration `005_attendance_change_history.sql` for immutable-style attendance change records linked to the attendance row, recording create/update type, old/new status, old/new note, actor and timestamp.
+- [x] Attendance create/update now runs in a serialized SQLite transaction; the attendance row, history row and audit event commit or roll back together.
+- [x] Added administrator-only `GET /api/attendance/:id/history`; non-administrators are denied and unknown attendance IDs return 404.
+- [x] Added an administrator workspace action to inspect the full correction history for each attendance row.
+- [x] Updated README and Indonesian user manual.
+- [ ] Include initial create, repeated corrections, unchanged-value resubmission, instructor session scope, admin-only history, denied access and transaction rollback in the single consolidated acceptance pass. No repeated successful tests were run during this implementation pass.
+
 ## Operational report JSON completeness — 2026-12-06
 
 - [x] Added program-level participant outcomes to the JSON operational report, including programs with zero participants.
