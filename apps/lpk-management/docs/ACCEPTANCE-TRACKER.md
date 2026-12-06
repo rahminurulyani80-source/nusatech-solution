@@ -4,7 +4,8 @@
 - [x] Scheduled assessments cannot expose an unevaluated rubric result; the endpoint returns a conflict response until evaluation is complete.
 - [x] Result details include criterion title/description, maximum points, awarded points, assessor note, assessment timestamp and assessor name.
 - [x] Assessor, participant and administrator workspaces now render criterion-level score breakdowns after assessment.
-- [ ] Consolidated acceptance must verify owner/assessor/admin access, unrelated participant and unassigned assessor denial, legacy score-only assessments, and missing assessment IDs. No previously successful test suite was rerun during this implementation pass.
+- [x] Added integration assertions for administrator, assigned assessor and owning participant access; unrelated participant and unassigned assessor denial; criterion points, maximum points and assessor note; and missing assessment IDs.
+- [ ] Consolidated acceptance still needs to execute the newly added assertions and cover legacy score-only assessments. No previously successful test suite was rerun during this implementation pass.
 
 ## Attendance correction history — implementation update (2026-12-07)
 
