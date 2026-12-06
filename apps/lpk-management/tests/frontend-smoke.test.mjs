@@ -78,7 +78,7 @@ test('role-specific refresh avoids administrator-only dashboard and instructor-o
 test('administrator browser supports atomic bulk question-bank import',()=>{
  assert.match(html,/id="questionImportForm"/);
  assert.match(html,/id="questionImportExam"/);
- assert.match(applicationScript,/questions=JSON\.parse/);
+ assert.match(applicationScript,/parsed=JSON\.parse\(raw\)/);
  assert.match(applicationScript,/questions\/import/);
 });
 
