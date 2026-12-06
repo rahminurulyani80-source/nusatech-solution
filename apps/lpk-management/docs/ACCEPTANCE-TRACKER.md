@@ -1,3 +1,10 @@
+## Penyempurnaan materi pembelajaran — 2026-12-07
+
+- [x] Added PATCH/DELETE APIs for learning materials, with admin access and instructor ownership plus assigned-cohort checks.
+- [x] Added UI edit/cancel/delete controls; instructor cannot edit or delete administrator-created or other instructors' materials.
+- [x] Added integration coverage for instructor-owned edit/delete and denied cross-owner edit.
+- [ ] Await latest CI confirmation; final acceptance still requires the complete consolidated suite and operational gates.
+
 ## Penyempurnaan Modul Utama — pengelolaan data master — 2026-12-07
 
 - [x] Added administrator-only PATCH APIs for programs, participant registration/contact data, and cohorts.
