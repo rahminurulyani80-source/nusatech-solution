@@ -566,8 +566,8 @@ const server=http.createServer(async(req,res)=>{try{
   rows.push(['Ujian','Percobaan selesai',examStats.attempt_count],['Ujian','Nilai rata-rata',examStats.average_score],['Ujian','Lulus',examStats.passed_count],['Ujian','Persentase lulus (%)',examStats.attempt_count?Math.round(examStats.passed_count*10000/examStats.attempt_count)/100:0]);
   for(const x of instructorWorkload)rows.push(['Instruktur','Sesi - '+x.instructor_name,x.session_count]);
   for(const x of certificateStats)rows.push(['Sertifikat','Status '+x.status,x.count]);
-  const cell=value=>{let v=String(value??'');if(/^[\\s]*[=+@-]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';};
-  const csv='\\uFEFF'+rows.map(row=>row.map(cell).join(',')).join('\\r\\n');
+  const cell=value=>{let v=String(value??'');if(/^[\s]*[=+@-]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';};
+  const csv='\uFEFF'+rows.map(row=>row.map(cell).join(',')).join('\r\n');
   audit(u,'REPORT_EXPORT','operations',null);
   res.writeHead(200,{'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="lpk-operasional-'+from+'-'+to+'.csv"','cache-control':'no-store','x-content-type-options':'nosniff'});
   return res.end(csv);
