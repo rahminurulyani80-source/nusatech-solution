@@ -265,6 +265,11 @@ test('LPK local SQLite API: login, program, participant, attendance and exam sco
  lifecycleDb.prepare('UPDATE users SET active=0 WHERE id=?').run(instructorUser.id);
  assert.equal((await fetch(base+'/api/programs',{headers:{cookie:icookie}})).status,401,'deactivated accounts must lose access even when an old session cookie exists');
  lifecycleDb.prepare('UPDATE users SET active=1 WHERE id=?').run(instructorUser.id);
+ lifecycleDb.prepare('UPDATE users SET finance_only=0 WHERE email=?').run('finance@example.test');
+ assert.equal((await fetch(base+'/api/dashboard',{headers:{cookie:financeFreshCookie}})).status,200,'an existing finance-only session immediately receives admin permissions when the finance-only flag is removed');
+ lifecycleDb.prepare('UPDATE users SET finance_only=1 WHERE email=?').run('finance@example.test');
+ assert.equal((await fetch(base+'/api/dashboard',{headers:{cookie:financeFreshCookie}})).status,403,'an existing session immediately loses admin permissions when the finance-only flag is restored');
+ assert.equal((await fetch(base+'/api/invoices',{headers:{cookie:financeFreshCookie}})).status,200,'restored finance-only account retains its allowed finance workspace');
  lifecycleDb.close();
  const logout=await fetch(base+'/api/logout',{method:'POST',headers:{cookie,'x-csrf-token':csrf}});assert.equal(logout.status,200);assert.equal((await fetch(base+'/api/programs',{headers:{cookie}})).status,401,'logout revokes the server-side session');
 
