@@ -619,3 +619,12 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Administrator revocation remains available for records whose issuance status is valid, including records that have passed their expiry date.
 - [x] User manual explains expiry-aware status display.
 - [ ] Consolidated acceptance should compare API, UI, print/QR verification and CSV status for unexpired, expired, and revoked certificates, including timezone/date-boundary cases.
+
+
+## Editable client PowerPoint generator — 2026-12-06
+
+- [x] Added `scripts/build-client-presentation.py`, a reproducible builder that converts the approved 12-slide Markdown source into an editable 16:9 PPTX.
+- [x] Documented the command, dependency and output path in the LPK README.
+- [x] The generator preserves the release-status disclaimer and keeps institution identity, official logo, signatory and public HTTPS identity unfilled.
+- [ ] Generate and visually review the PPTX in the build environment; confirm text fit and slide order before client delivery. The binary deck has not yet been generated or visually accepted.
+- [ ] Keep all feature claims aligned with the current implementation and acceptance status; this presentation does not imply production readiness.
