@@ -574,3 +574,10 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Application registration now trims and bounds application number, applicant name, email, phone, education, address and notes; validates email and active program; duplicate application numbers return HTTP 409.
 - [x] Cohort enrollment now translates duplicate participant/class membership into HTTP 409 while preserving the unique database constraint.
 - [ ] Consolidated acceptance should cover valid and invalid admission requirements, duplicate requirement codes/application numbers, field-length boundaries, and duplicate cohort enrollment with no duplicate audit rows. No separate test run was started, per the owner's instruction to finish implementation before consolidated testing.
+
+## Practical competency metrics in operational reporting — 2026-12-06
+
+- [x] Operational report API now includes completed practical-assessment count, average score, competent/not-yet-competent totals and competency rate for the selected assessment-date range.
+- [x] Operational CSV export includes the same practical-assessment metrics, keeping JSON and export reporting aligned.
+- [x] LPK report screen now displays the practical competency metrics alongside attendance, exam, instructor and certificate indicators.
+- [ ] Consolidated acceptance should compare practical-assessment API totals, screen values and CSV rows for an identical date range, including an empty range and mixed outcomes. No separate test run was started, per the owner's instruction to finish implementation before consolidated testing.
