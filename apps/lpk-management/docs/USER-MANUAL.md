@@ -86,7 +86,7 @@ Akses dibatasi di sisi server. Menyembunyikan menu pada browser bukan pengganti 
 5. Berkas harus lolos pemindaian antivirus sebelum dapat diakses. Jika antivirus tidak tersedia atau pemindaian gagal, unggahan ditolak; jangan menganggap bukti sudah tersimpan hanya karena file dipilih pada browser.
 6. Peserta hanya dapat melihat bukti pada asesmennya sendiri. Asesor hanya dapat melihat bukti untuk asesmen yang ditugaskan kepadanya, dan administrator dapat meninjau sesuai kewenangan. Unduhan dicatat pada audit log.
 7. Asesor memeriksa bukti, mengisi setiap kriteria rubrik tepat satu kali dengan nilai tidak melebihi bobot maksimal, lalu menetapkan hasil kompeten/belum kompeten dan umpan balik.
-8. Setelah asesmen dinilai, hasil tidak dapat ditimpa melalui alur penilaian biasa dan bukti baru tidak dapat ditambahkan. Koreksi harus mengikuti prosedur resmi lembaga dan dicatat terpisah.
+8. Setelah asesmen dinilai, hasil tidak dapat ditimpa melalui alur penilaian biasa dan bukti baru tidak dapat ditambahkan. Asesor yang ditugaskan, peserta pemilik, dan administrator dapat melihat rincian nilai per kriteria, bobot maksimal, catatan kriteria, waktu penilaian, dan nama asesor. Koreksi harus mengikuti prosedur resmi lembaga dan dicatat terpisah.
 9. Admin meninjau hasil dan bukti sesuai prosedur moderasi lembaga. Gunakan hanya data sintetis selama pengembangan; bukti peserta nyata hanya boleh diproses setelah penyimpanan privat, antivirus host, kebijakan retensi, dan persetujuan institusi siap.
 
 ### 3.7 Keuangan
