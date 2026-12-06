@@ -1,3 +1,10 @@
+## Cohort and instructor schedule conflict protection — 2026-12-06
+
+- [x] Session creation now rejects overlapping time ranges for the same cohort and for the same assigned instructor.
+- [x] Conflict detection and session insertion run inside SQLite `BEGIN IMMEDIATE`, preventing two simultaneous requests from bypassing the overlap check.
+- [x] The API returns HTTP 409 with a distinct class/instructor conflict message and does not insert a conflicting session.
+- [ ] Positive, negative, adjacency-boundary and concurrent scheduling tests are deferred to the consolidated final test phase, per project-owner direction. This implementation is not yet CI-verified.
+
 ## Question-bank editing workflow — 2026-12-06
 
 - [x] Added administrator-only `PATCH /api/exams/:examId/questions/:questionId` for editing an existing question before publication.
