@@ -283,3 +283,12 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Added a regression test asserting the pending-identity certificate path does not inject a fabricated institution name and does not render unapproved logo/signature assets.
 - [x] LPK Management CI push run [#47593735732](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47593735732) on commit `aa8f2f216d140e1d81ecc7fced23de3bf35c8aba`: **SUCCESS**. Dependency installation, Node syntax checks and `npm run test:lpk` all completed successfully. No test count is asserted without the job log output.
 - [ ] This targeted certificate regression and green CI do not close official identity approval, certificate wording acceptance, browser E2E, complete authorization/IDOR, provider delivery, real ClamAV host acceptance, clean-install/restore drills or production hardening.
+
+
+## Current branch-head CI verification — 2026-12-06
+
+- [x] GitHub Actions LPK Management CI run [#47594023122](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47594023122) verified exact branch-head commit `b968510e9a632c7f4e260419ed3b45c463001a15`: **SUCCESS**.
+- [x] The successful job completed dependency installation, `node --check apps/lpk-management/src/server.js`, `node --check apps/lpk-management/scripts/bootstrap-admin.mjs`, and `npm run test:lpk`.
+- [x] The captured test output reports **19 tests passed, 0 failed, 0 skipped**.
+- [x] The browser smoke checks include guarded session-revocation UI, essay-exam authoring/completion/manual grading, role-specific refresh and page scoping, atomic question-bank import UI, blank unapproved institution identity on generated certificates, and HTML escaping of hostile participant/applicant text.
+- [ ] This run is automated CI evidence only. Browser E2E across the complete applicant-to-certificate journey, the full authorization/IDOR matrix, real OTP provider delivery, real ClamAV host verification, retention/privacy review, clean-host installation/restore drills, production hardening, and institutional approval remain outstanding. PR #6 must remain Draft and unmerged.
