@@ -16,13 +16,13 @@ This document records the role boundaries visible in the current API implementat
 
 ## Current API boundary observations
 
-**Finance Officer enforcement update (CI verified 2026-12-03):** a server-side default-deny route allowlist now restricts finance-only sessions to `/api/me`, minimal `/api/finance/participants`, invoice list/create, payment list/record, and finance reconciliation endpoints. `/api/me` also reports the normalized `finance_officer` role after page reload. Regression assertions cover denied academic, participant, settings, dashboard, and exam routes plus allowed finance workflows (CI run `47080376118`, commit `6ce86ef8dee973d3db43d2d8735183361927ec84`, 14/14 tests). This closes the finance-only API isolation checks covered by those assertions; it does not complete the full authorization matrix.
+**Finance Officer enforcement update (CI verified 2026-12-03):** a server-side default-deny route allowlist now restricts finance-only sessions to `/api/me`, minimal `/api/finance/participants`, invoice list/create, payment list/record/refund, zero-net invoice void, and finance reconciliation endpoints. `/api/me` also reports the normalized `finance_officer` role after page reload. Regression assertions cover denied academic, participant, settings, dashboard, and exam routes plus allowed finance workflows (CI run `47080376118`, commit `6ce86ef8dee973d3db43d2d8735183361927ec84`, 14/14 tests). This closes the finance-only API isolation checks covered by those assertions; it does not complete the full authorization matrix.
 
 
 | Resource / action | Super Admin / LPK Admin | Finance Officer | Instructor | Assessor | Participant |
 |---|---|---|---|---|---|
 | Programs / participants / users administration | Admin-only | Deny | Deny | Deny | Deny |
-| Invoice list / create / payment / finance report | Allow | Allow | Deny | Deny | Own invoice list only |
+| Invoice list / create / payment / refund / zero-net void / finance report | Allow | Allow | Deny | Deny | Own invoice list only |
 | Finance participant reference list | Deny unless finance-only | Allow minimal fields | Deny | Deny | Deny |
 | Cohort assessor assignment | Allow | Deny | Deny | Deny | Deny |
 | Competency unit list | Allow | Deny | Active program units | Assigned cohort units | Own cohort program units |
@@ -79,3 +79,5 @@ The application remains **NOT DONE / NOT production-ready** until all unresolved
 
 
 **Assessor action-boundary regression — 2026-12-06 (CI verified):** integration tests now assert that an assessor cannot upload evidence on behalf of a participant even for an assessment in the assessor's assigned cohort, a second assigned assessor cannot upload evidence for their participant, and an assessor cannot schedule/create practical assessments. LPK Management CI run [#47613711978](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47613711978), commit `9cc9be1cc6f9e1d36a04c5dcfa786a543d2cc27f`: SUCCESS; syntax checks and `npm run test:lpk` passed, **19 tests / 19 passed / 0 failed / 0 skipped**. This closes only these three assessor action-denial checks; it does not complete assessor lifecycle, rubric moderation, full object/action matrix or production acceptance.
+
+**Finance refund/void boundary update (CI verified 2026-12-06):** Finance Officer and admins may record partial/full refunds against an existing payment and void an invoice only after its net received balance reaches zero. Refunds require a reason, are stored in a separate immutable-style ledger table (no deletion route), are capped at the remaining refundable amount, and are included in net reconciliation by refund date. Void reasons are stored in the audit log. The Finance Officer default-deny allowlist includes only these two new POST paths. Targeted integration and UI smoke tests passed in LPK CI run [#47626080963](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47626080963), commit `33ae0bdd54fb124f5b62895c58451356cd82ce4d`: **20/20 tests**. This does not close the full finance role × object × action matrix.
