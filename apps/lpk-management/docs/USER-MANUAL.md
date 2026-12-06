@@ -161,3 +161,7 @@ Setiap perubahan status pendaftaran dicatat secara berurutan beserta waktu, petu
 Pada menu **Pelacakan Lulusan & Alumni**, administrator dapat melihat antrean tindak lanjut yang jatuh tempo berdasarkan tanggal tindak lanjut berikutnya pada catatan terbaru setiap lulusan. Ringkasan membedakan tindak lanjut yang sudah terlambat dan yang jatuh tempo hari ini. Daftar menampilkan nomor registrasi, nama, kontak, status pekerjaan terakhir, perusahaan, dan jabatan untuk membantu petugas menghubungi lulusan.
 
 Antrean hanya dapat dilihat oleh Super Admin dan Admin LPK. Peserta hanya dapat melihat riwayat tindak lanjut miliknya sendiri dan tidak memperoleh akses ke daftar kontak alumni lain. Catat tindak lanjut baru setelah komunikasi dilakukan; tanggal berikutnya pada catatan terbaru menjadi dasar antrean. Entri tanpa tanggal tindak lanjut berikutnya tidak muncul di antrean.
+
+### Perhitungan laporan rekonsiliasi keuangan
+
+Laporan keuangan menggunakan rentang tanggal berdasarkan tanggal pembuatan tagihan untuk daftar tagihan, tanggal pembayaran untuk penerimaan kas, dan tanggal refund untuk pengurang penerimaan kas. Total dibayar per tagihan adalah pembayaran dikurangi refund yang tercatat pada pembayaran tersebut. Sisa tagihan dihitung dari nilai tagihan dikurangi total dibayar bersih. Tagihan yang belum lunas dan memiliki tanggal jatuh tempo pada atau sebelum tanggal akhir laporan sudah dihitung terlambat pada tanggal akhir tersebut. Dengan demikian, tagihan yang jatuh tempo tepat pada tanggal akhir periode tidak terlewat dari indikator keterlambatan.
