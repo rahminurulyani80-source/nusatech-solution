@@ -65,7 +65,7 @@ Akses dibatasi di sisi server. Menyembunyikan menu pada browser bukan pengganti 
 
 ### 3.5 Ujian pilihan ganda dan essay
 1. Admin membuat ujian, memilih program, durasi, nilai lulus, batas percobaan, dan jeda remedial.
-2. Tambahkan soal satu per satu atau impor bank soal melalui JSON (1–200 soal per proses). Pilihan ganda memerlukan opsi A–D dan kunci jawaban; essay cukup berisi pertanyaan dan bobot nilai.
+2. Tambahkan soal satu per satu atau impor bank soal melalui JSON (1–200 soal per proses). Impor menerima array soal JSON maupun file ekspor Nusatech LPK berformat `nusatech-lpk-question-bank-v1`; file ekspor dapat langsung ditempel untuk menyalin bank soal ke ujian draft lain. Pilihan ganda memerlukan opsi A–D dan kunci jawaban; essay cukup berisi pertanyaan dan bobot nilai.
 3. Pada ujian draft yang belum memiliki percobaan, administrator dapat memilih **Edit bank soal** untuk memperbarui pertanyaan, tipe, opsi, kunci jawaban, bobot, dan urutan. Perubahan dicatat pada audit log. Soal tidak dapat diedit setelah publikasi atau setelah percobaan ujian dibuat.
 4. Jika ujian sudah diterbitkan dan perlu diperbarui, gunakan **Buat revisi ujian**. Sistem membuat salinan draft beserta bank soal; ujian lama dan riwayat percobaan peserta tetap tidak berubah. Edit draft revisi, tinjau, lalu terbitkan sebagai ujian baru.
 5. Periksa kembali bank soal sebelum publikasi. Administrator dapat menekan **Ekspor bank soal JSON** pada daftar ujian untuk mengunduh salinan soal beserta opsi, kunci jawaban, tipe, bobot, dan urutan. File ekspor mengandung kunci jawaban; simpan hanya di lokasi privat dan jangan dibagikan kepada peserta. Ekspor tersedia untuk ujian draft maupun yang sudah diterbitkan.
