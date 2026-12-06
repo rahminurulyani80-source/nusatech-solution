@@ -1,3 +1,9 @@
+## Finance report reconciliation boundary — implementation update (2026-12-07)
+
+- [x] Corrected overdue classification so an unpaid balance is overdue when its due date is on or before the report end date, including invoices due exactly on the final day.
+- [x] Documented the report's date bases: invoice creation date for invoice rows, payment date for receipts, refund date for cash reductions, and net paid amount for outstanding balances.
+- [ ] Consolidated acceptance should verify due date before/on/after period end, partial payment, full payment, partial/full refund, cancelled invoices, invoices created outside the selected period, and API/CSV summary consistency. No tests were run in this implementation pass.
+
 ## Alumni follow-up due queue — implementation update (2026-12-07)
 
 - [x] Added administrator-only `GET /api/alumni/followups/due`, selecting the latest follow-up record per graduate and returning entries whose next follow-up date is due today or overdue.
