@@ -771,3 +771,9 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Restore now rejects a symlink backup root, symlink asset/document directories, symlink manifest, symlink path components, non-regular file entries, duplicate manifest paths, unsafe path components, malformed SHA-256 metadata, and mismatched file size/hash before replacing live directories.
 - [x] Restore refuses pre-existing staging/safety-copy destinations and rejects symlink/non-directory live asset/document roots before copying them.
 - [ ] Final acceptance still must exercise valid restore, tampered manifest/content, symlinked entries, duplicate paths, interrupted restore recovery, and safety-copy retention. No tests run during implementation.
+
+## Private-file backup hardening — 2026-12-07
+
+- [x] Backup rejects symlinked/non-directory source roots, refuses destination/staging collisions including dangling symlinks, and prevents backup destinations from being placed inside or above private source directories.
+- [x] Backup validates copied directory trees for symlinks and unsupported filesystem entries before publishing the staged archive.
+- [ ] Final acceptance still must cover empty directories, missing one source directory, symlink roots/children, destination collision, interrupted publication, and manifest/content integrity. No tests run during implementation.
