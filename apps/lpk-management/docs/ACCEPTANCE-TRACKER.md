@@ -785,3 +785,5 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Restore copies only the verified archive tree into staging; it no longer copies arbitrary extra files that are absent from the manifest.
 - [x] Restore validates the existing live private trees recursively before creating the safety copy, rejecting symlinks and special filesystem entries.
 - [ ] Final acceptance must exercise valid/empty/one-root-missing backups, extra unmanifested files, missing manifest files, nested symlinks, special entries, hash/size tampering, rollback and interrupted swaps. No tests run during implementation.
+
+- [x] Restore manifest path validation explicitly rejects Windows backslash separators as well as POSIX absolute paths and traversal components.
