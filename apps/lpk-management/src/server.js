@@ -22,6 +22,7 @@ const initialPublicUrl=process.env.LPK_PUBLIC_URL||'http://127.0.0.1:'+Number(pr
 const setting=k=>db.prepare('SELECT setting_value FROM app_settings WHERE setting_key=?').get(k)?.setting_value||'';
 const HOST=process.env.LPK_HOST||'127.0.0.1',PORT=Number(process.env.LPK_PORT||8789),COOKIE='lpk_session',DAY=86400000,PRIVACY_VERSION='LPK-PRIVACY-2026-12-03-v1';if(!['http:','https:'].includes(new URL(setting('public_url')).protocol))throw Error('LPK_PUBLIC_URL must use HTTP or HTTPS');
 const hash=s=>createHash('sha256').update(s).digest('hex');
+const csvCell=value=>{let v=String(value??'');if(/^[\\s\\u0000-\\u001f]*[=+@-]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';};
 const validCalendarDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
 db.exec("CREATE TABLE IF NOT EXISTS applicant_verifications (id TEXT PRIMARY KEY,email TEXT NOT NULL,phone TEXT NOT NULL,email_code_hash TEXT NOT NULL,phone_code_hash TEXT NOT NULL,email_expires_at TEXT NOT NULL,phone_expires_at TEXT NOT NULL,verified_email_at TEXT,verified_phone_at TEXT,attempts INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
 db.exec("CREATE TABLE IF NOT EXISTS password_reset_requests (id TEXT PRIMARY KEY,user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,email TEXT NOT NULL,code_hash TEXT NOT NULL,expires_at TEXT NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
@@ -254,7 +255,7 @@ const server=http.createServer(async(req,res)=>{try{
   const validDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
   if(!validDate(from)||!validDate(to)||from>to)return send(res,400,{error:'Rentang tanggal kehadiran tidak valid'});
   const records=db.prepare("SELECT a.class_date,p.registration_no,p.name participant_name,pr.name program_name,c.name cohort_name,ts.title session_title,a.status,a.note,u.name recorded_by FROM attendance a JOIN participants p ON p.id=a.participant_id LEFT JOIN programs pr ON pr.id=p.program_id LEFT JOIN training_sessions ts ON ts.id=a.session_id LEFT JOIN cohorts c ON c.id=ts.cohort_id LEFT JOIN users u ON u.id=a.recorded_by WHERE a.class_date BETWEEN ? AND ? ORDER BY a.class_date DESC,p.name,a.id DESC").all(from,to);
-  const cell=value=>{let v=String(value??'');if(/^[\s\u0000-\u001f]*[=+@-]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';};
+  const cell=csvCell;
   const labels={present:'Hadir',late:'Terlambat',sick:'Sakit',permission:'Izin',absent:'Alpa'};
   const rows=[['Tanggal','No. registrasi','Nama peserta','Program','Kelas','Sesi','Status','Catatan','Dicatat oleh'],...records.map(x=>[x.class_date,x.registration_no,x.participant_name,x.program_name,x.cohort_name,x.session_title,labels[x.status]||x.status,x.note,x.recorded_by])];
   const csv='\uFEFF'+rows.map(row=>row.map(cell).join(',')).join('\r\n');
@@ -376,7 +377,7 @@ const server=http.createServer(async(req,res)=>{try{
   const validDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
   if(!validDate(from)||!validDate(to)||from>to)return send(res,400,{error:'Rentang tanggal penerbitan sertifikat tidak valid'});
   const records=db.prepare("SELECT c.certificate_no,p.registration_no,p.name participant_name,pr.name program_name,c.issued_at,c.expires_on,c.status,CASE WHEN c.status='valid' AND (c.expires_on IS NULL OR date(c.expires_on)>=date('now')) THEN 'valid' ELSE 'not_valid' END verification_status FROM certificates c JOIN participants p ON p.id=c.participant_id LEFT JOIN programs pr ON pr.id=c.program_id WHERE date(c.issued_at) BETWEEN ? AND ? ORDER BY c.issued_at DESC,c.id DESC").all(from,to);
-  const cell=value=>{let v=String(value??'');if(/^[\s\u0000-\u001f]*[=+@-]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';};
+  const cell=csvCell;
   const rows=[['Nomor sertifikat','No. registrasi','Nama peserta','Program','Tanggal terbit','Berlaku sampai','Status penerbitan','Status verifikasi'],...records.map(x=>[x.certificate_no,x.registration_no,x.participant_name,x.program_name,x.issued_at,x.expires_on,x.status,x.verification_status])];
   const csv='\\uFEFF'+rows.map(row=>row.map(cell).join(',')).join('\\r\\n');
   audit(u,'REPORT_EXPORT','certificates',null,'from='+from+';to='+to);
@@ -667,7 +668,7 @@ const server=http.createServer(async(req,res)=>{try{
   for(const x of latest)rows.push(['Status lulusan',labels[x.employment_status]||x.employment_status,x.count]);
   const total=latest.reduce((n,x)=>n+x.count,0),working=latest.filter(x=>['employed','self_employed'].includes(x.employment_status)).reduce((n,x)=>n+x.count,0);
   rows.push(['Alumni','Tingkat bekerja/wirausaha (%)',total?Math.round(working*10000/total)/100:0]);
-  const cell=value=>{let v=String(value??'');if(/^[\s]*[=+@-]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';};
+  const cell=csvCell;
   const csv='\\uFEFF'+rows.map(row=>row.map(cell).join(',')).join('\\r\\n');
   audit(u,'REPORT_EXPORT','alumni',null);
   res.writeHead(200,{'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="lpk-alumni-'+from+'-'+to+'.csv"','cache-control':'no-store','x-content-type-options':'nosniff'});
@@ -704,7 +705,7 @@ const server=http.createServer(async(req,res)=>{try{
   rows.push(['Asesmen praktik','Asesmen dinilai',practicalStats.assessment_count],['Asesmen praktik','Nilai rata-rata',practicalStats.average_score],['Asesmen praktik','Kompeten',practicalStats.competent_count],['Asesmen praktik','Belum kompeten',practicalStats.not_yet_competent_count],['Asesmen praktik','Persentase kompeten (%)',practicalStats.assessment_count?Math.round(practicalStats.competent_count*10000/practicalStats.assessment_count)/100:0]);
   for(const x of instructorWorkload)rows.push(['Instruktur','Sesi - '+x.instructor_name,x.session_count]);
   for(const x of certificateStats)rows.push(['Sertifikat','Status '+x.status,x.count]);
-  const cell=value=>{let v=String(value??'');if(/^[\s]*[=+@-]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';};
+  const cell=csvCell;
   const csv='\uFEFF'+rows.map(row=>row.map(cell).join(',')).join('\r\n');
   audit(u,'REPORT_EXPORT','operations',null);
   res.writeHead(200,{'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="lpk-operasional-'+from+'-'+to+'.csv"','cache-control':'no-store','x-content-type-options':'nosniff'});
