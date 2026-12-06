@@ -373,3 +373,11 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Integration regression confirms the first five requests from one test IP succeed and the sixth is rejected.
 - [x] LPK Management CI push run [#47617373529](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47617373529) on exact commit `0f2d9537fca3a17ac599f8650099dd1fce9b585d`: **SUCCESS**; syntax checks passed; **19 tests passed, 0 failed, 0 skipped**.
 - [ ] This is application-level IP throttling. Production reverse-proxy/client-IP configuration, distributed rate limiting across multiple application instances and provider-side spend limits still require deployment acceptance.
+
+
+## Certificate print image policy regression — 2026-12-06
+
+- [x] Fixed the printable certificate Content Security Policy: the document now explicitly allows same-origin QR images and approved embedded institution logo/signature data URLs while retaining a deny-by-default policy for other resource types.
+- [x] Added an integration assertion for the exact certificate print response header, alongside existing checks for QR generation and approved identity assets.
+- [x] LPK Management CI pull-request run [#47624565258](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47624565258) on commit `8b6cf53fb645c8b72df16afaaba7e1289c9a26a2`: SUCCESS; dependency install, syntax checks and `npm run test:lpk` completed; **19 tests passed, 0 failed**.
+- [ ] This is a targeted certificate rendering/security-header regression only. It does not close browser E2E, full authorization/IDOR, provider/host, privacy, operational or institutional acceptance gates.
