@@ -165,3 +165,6 @@ Antrean hanya dapat dilihat oleh Super Admin dan Admin LPK. Peserta hanya dapat 
 ### Perhitungan laporan rekonsiliasi keuangan
 
 Laporan keuangan menggunakan rentang tanggal berdasarkan tanggal pembuatan tagihan untuk daftar tagihan, tanggal pembayaran untuk penerimaan kas, dan tanggal refund untuk pengurang penerimaan kas. Total dibayar per tagihan adalah pembayaran dikurangi refund yang tercatat pada pembayaran tersebut. Sisa tagihan dihitung dari nilai tagihan dikurangi total dibayar bersih. Tagihan yang belum lunas dan memiliki tanggal jatuh tempo pada atau sebelum tanggal akhir laporan sudah dihitung terlambat pada tanggal akhir tersebut. Dengan demikian, tagihan yang jatuh tempo tepat pada tanggal akhir periode tidak terlewat dari indikator keterlambatan.
+### Pembayaran lanjutan setelah refund
+
+Jika sebagian pembayaran dikembalikan kepada peserta, sisa tagihan dihitung dari pembayaran bersih setelah refund. Petugas keuangan tetap dapat mencatat pembayaran tambahan untuk melunasi sisa tagihan; sistem tidak menganggap nilai pembayaran bruto lama sebagai saldo yang masih dibayar. Pastikan setiap refund memiliki alasan dan tanggal yang benar, lalu cocokkan pembayaran dan refund pada laporan rekonsiliasi.
