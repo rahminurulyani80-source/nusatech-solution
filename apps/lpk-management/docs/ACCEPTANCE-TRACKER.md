@@ -539,3 +539,10 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Corrected exam creation defaults so a legitimate passing score of `0` is preserved rather than silently replaced with `70`; an explicitly supplied zero duration is rejected instead of silently changed to 60 minutes.
 - [x] Validate the optional program reference before insert, trim and bound exam titles, and retain the existing duration, passing-score, attempts and retake-delay limits.
 - [ ] Consolidated acceptance should cover omitted defaults, passing score 0 and 100, invalid duration 0/601, invalid or nonexistent program IDs, and title whitespace/length. No separate test run was started, per the owner's instruction to finish implementation before consolidated testing.
+
+
+## Program master-data validation — 2026-12-06
+
+- [x] Program creation now trims and validates code/name, bounds description length, and requires duration hours to be a safe integer from 0 through 100,000 before database insertion.
+- [x] Invalid values return HTTP 400 rather than reaching SQLite with malformed numeric values; the existing schema uniqueness constraint remains authoritative for duplicate program codes.
+- [ ] Consolidated acceptance should cover whitespace-only and overlong fields, duplicate codes, omitted duration, negative/fractional/oversized duration, and valid zero-hour programs. No separate test run was started, per the owner's instruction to finish implementation before consolidated testing.
