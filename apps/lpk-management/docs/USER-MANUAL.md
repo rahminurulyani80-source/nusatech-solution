@@ -1,3 +1,7 @@
+## Audit Log: navigasi riwayat aktivitas
+
+Menu Audit Aktivitas hanya tersedia bagi Super Admin dan Admin LPK. Riwayat ditampilkan 50 aktivitas per halaman, diurutkan dari aktivitas terbaru. Gunakan tombol Sebelumnya/Berikutnya untuk berpindah halaman; informasi halaman dan jumlah seluruh aktivitas ditampilkan di bawah tabel. Tombol Muat ulang kembali menampilkan halaman pertama. Akses langsung melalui API tetap dibatasi untuk administrator.
+
 # Panduan Pengguna — LPK Management System
 
 **Status dokumen:** panduan operasional untuk pengujian dan demonstrasi. Aplikasi masih dalam tahap penerimaan; panduan ini bukan pernyataan bahwa aplikasi sudah siap produksi.
