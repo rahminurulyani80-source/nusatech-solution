@@ -253,10 +253,10 @@ const server=http.createServer(async(req,res)=>{try{
   if(!admin(u))return send(res,403,{error:'Forbidden'});
   const id=Number(sessionEdit[1]);db.exec('BEGIN IMMEDIATE');
   try{
-   const current=db.prepare('SELECT id FROM training_sessions WHERE id=?').get(id);
+   const current=db.prepare('SELECT id,status FROM training_sessions WHERE id=?').get(id);
    if(!current){db.exec('ROLLBACK');return send(res,404,{error:'Sesi tidak ditemukan'});}
-   if(db.prepare('SELECT 1 FROM attendance WHERE session_id=? LIMIT 1').get(id)){db.exec('ROLLBACK');return send(res,409,{error:'Sesi tidak dapat dihapus karena sudah memiliki catatan absensi'});}
-   db.prepare('DELETE FROM training_sessions WHERE id=?').run(id);audit(u,'DELETE','training_session',id);db.exec('COMMIT');return send(res,200,{ok:true,id});
+   if(current.status==='cancelled'){db.exec('ROLLBACK');return send(res,409,{error:'Sesi sudah dibatalkan'});}
+   db.prepare("UPDATE training_sessions SET status='cancelled' WHERE id=?").run(id);audit(u,'CANCEL','training_session',id);db.exec('COMMIT');return send(res,200,{ok:true,id,status:'cancelled'});
   }catch(err){db.exec('ROLLBACK');throw err;}
  }
  if(req.method==='GET'&&url.pathname==='/api/reports/attendance.csv'){
