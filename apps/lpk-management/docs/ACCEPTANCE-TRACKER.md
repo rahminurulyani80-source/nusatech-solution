@@ -1,3 +1,11 @@
+## Penyempurnaan Modul Utama — pengelolaan data master — 2026-12-07
+
+- [x] Added administrator-only PATCH APIs for programs, participant registration/contact data, and cohorts.
+- [x] Added uniqueness and field validation with conflict responses; participant program changes are blocked while enrolled; cohort program changes are blocked when current members do not belong to the target program.
+- [x] Added edit/cancel workflows to the program, participant, and cohort forms; session editing remains available.
+- [x] Added integration assertions for successful edits and finance-officer denial.
+- [ ] Await CI on the latest commit; final module acceptance remains open until the complete consolidated test and operational acceptance gates pass.
+
 ## Assessor cohort fixture alignment — 2026-12-07
 
 - [x] Corrected cohort-name expectations in the first-cohort access-isolation assertions. The fixture creates **Batch Web 1**, not **Kelas Pertama**; server-side access remains scoped by cohort assignment IDs.
