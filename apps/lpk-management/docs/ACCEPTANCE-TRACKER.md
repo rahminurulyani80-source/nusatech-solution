@@ -1,3 +1,8 @@
+## Integration fixture correction — 2026-12-07
+
+- [x] Reused the existing second-participant account in the rubric ownership assertion instead of creating a duplicate account for the same participant. The schema intentionally enforces one participant account per participant.
+- [ ] Verify in the next CI run; previous run reached 22 passed / 1 failed due to duplicate test-fixture creation.
+
 ## Latest LPK implementation corrections — 2026-12-07
 
 - [x] Moved assessor cohort-read assertions to after the test fixtures create the first cohort's learning material, assignment, and submission. The prior assertion ran before its own fixtures existed.
