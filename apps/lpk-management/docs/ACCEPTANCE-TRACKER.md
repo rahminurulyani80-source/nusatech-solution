@@ -750,3 +750,11 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Removed the hard limit of eight visible items per slide; the generator now renders every parsed content item and reduces font/spacing on dense slides.
 - [x] Added validation that the source contains exactly 12 slides and that no slide is empty, plus presentation metadata.
 - [ ] Generate the PPTX in the repository environment and visually inspect all 12 slides for text overflow, clipping, and readability. This implementation change has not been executed or visually tested yet; the Markdown remains the source of truth and no distributable PPTX is claimed.
+
+
+## Audit activity search — 2026-12-07
+
+- [x] Added an administrator-only, paginated audit search across action, entity, detail and actor name; query is parameterized and limited to 100 characters.
+- [x] Added search controls to the audit panel; pagination, refresh and result count retain the current search term.
+- [x] Documented the audit search workflow in the Indonesian user manual.
+- [ ] Final acceptance must cover special SQL/LIKE characters, empty and no-match searches, page boundaries, 100/101-character input and non-admin denial. No tests run during implementation, per instruction to defer testing until all development is complete.
