@@ -22,6 +22,7 @@ A local-first LPK management system built with Node.js 22.13+ and SQLite. Use sy
 ## User documentation
 
 - [Panduan Pengguna LPK (Bahasa Indonesia)](./docs/USER-MANUAL.md)
+- [Draf kebijakan privasi, retensi, dan penghapusan data](./docs/PRIVACY-RETENTION.md) — menunggu persetujuan institusi.
 - [Rencana penerimaan dan kriteria rilis](./docs/RELEASE-ACCEPTANCE-PLAN.md)
 - [Matriks hak akses](./docs/AUTHORIZATION-MATRIX.md)
 - [Acceptance tracker](./docs/ACCEPTANCE-TRACKER.md)
