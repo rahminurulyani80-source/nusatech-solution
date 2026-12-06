@@ -335,3 +335,11 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] The job completed dependency installation, Node syntax checks for the application server and administrator bootstrap script, and `npm run test:lpk`.
 - [x] Captured test output confirms **19 tests passed, 0 failed, 0 skipped**.
 - [ ] This is repeatable CI verification, not browser E2E or production acceptance. All previously listed external, operational, privacy, security-matrix and institutional release gates remain open; PR #6 stays Draft and unmerged.
+
+
+## Applicant verification single-use transaction — 2026-12-06
+
+- [x] Public application creation now consumes the completed email + phone verification record inside a SQLite `BEGIN IMMEDIATE` transaction. The application insert and verification-token deletion commit together; failed or replayed verification cannot leave a second application behind.
+- [x] Added integration regression: after a successful public application, replaying the same verification ID is rejected with HTTP 403.
+- [x] CI run [#47610272225](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47610272225) completed successfully on code commit `a8ff4a765e95765346bf0d94ceb33d960c1a909b`: dependency install and both Node syntax checks passed; **19 tests passed, 0 failed, 0 skipped**.
+- [ ] This closes only single-use verification consumption. Real OTP provider delivery/retry/outage acceptance remains a deployment gate; broader browser E2E and full authorization/IDOR matrix remain open.
