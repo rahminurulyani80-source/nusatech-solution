@@ -1,5 +1,12 @@
 # LPK Management — Acceptance Tracker
 
+## Ongoing implementation — administrator audit log viewer (2026-12-06)
+
+- [x] Added an Audit Log workspace visible only to Super Admin and Admin LPK, backed by the existing server-authorized `/api/audit` endpoint.
+- [x] Added latest-200 activity listing with timestamp, actor, action, entity, entity ID and detail, plus a refresh control.
+- [x] Updated Indonesian user manual and README.
+- [ ] No tests were run for this UI implementation, per the owner's instruction to defer testing until all development is complete. Include role visibility, sensitive-detail minimization and audit pagination/retention in consolidated acceptance.
+
 ## Ongoing implementation — alumni reporting export (2026-12-06)
 
 - [x] Added administrator-only `/api/reports/alumni.csv` export with date-range validation, aggregate status counts and employment-rate metric.
