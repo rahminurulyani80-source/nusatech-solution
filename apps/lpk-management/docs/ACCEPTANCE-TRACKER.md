@@ -1,3 +1,8 @@
+## Assessor cohort fixture alignment — 2026-12-07
+
+- [x] Corrected cohort-name expectations in the first-cohort access-isolation assertions. The fixture creates **Batch Web 1**, not **Kelas Pertama**; server-side access remains scoped by cohort assignment IDs.
+- [ ] Await CI confirmation; no module behavior is claimed verified from this assertion correction alone.
+
 ## Integration fixture correction — 2026-12-07
 
 - [x] Reused the existing second-participant account in the rubric ownership assertion instead of creating a duplicate account for the same participant. The schema intentionally enforces one participant account per participant.
