@@ -868,3 +868,12 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Existing sessions cannot be moved into completed or cancelled cohorts.
 - [x] Added an integration regression assertion for session creation against a cancelled cohort.
 - [ ] Confirm automatic CI on the latest branch head; final acceptance still covers the full cohort/session lifecycle and browser workflow.
+
+
+## Session cancellation preserves training history — implementation update (2026-12-07)
+
+- [x] The administrator's cancel-session action now changes the session status to `cancelled` instead of deleting the session row.
+- [x] Existing attendance and session references remain intact when a session is cancelled.
+- [x] Schedule UI displays session status and hides edit/cancel actions for already-cancelled sessions.
+- [x] Added integration assertions for cancellation, retained schedule history, and rejection of duplicate cancellation.
+- [ ] Confirm automatic CI on the current branch head; final acceptance must also confirm attendance history remains queryable after cancellation and cancelled sessions cannot receive new attendance.
