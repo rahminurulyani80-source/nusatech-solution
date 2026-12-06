@@ -1,3 +1,8 @@
+## CSV formula-injection whitespace handling — 2026-12-06
+
+- [x] Corrected the certificate and operational CSV cell sanitizers to recognize actual whitespace/control characters before spreadsheet formula prefixes. The previous over-escaped regular expressions did not express the intended whitespace classes.
+- [ ] Consolidated acceptance must include leading spaces, tabs/control characters followed by =, +, - or @, ordinary text, quotes, commas and Unicode; verify both CSV exporters and all role boundaries. No separate test run was started for this code change, per the owner's instruction to defer testing until implementation is complete.
+
 ## CSV report date-validation correction — 2026-12-06
 
 - [x] Corrected the calendar-date regular expression in the administrator certificate-register CSV, alumni CSV, and operational-report CSV endpoints. The previous escaped pattern could reject valid YYYY-MM-DD inputs.
