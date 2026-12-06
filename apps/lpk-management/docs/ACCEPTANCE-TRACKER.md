@@ -1,3 +1,11 @@
+## Alumni follow-up due queue — implementation update (2026-12-07)
+
+- [x] Added administrator-only `GET /api/alumni/followups/due`, selecting the latest follow-up record per graduate and returning entries whose next follow-up date is due today or overdue.
+- [x] Added dashboard counts for overdue and due-today follow-ups and a contact/action list in the alumni workspace.
+- [x] Kept the queue hidden from participants; participants retain access only to their own alumni history.
+- [x] Documented the queue, latest-record rule and role boundary in the Indonesian user manual.
+- [ ] Consolidated acceptance must cover no follow-up date, future date, due today, overdue, multiple history entries per graduate (latest record only), participant/admin authorization, local-date boundary and CSV/report consistency. No tests were run during this implementation pass.
+
 ## Private evidence and institution-asset backup coverage — implementation update (2026-12-07)
 
 - [x] Added a separate private-file backup utility for `private-assets` and `private-documents`, covering institution logo/signature assets, admission documents and practical-assessment evidence.
