@@ -251,7 +251,7 @@ const server=http.createServer(async(req,res)=>{try{
   if(!admin(u))return send(res,403,{error:'Ekspor bank soal hanya untuk administrator'});
   const exam=db.prepare('SELECT e.id,e.title,e.program_id,e.duration_minutes,e.passing_score,e.max_attempts,e.retake_delay_minutes,e.published,p.name program_name FROM exams e LEFT JOIN programs p ON p.id=e.program_id WHERE e.id=?').get(Number(qe[1]));
   if(!exam)return send(res,404,{error:'Ujian tidak ditemukan'});
-  const questions=db.prepare('SELECT prompt,question_type questionType,option_a optionA,option_b optionB,option_c optionC,option_d optionD,correct_option correctOption,points,position FROM questions WHERE exam_id=? ORDER BY position,id').all(exam.id);
+  const questions=db.prepare('SELECT id,prompt,question_type questionType,option_a optionA,option_b optionB,option_c optionC,option_d optionD,correct_option correctOption,points,position FROM questions WHERE exam_id=? ORDER BY position,id').all(exam.id);
   const payload={format:'nusatech-lpk-question-bank-v1',exportedAt:new Date().toISOString(),exam:{title:exam.title,programId:exam.program_id,programName:exam.program_name,durationMinutes:exam.duration_minutes,passingScore:exam.passing_score,maxAttempts:exam.max_attempts,retakeDelayMinutes:exam.retake_delay_minutes,published:Boolean(exam.published)},questions};
   audit(u,'EXPORT_QUESTION_BANK','exam',exam.id);
   res.writeHead(200,{'content-type':'application/json; charset=utf-8','content-disposition':'attachment; filename="lpk-question-bank-'+exam.id+'.json"','cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'});
