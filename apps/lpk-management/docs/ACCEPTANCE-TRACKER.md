@@ -546,3 +546,11 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Program creation now trims and validates code/name, bounds description length, and requires duration hours to be a safe integer from 0 through 100,000 before database insertion.
 - [x] Invalid values return HTTP 400 rather than reaching SQLite with malformed numeric values; the existing schema uniqueness constraint remains authoritative for duplicate program codes.
 - [ ] Consolidated acceptance should cover whitespace-only and overlong fields, duplicate codes, omitted duration, negative/fractional/oversized duration, and valid zero-hour programs. No separate test run was started, per the owner's instruction to finish implementation before consolidated testing.
+
+
+## Participant registration validation — 2026-12-06
+
+- [x] Participant creation trims registration number/name/contact values and enforces field-length limits.
+- [x] Optional email is format-checked; participant status is restricted to the schema's supported lifecycle values; optional program IDs must reference an existing program.
+- [x] Invalid participant payloads return HTTP 400 before insertion; duplicate registration numbers remain protected by the database unique constraint.
+- [ ] Consolidated acceptance should cover valid no-program registration, valid program assignment, invalid email/status/program, overlong fields, and duplicate registration number. No separate test run was started, per the owner's instruction to finish implementation before consolidated testing.
