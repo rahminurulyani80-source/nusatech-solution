@@ -419,3 +419,9 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Added frontend smoke assertions for the refund-history panel and both role-specific render paths.
 - [x] LPK Management CI push run [#47626490182](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47626490182) on commit `5f98df279f2d7ba569f03b4f61c82131947fa49d`: **SUCCESS**; syntax checks and `npm run test:lpk` passed; **20 tests passed, 0 failed, 0 skipped**.
 - [ ] This closes refund history visibility only; it does not complete all finance reports, full role/object authorization, browser E2E or production acceptance.
+
+## Refund ledger backup and restore coverage — 2026-12-06
+
+- [x] Backup/restore integration fixture now applies both base and refund-ledger migrations, creates a payment plus refund, and verifies that backup, restore and pre-restore safety copy all preserve the refund ledger record.
+- [x] LPK Management CI push run [#47626626705](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47626626705) on commit `9f4d9e7059fca4cd8e8ad6d16dc2328fb4325f51`: **SUCCESS**; syntax checks and `npm run test:lpk` passed; **20 tests passed, 0 failed, 0 skipped**.
+- [ ] This verifies CI backup/restore preservation for the new refund ledger. A separate clean-host restore, interrupted-process/disk-full simulation, backup storage access-control review and production backup schedule remain outstanding.
