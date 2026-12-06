@@ -1,3 +1,10 @@
+## Assessor learning and assignment access — implementation update (2026-12-07)
+
+- [x] Assessors can read learning materials only for cohorts assigned through `cohort_assessors`.
+- [x] Assessors can view assignments and submissions only for their assigned cohorts.
+- [x] Assessors can grade submitted assignments only when assigned to the submission's cohort; unrelated cohorts remain forbidden.
+- [ ] Consolidated acceptance: assigned assessor allowed; unassigned assessor denied for materials, assignments, submissions, and grading; instructor/admin/participant behavior unchanged. No tests were run during this implementation pass.
+
 ## Invoice payment concurrency guard — implementation update (2026-12-07)
 
 - [x] Re-read invoice existence and cancellation status after acquiring SQLite `BEGIN IMMEDIATE` before accepting a payment. This prevents a payment request that began before a concurrent invoice cancellation from committing against a now-cancelled invoice.
