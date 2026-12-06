@@ -457,6 +457,8 @@ const server=http.createServer(async(req,res)=>{try{
   const result=db.prepare('INSERT INTO competency_units(program_id,code,title,description,criteria) VALUES(?,?,?,?,?)').run(programId,code,title,String(b.description||'').slice(0,4000),String(b.criteria||'').slice(0,10000));
   audit(u,'CREATE','competency_unit',result.lastInsertRowid);return send(res,201,{id:Number(result.lastInsertRowid)});
  }
+ const cohortParticipants=url.pathname.match(/^\/api\/cohorts\/(\d+)\/participants$/);
+ if(req.method==='GET'&&cohortParticipants){if(!admin(u))return send(res,403,{error:'Hanya admin dapat melihat daftar peserta kelas'});const cohortId=Number(cohortParticipants[1]);if(!db.prepare('SELECT id FROM cohorts WHERE id=?').get(cohortId))return send(res,404,{error:'Kelas tidak ditemukan'});const items=db.prepare('SELECT p.id,p.registration_no,p.name,p.program_id,p.status FROM participants p JOIN cohort_members cm ON cm.participant_id=p.id WHERE cm.cohort_id=? ORDER BY p.name,p.id').all(cohortId);return send(res,200,{items});}
  const assessorAssign=url.pathname.match(/^\/api\/cohorts\/(\d+)\/assessors$/);
  if(req.method==='POST'&&assessorAssign){
   if(!admin(u))return send(res,403,{error:'Forbidden'});
