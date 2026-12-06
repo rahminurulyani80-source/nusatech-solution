@@ -443,11 +443,11 @@ const server=http.createServer(async(req,res)=>{try{
   if(!validDate(from)||!validDate(to)||from>to)return send(res,400,{error:'Rentang tanggal laporan tidak valid'});
   const sql=`SELECT i.id,i.invoice_no,p.registration_no,p.name participant_name,i.description,i.amount,i.due_date,i.status,
     COALESCE((SELECT SUM(pm.amount-COALESCE((SELECT SUM(rf.amount) FROM payment_refunds rf WHERE rf.payment_id=pm.id),0)) FROM payments pm WHERE pm.invoice_id=i.id),0) paid_amount,
-    COALESCE((SELECT SUM(pm.amount-COALESCE((SELECT SUM(rf.amount) FROM payment_refunds rf WHERE rf.payment_id=pm.id),0)) FROM payments pm WHERE pm.invoice_id=i.id AND pm.payment_date BETWEEN ? AND ?),0) period_received
+    COALESCE((SELECT SUM(pm.amount-COALESCE((SELECT SUM(rf.amount) FROM payment_refunds rf WHERE rf.payment_id=pm.id AND rf.refund_date BETWEEN ? AND ?),0)) FROM payments pm WHERE pm.invoice_id=i.id AND pm.payment_date BETWEEN ? AND ?),0) period_received
     FROM invoices i JOIN participants p ON p.id=i.participant_id
     WHERE date(i.created_at) BETWEEN ? AND ? AND i.status<>'cancelled' ORDER BY i.due_date,i.invoice_no`;
-  const rows=db.prepare(sql).all(from,to,from,to);
-  const paymentSummary=db.prepare('SELECT COUNT(*) payment_count,COALESCE(SUM(pm.amount-COALESCE((SELECT SUM(rf.amount) FROM payment_refunds rf WHERE rf.payment_id=pm.id),0)),0) received_amount FROM payments pm WHERE pm.payment_date BETWEEN ? AND ?').get(from,to);
+  const rows=db.prepare(sql).all(from,to,from,to,from,to);
+  const paymentSummary=db.prepare('SELECT (SELECT COUNT(*) FROM payments WHERE payment_date BETWEEN ? AND ?) payment_count,COALESCE((SELECT SUM(amount) FROM payments WHERE payment_date BETWEEN ? AND ?),0)-COALESCE((SELECT SUM(amount) FROM payment_refunds WHERE refund_date BETWEEN ? AND ?),0) received_amount').get(from,to,from,to,from,to);
   const summary={invoice_count:rows.length,invoiced_amount:rows.reduce((n,x)=>n+x.amount,0),received_amount:paymentSummary.received_amount,payment_count:paymentSummary.payment_count,outstanding_amount:rows.reduce((n,x)=>n+x.amount-x.paid_amount,0),overdue_count:rows.filter(x=>x.amount>x.paid_amount&&x.due_date<to).length,overdue_amount:rows.filter(x=>x.amount>x.paid_amount&&x.due_date<to).reduce((n,x)=>n+x.amount-x.paid_amount,0)};
   audit(u,'REPORT','finance',null);
   if(url.pathname.endsWith('.csv')){
@@ -514,7 +514,7 @@ const server=http.createServer(async(req,res)=>{try{
    if(invoice.status==='cancelled'){db.exec('ROLLBACK');return send(res,409,{error:'Tagihan sudah dibatalkan'});}
    const netPaid=db.prepare('SELECT COALESCE(SUM(pm.amount-COALESCE((SELECT SUM(rf.amount) FROM payment_refunds rf WHERE rf.payment_id=pm.id),0)),0) n FROM payments pm WHERE pm.invoice_id=?').get(invoiceId).n;
    if(netPaid>0){db.exec('ROLLBACK');return send(res,409,{error:'Tagihan dengan pembayaran bersih tidak nol tidak dapat dibatalkan; proses refund terlebih dahulu',netPaid});}
-   db.prepare("UPDATE invoices SET status='cancelled' WHERE id=?").run(invoiceId);audit(u,'VOID_INVOICE','invoice',invoiceId);db.exec('COMMIT');
+   db.prepare("UPDATE invoices SET status='cancelled' WHERE id=?").run(invoiceId);db.prepare('INSERT INTO audit_log(user_id,action,entity,entity_id,detail) VALUES(?,?,?,?,?)').run(u.user_id,'VOID_INVOICE','invoice',invoiceId,reason);db.exec('COMMIT');
    return send(res,200,{ok:true,invoiceId,status:'cancelled',reason});
   }catch(err){db.exec('ROLLBACK');throw err;}
  }
