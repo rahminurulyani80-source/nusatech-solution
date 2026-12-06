@@ -81,7 +81,7 @@ Akses dibatasi di sisi server. Menyembunyikan menu pada browser bukan pengganti 
 ### 3.6 Asesmen kompetensi praktik
 1. Admin membuat unit kompetensi dan kriteria rubrik beserta bobot.
 2. Admin menugaskan asesor ke kelas yang sesuai dengan program peserta.
-3. Admin menjadwalkan peserta yang sudah terdaftar di kelas, unit kompetensi program tersebut, asesor yang ditugaskan, dan tanggal asesmen.
+3. Admin memilih kelas pada formulir jadwal asesmen; daftar peserta kemudian dimuat khusus dari peserta yang terdaftar di kelas tersebut. Pilih peserta, unit kompetensi dari program kelas, asesor yang telah ditugaskan, dan tanggal asesmen. Jika kelas belum memiliki peserta, daftarkan peserta ke kelas terlebih dahulu.
 4. Peserta membuka asesmen miliknya dan mengunggah bukti praktik sebelum asesmen dinilai. Format yang diterima adalah PDF, PNG, atau JPEG dengan ukuran maksimum 512 KiB per file. Nama file disimpan sebagai metadata; berkas ditempatkan di penyimpanan privat.
 5. Berkas harus lolos pemindaian antivirus sebelum dapat diakses. Jika antivirus tidak tersedia atau pemindaian gagal, unggahan ditolak; jangan menganggap bukti sudah tersimpan hanya karena file dipilih pada browser.
 6. Peserta hanya dapat melihat bukti pada asesmennya sendiri. Asesor hanya dapat melihat bukti untuk asesmen yang ditugaskan kepadanya, dan administrator dapat meninjau sesuai kewenangan. Unduhan dicatat pada audit log.
