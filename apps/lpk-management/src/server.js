@@ -449,7 +449,7 @@ const server=http.createServer(async(req,res)=>{try{
   const cohortId=Number(assessorAssign[1]),b=await body(req),assessorId=Number(b.assessorUserId);
   const cohort=db.prepare('SELECT * FROM cohorts WHERE id=?').get(cohortId),assessorUser=db.prepare("SELECT id FROM users WHERE id=? AND role='assessor' AND active=1").get(assessorId);
   if(!cohort||!assessorUser)return send(res,400,{error:'Kelas dan akun asesor aktif wajib valid'});
-  const result=db.prepare('INSERT INTO cohort_assessors(cohort_id,assessor_user_id,assigned_by) VALUES(?,?,?)').run(cohortId,assessorId,u.user_id);
+  let result;try{result=db.prepare('INSERT INTO cohort_assessors(cohort_id,assessor_user_id,assigned_by) VALUES(?,?,?)').run(cohortId,assessorId,u.user_id);}catch(err){if(String(err.message).includes('UNIQUE'))return send(res,409,{error:'Asesor sudah ditugaskan pada kelas ini'});throw err;}
   audit(u,'ASSIGN','cohort_assessor',result.lastInsertRowid);return send(res,201,{id:Number(result.lastInsertRowid)});
  }
  if(req.method==='GET'&&url.pathname==='/api/cohort-assessors'){
@@ -464,7 +464,7 @@ const server=http.createServer(async(req,res)=>{try{
   const cohort=db.prepare('SELECT * FROM cohorts WHERE id=?').get(cohortId),participant=db.prepare('SELECT * FROM participants WHERE id=?').get(participantId),unit=db.prepare('SELECT * FROM competency_units WHERE id=? AND active=1').get(unitId);
   const assigned=db.prepare('SELECT id FROM cohort_assessors WHERE cohort_id=? AND assessor_user_id=?').get(cohortId,assessorId);
   if(!cohort||!participant||!unit||unit.program_id!==cohort.program_id||participant.program_id!==cohort.program_id||!db.prepare('SELECT id FROM cohort_members WHERE cohort_id=? AND participant_id=?').get(cohortId,participantId)||!assigned||!validDate)return send(res,400,{error:'Kelas, peserta terdaftar, unit kompetensi program, asesor yang ditugaskan dan tanggal wajib valid'});
-  const result=db.prepare('INSERT INTO practical_assessments(cohort_id,participant_id,competency_unit_id,assessor_user_id,assessment_date,created_by) VALUES(?,?,?,?,?,?)').run(cohortId,participantId,unitId,assessorId,date,u.user_id);
+  let result;try{result=db.prepare('INSERT INTO practical_assessments(cohort_id,participant_id,competency_unit_id,assessor_user_id,assessment_date,created_by) VALUES(?,?,?,?,?,?)').run(cohortId,participantId,unitId,assessorId,date,u.user_id);}catch(err){if(String(err.message).includes('UNIQUE'))return send(res,409,{error:'Jadwal asesmen untuk peserta, unit kompetensi, dan tanggal tersebut sudah ada'});throw err;}
   audit(u,'SCHEDULE','practical_assessment',result.lastInsertRowid);return send(res,201,{id:Number(result.lastInsertRowid)});
  }
  if(req.method==='GET'&&url.pathname==='/api/practical-assessments'){
