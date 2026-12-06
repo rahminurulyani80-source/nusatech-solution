@@ -102,6 +102,7 @@ Akses dibatasi di sisi server. Menyembunyikan menu pada browser bukan pengganti 
 4. Pilih **Unduh CSV laporan operasional** untuk menyimpan rekap yang dapat dibuka pada aplikasi spreadsheet.
 5. Angka status peserta adalah snapshot seluruh peserta pada saat laporan dibuat; metrik kehadiran, ujian, sesi instruktur, dan sertifikat menggunakan rentang tanggal yang dipilih.
 6. Akses laporan dibatasi untuk administrator. File CSV tidak memuat nama peserta atau data pribadi peserta.
+7. Pada bagian Alumni, pilih periode dan tampilkan ringkasan status lulusan; unduh CSV untuk rekap agregat tanpa nama, nomor registrasi, atau catatan pribadi alumni.
 
 ## 4. Pengaturan identitas lembaga
 
