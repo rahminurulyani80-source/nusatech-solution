@@ -30,7 +30,7 @@ const deliverApplicantOtp=async(channel,destination,code,template='lpk-applicant
 
 // Fail closed: documents remain unverified unless ClamAV explicitly returns clean (exit 0).
 const scanPrivateDocument=file=>{try{execFileSync(process.env.LPK_CLAMSCAN_PATH||'clamscan',['--no-summary',file],{timeout:15000,stdio:['ignore','pipe','pipe'],maxBuffer:1024*1024});return 'clean';}catch(err){if(err?.status===1)return 'infected';return 'not_scanned';}};
-const publicUrl=()=>new URL(setting('public_url'));
+const publicUrl=()=>new URL(setting('public_url')||'http://127.0.0.1:'+PORT);
 const privateAsset=(key)=>{if(typeof key!=='string'||key.length>48||!['png','jpg','webp'].includes(key.split('.').pop())||key.split('.').length!==2||key.split('.')[0].length!==36)return null;const path=resolve(PRIVATE_ASSETS,key);return path.startsWith(PRIVATE_ASSETS+'/')&&existsSync(path)?path:null;};
 const send=(res,status,data,headers={})=>{const securityHeaders={'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','x-frame-options':'DENY','referrer-policy':'no-referrer','permissions-policy':'camera=(), microphone=(), geolocation=()',...headers};if(publicUrl().protocol==='https:')securityHeaders['strict-transport-security']='max-age=31536000';res.writeHead(status,securityHeaders);res.end(JSON.stringify(data));};
 const body=req=>new Promise((ok,no)=>{let s='',tooLarge=false;req.on('data',c=>{if(tooLarge)return;if(s.length+c.length>950000){tooLarge=true;no(Error('Payload too large'));return;}s+=c;});req.on('end',()=>{if(tooLarge)return;try{ok(s?JSON.parse(s):{});}catch{no(Error('Invalid JSON'));}});req.on('error',no);});
