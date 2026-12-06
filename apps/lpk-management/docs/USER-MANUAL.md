@@ -108,7 +108,7 @@ Akses dibatasi di sisi server. Menyembunyikan menu pada browser bukan pengganti 
 ### 3.10 Laporan operasional
 1. Buka menu **Laporan** menggunakan akun Super Admin atau Admin LPK.
 2. Tentukan tanggal awal dan akhir periode, lalu pilih **Tampilkan laporan**.
-3. Tinjau ringkasan status peserta, kehadiran, percobaan ujian yang selesai, nilai rata-rata, jumlah dan persentase kelulusan, beban sesi instruktur, serta status sertifikat.
+3. Tinjau ringkasan status peserta, rekap per program (total peserta, aktif, lulus program, dan mengundurkan diri), kehadiran, percobaan ujian yang selesai, nilai rata-rata, jumlah dan persentase kelulusan, hasil asesmen praktik (jumlah dinilai, nilai rata-rata, kompeten/belum kompeten dan persentase kompetensi), beban sesi instruktur, serta status sertifikat.
 4. Pilih **Unduh CSV laporan operasional** untuk menyimpan rekap yang dapat dibuka pada aplikasi spreadsheet.
 5. Angka status peserta adalah snapshot seluruh peserta pada saat laporan dibuat; metrik kehadiran, ujian, sesi instruktur, dan sertifikat menggunakan rentang tanggal yang dipilih.
 6. Akses laporan dibatasi untuk administrator. File CSV tidak memuat nama peserta atau data pribadi peserta.
