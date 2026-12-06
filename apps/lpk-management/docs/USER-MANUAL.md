@@ -134,3 +134,8 @@ Ikuti [draf kebijakan retensi dan penghapusan](./PRIVACY-RETENTION.md) sebagai b
 ## 8. Batas status saat ini
 
 Aplikasi masih **IN PROGRESS — NOT PRODUCTION-READY**. CI yang berhasil hanya membuktikan pemeriksaan otomatis yang dijalankan pada commit tersebut. Sebelum produksi tetap wajib dilakukan uji browser end-to-end, uji provider OTP nyata, uji antivirus pada host target, tinjauan keamanan/privasi/aksesibilitas, simulasi restore independen, serta persetujuan resmi institusi. Ikuti [RELEASE-ACCEPTANCE-PLAN.md](./RELEASE-ACCEPTANCE-PLAN.md) dan [AUTHORIZATION-MATRIX.md](./AUTHORIZATION-MATRIX.md).
+
+
+## Riwayat keputusan pendaftaran
+
+Setiap perubahan status pendaftaran dicatat secara berurutan beserta waktu, petugas/pemohon, dan catatan keputusan. Riwayat tersedia pada bagian **Riwayat keputusan** di kartu pendaftaran. Penolakan wajib disertai alasan. Rekaman riwayat digunakan untuk audit dan tidak dihapus saat status berubah.
