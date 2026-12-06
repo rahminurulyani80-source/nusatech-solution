@@ -657,3 +657,11 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Administrator practical-assessment list now loads the private evidence metadata and renders the protected download link, file size and antivirus scan status for each scheduled/completed assessment.
 - [x] Evidence upload controls remain participant-only and are shown only while that participant's assessment is still scheduled; assessor review remains in its dedicated assigned-assessment workflow.
 - [ ] Consolidated acceptance should verify administrator, assigned assessor and participant can download only authorized evidence; non-assigned roles remain denied; assessed records do not accept new uploads. No repeated tests were run during this implementation pass.
+
+
+## Cohort-scoped practical-assessment participant selection — 2026-12-06
+
+- [x] Added administrator-only `GET /api/cohorts/:id/participants` roster endpoint; it returns only participants enrolled in the selected cohort and returns 404 for an unknown cohort.
+- [x] Practical-assessment scheduling now disables the participant selector until a cohort is chosen, loads only that cohort's roster, handles empty rosters and stale responses, and resets the selector after successful scheduling.
+- [x] Existing schedule endpoint still independently validates cohort membership, matching program/unit and assigned assessor; UI filtering does not replace server-side authorization/validation.
+- [ ] Consolidated acceptance must verify admin-only roster access, empty cohort, unknown cohort, participant membership isolation, rapid cohort switching and rejection of mismatched IDs. No repeated successful tests were rerun during this implementation pass.
