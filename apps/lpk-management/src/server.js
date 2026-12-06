@@ -504,7 +504,7 @@ const server=http.createServer(async(req,res)=>{try{
  }
 
 
- const practicalRubricResultMatch=url.pathname.match(/^\\/api\\/practical-assessments\\/(\\d+)\\/rubric-results$/);
+ const practicalRubricResultMatch=url.pathname.match(/^\/api\/practical-assessments\/(\d+)\/rubric-results$/);
  if(req.method==='GET'&&practicalRubricResultMatch){const id=Number(practicalRubricResultMatch[1]),assessment=db.prepare('SELECT participant_id,assessor_user_id,cohort_id,status FROM practical_assessments WHERE id=?').get(id);if(!assessment)return send(res,404,{error:'Jadwal asesmen tidak ditemukan'});const allowed=admin(u)||(u.role==='participant'&&u.participant_id===assessment.participant_id)||(u.role==='assessor'&&u.user_id===assessment.assessor_user_id&&!!db.prepare('SELECT 1 FROM cohort_assessors WHERE cohort_id=? AND assessor_user_id=?').get(assessment.cohort_id,u.user_id));if(!allowed)return send(res,403,{error:'Tidak memiliki akses ke hasil rubrik asesmen ini'});if(assessment.status==='scheduled')return send(res,409,{error:'Asesmen belum dinilai'});const items=db.prepare('SELECT rs.criterion_id,cr.title,cr.description,cr.max_points,rs.awarded_points,rs.note,rs.created_at,au.name assessed_by_name FROM practical_assessment_rubric_scores rs JOIN competency_rubric_criteria cr ON cr.id=rs.criterion_id LEFT JOIN users au ON au.id=rs.assessed_by WHERE rs.assessment_id=? ORDER BY cr.position,cr.id').all(id);return send(res,200,{items});}
 
 
