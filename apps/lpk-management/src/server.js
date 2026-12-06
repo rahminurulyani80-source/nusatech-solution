@@ -251,13 +251,13 @@ const server=http.createServer(async(req,res)=>{try{
  if(req.method==='GET'&&url.pathname==='/api/reports/attendance.csv'){
   if(!admin(u))return send(res,403,{error:'Ekspor kehadiran hanya untuk administrator'});
   const from=String(url.searchParams.get('from')||''),to=String(url.searchParams.get('to')||'');
-  const validDate=v=>/^\\d{4}-\\d{2}-\\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
+  const validDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
   if(!validDate(from)||!validDate(to)||from>to)return send(res,400,{error:'Rentang tanggal kehadiran tidak valid'});
   const records=db.prepare("SELECT a.class_date,p.registration_no,p.name participant_name,pr.name program_name,c.name cohort_name,ts.title session_title,a.status,a.note,u.name recorded_by FROM attendance a JOIN participants p ON p.id=a.participant_id LEFT JOIN programs pr ON pr.id=p.program_id LEFT JOIN training_sessions ts ON ts.id=a.session_id LEFT JOIN cohorts c ON c.id=ts.cohort_id LEFT JOIN users u ON u.id=a.recorded_by WHERE a.class_date BETWEEN ? AND ? ORDER BY a.class_date DESC,p.name,a.id DESC").all(from,to);
-  const cell=value=>{let v=String(value??'');if(/^[\\s\\u0000-\\u001f]*[=+@-]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';};
+  const cell=value=>{let v=String(value??'');if(/^[\s\u0000-\u001f]*[=+@-]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';};
   const labels={present:'Hadir',late:'Terlambat',sick:'Sakit',permission:'Izin',absent:'Alpa'};
   const rows=[['Tanggal','No. registrasi','Nama peserta','Program','Kelas','Sesi','Status','Catatan','Dicatat oleh'],...records.map(x=>[x.class_date,x.registration_no,x.participant_name,x.program_name,x.cohort_name,x.session_title,labels[x.status]||x.status,x.note,x.recorded_by])];
-  const csv='\\uFEFF'+rows.map(row=>row.map(cell).join(',')).join('\\r\\n');
+  const csv='\uFEFF'+rows.map(row=>row.map(cell).join(',')).join('\r\n');
   audit(u,'REPORT_EXPORT','attendance',null,'from='+from+';to='+to);
   res.writeHead(200,{'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="lpk-kehadiran-'+from+'-'+to+'.csv"','cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'});
   return res.end(csv);
