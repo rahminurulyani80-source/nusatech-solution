@@ -381,3 +381,13 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Added an integration assertion for the exact certificate print response header, alongside existing checks for QR generation and approved identity assets.
 - [x] LPK Management CI pull-request run [#47624565258](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47624565258) on commit `8b6cf53fb645c8b72df16afaaba7e1289c9a26a2`: SUCCESS; dependency install, syntax checks and `npm run test:lpk` completed; **19 tests passed, 0 failed**.
 - [ ] This is a targeted certificate rendering/security-header regression only. It does not close browser E2E, full authorization/IDOR, provider/host, privacy, operational or institutional acceptance gates.
+
+## Finance refunds and controlled invoice voiding — 2026-12-06
+
+- [x] Added a persistent refund ledger linked to each payment, including refund amount/date, mandatory reason, reference and actor; the ledger is created additively at application startup for existing databases.
+- [x] Added Finance Officer / administrator API and UI actions to issue partial or full refunds. Refunds are transaction-protected and cannot exceed the unrefunded amount of the original payment.
+- [x] Invoice balances and finance reconciliation now use net receipts; period reconciliation subtracts refunds by refund date, and cancelled invoices are excluded from invoice and outstanding totals.
+- [x] Invoice voiding is available only when net payments are zero; a non-zero payment balance blocks voiding. The required void reason is stored in the audit log.
+- [x] Added integration coverage for partial refund, over-refund rejection, blocked void before refund, full refund, and successful void after net balance reaches zero.
+- [x] LPK Management CI push run [#47625967609](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47625967609) and pull-request run [#47625971863](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47625971863) on exact application commit `3c6daff84fe3c9183f8667a1cfe26b92d940117f`: **SUCCESS**; Node syntax checks and `npm run test:lpk` passed; **19 tests passed, 0 failed, 0 skipped**.
+- [ ] This closes the targeted refund/void workflow only. Finance role × object × action authorization, complete browser E2E, external provider acceptance, production reverse-proxy/HTTPS/secrets/monitoring, backup restore on a clean host and institution approval remain open release gates. PR #6 remains Draft/unmerged; no cloud deployment has been performed.
