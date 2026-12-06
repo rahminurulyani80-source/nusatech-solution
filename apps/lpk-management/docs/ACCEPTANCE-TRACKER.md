@@ -1,3 +1,10 @@
+## Operational report JSON completeness — 2026-12-06
+
+- [x] Added program-level participant outcomes to the JSON operational report, including programs with zero participants.
+- [x] Added practical-assessment counts, average score, competent/not-yet-competent totals and competency rate to the JSON operational report.
+- [x] Kept JSON metrics aligned with the existing operational CSV report.
+- [ ] Verify JSON/CSV parity and empty-program/empty-assessment cases in the single consolidated acceptance pass. No repeated tests run during implementation.
+
 ## Finance report refund-period allocation — 2026-12-06
 
 - [x] Corrected per-invoice period receipts: payments are included by payment date, while refunds are deducted independently by refund date, including refunds for payments received before the selected report period.
