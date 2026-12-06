@@ -179,3 +179,8 @@ Asesor dapat melihat materi pembelajaran, daftar tugas, dan pengumpulan tugas ha
 
 ### Pencarian Audit Aktivitas
 Pada menu Audit Aktivitas, masukkan kata kunci untuk mencari aktivitas berdasarkan tindakan, objek, detail, atau nama pengguna, lalu pilih **Cari** atau tekan Enter. Hasil tetap dibatasi 50 baris per halaman dan hak akses hanya untuk Super Admin/Admin LPK. Tombol Muat ulang mengembalikan tampilan ke halaman pertama dengan kata kunci yang sedang digunakan.
+
+
+### Mengelola materi pembelajaran
+
+Admin dapat mengubah atau menghapus materi dari daftar materi. Instruktur hanya dapat mengubah atau menghapus materi yang dibuatnya sendiri pada kelas yang memiliki sesi penugasan aktif. Perubahan judul, isi, dan tautan divalidasi; tautan eksternal hanya menerima HTTP/HTTPS. Materi yang dihapus tidak lagi tampil pada daftar kelas.
