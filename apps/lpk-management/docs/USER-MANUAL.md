@@ -49,8 +49,8 @@ Akses dibatasi di sisi server. Menyembunyikan menu pada browser bukan pengganti 
 2. Daftarkan peserta ke kelas.
 3. Buat jadwal sesi dan tetapkan instruktur. Sistem menolak jadwal yang bertabrakan untuk kelas yang sama atau instruktur yang sama; atur ulang salah satu sesi sebelum menyimpan.
 4. Administrator dapat memilih **Ubah jadwal** untuk mengatur ulang kelas, waktu, instruktur atau lokasi. Gunakan **Batalkan sesi** hanya jika belum ada catatan absensi; sesi yang sudah memiliki absensi dilindungi agar riwayat kehadiran tetap utuh.
-4. Instruktur mengisi kehadiran hanya untuk sesi yang menjadi tugasnya. Tanggal kehadiran harus sama dengan tanggal sesi.
-5. Admin meninjau daftar peserta, jadwal, dan rekap kehadiran.
+5. Instruktur mengisi kehadiran hanya untuk sesi yang menjadi tugasnya. Tanggal kehadiran harus sama dengan tanggal sesi.
+6. Admin meninjau daftar peserta, jadwal, dan rekap kehadiran.
 
 ### 3.4 Materi dan tugas
 1. Instruktur membuka kelas yang ditugaskan.
