@@ -9,7 +9,7 @@ A local-first LPK management system built with Node.js 22.13+ and SQLite. Use sy
 - Authentication, scrypt password hashing, CSRF protection, HttpOnly/SameSite sessions, login throttling, password recovery and session revocation.
 - Programs, participants, cohorts, enrollment, instructors, training sessions and attendance, including administrator edit workflows for programs, participant contact/registration data, and cohort schedules, with transactional attendance correction history (old/new status and notes, actor and timestamp) and an administrator-only history viewer.
 - MCQ and essay exams, single-question creation/editing, draft revision cloning for published exams, and atomic JSON bank import/export (up to 200 questions per import), published/attempted question-bank locking, server-enforced timers, automatic scoring, an admin-only browser grading queue for essay answers with per-question feedback, configurable attempts and remedial waiting periods.
-- Learning materials, assignments, submissions and grading.
+- Learning materials with scoped instructor editing/removal, assignments, submissions and grading.
 - Competency units, assessor assignment, weighted rubrics, practical assessment outcomes and private practical-evidence uploads/downloads.
 - Certificates, expiry-aware public QR verification, printing and revocation.
 - Invoices, partial/full payments, receipts, reconciliation, scholarship/discount amounts and mandatory discount reasons.
