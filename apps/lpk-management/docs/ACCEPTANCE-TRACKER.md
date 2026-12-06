@@ -365,3 +365,11 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Regression asserts that the public printable certificate does not contain the synthetic participant registration number.
 - [x] LPK Management CI push run [#47617241585](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47617241585) on exact commit `b264f7954b00556bc1ff5ccdb129901c7f4aefcb`: **SUCCESS**; server and bootstrap syntax checks passed; **19 tests passed, 0 failed, 0 skipped**.
 - [ ] Public certificate verification still discloses certificate number, participant name and program name by design. Institution/privacy owner must approve this disclosure model and certificate number entropy/rate-limiting before public release. This targeted minimization does not close the broader privacy review or browser E2E gate.
+
+
+## Applicant OTP abuse throttling — 2026-12-06
+
+- [x] Public email + phone verification-code requests are now throttled by source IP: five requests are permitted per 15-minute window; the sixth request is rejected with HTTP 429 and a 15-minute lock. The existing per-email/phone cooldown remains in place.
+- [x] Integration regression confirms the first five requests from one test IP succeed and the sixth is rejected.
+- [x] LPK Management CI push run [#47617373529](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47617373529) on exact commit `0f2d9537fca3a17ac599f8650099dd1fce9b585d`: **SUCCESS**; syntax checks passed; **19 tests passed, 0 failed, 0 skipped**.
+- [ ] This is application-level IP throttling. Production reverse-proxy/client-IP configuration, distributed rate limiting across multiple application instances and provider-side spend limits still require deployment acceptance.
