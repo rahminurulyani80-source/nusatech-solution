@@ -553,7 +553,7 @@ const server=http.createServer(async(req,res)=>{try{
     WHERE date(i.created_at) BETWEEN ? AND ? AND i.status<>'cancelled' ORDER BY i.due_date,i.invoice_no`;
   const rows=db.prepare(sql).all(from,to,from,to,from,to);
   const paymentSummary=db.prepare('SELECT (SELECT COUNT(*) FROM payments WHERE payment_date BETWEEN ? AND ?) payment_count,COALESCE((SELECT SUM(amount) FROM payments WHERE payment_date BETWEEN ? AND ?),0)-COALESCE((SELECT SUM(amount) FROM payment_refunds WHERE refund_date BETWEEN ? AND ?),0) received_amount').get(from,to,from,to,from,to);
-  const summary={invoice_count:rows.length,invoiced_amount:rows.reduce((n,x)=>n+x.amount,0),received_amount:paymentSummary.received_amount,payment_count:paymentSummary.payment_count,outstanding_amount:rows.reduce((n,x)=>n+x.amount-x.paid_amount,0),overdue_count:rows.filter(x=>x.amount>x.paid_amount&&x.due_date<to).length,overdue_amount:rows.filter(x=>x.amount>x.paid_amount&&x.due_date<to).reduce((n,x)=>n+x.amount-x.paid_amount,0)};
+  const summary={invoice_count:rows.length,invoiced_amount:rows.reduce((n,x)=>n+x.amount,0),received_amount:paymentSummary.received_amount,payment_count:paymentSummary.payment_count,outstanding_amount:rows.reduce((n,x)=>n+x.amount-x.paid_amount,0),overdue_count:rows.filter(x=>x.amount>x.paid_amount&&x.due_date<=to).length,overdue_amount:rows.filter(x=>x.amount>x.paid_amount&&x.due_date<=to).reduce((n,x)=>n+x.amount-x.paid_amount,0)};
   audit(u,'REPORT','finance',null);
   if(url.pathname.endsWith('.csv')){
    const q=v=>{const raw=String(v??'');const safe=typeof v==='string'&&/^[\s\u0000-\u001f]*[=+\-@]/.test(raw)?"'"+raw:raw;return '"'+safe.replace(/"/g,'""')+'"';};
