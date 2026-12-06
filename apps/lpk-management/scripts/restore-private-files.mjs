@@ -31,14 +31,14 @@ mkdirSync(data,{recursive:true,mode:0o700});
 for(const path of [stage,safety]){try{lstatSync(path);fail('Restore staging or safety-copy destination already exists; refusing to overwrite.');}catch(error){if(error?.code!=='ENOENT')throw error;}}
 const names=['private-assets','private-documents'];
 function copyVerifiedTree(from,to){mkdirSync(to,{recursive:true,mode:0o700});for(const name of readdirSync(from)){const src=join(from,name),dst=join(to,name),meta=lstatSync(src);if(meta.isSymbolicLink())throw Error('Symbolic link found while copying: '+src);if(meta.isDirectory())copyVerifiedTree(src,dst);else if(meta.isFile()){mkdirSync(dirname(dst),{recursive:true,mode:0o700});copyFileSync(src,dst);}else throw Error('Unsupported filesystem entry: '+src);}}
-function assertSafeLiveTree(path){let meta;try{meta=lstatSync(path);}catch(error){if(error?.code==='ENOENT')return;throw error;}if(meta.isSymbolicLink()||!meta.isDirectory())throw Error('Live directory must be a real directory: '+path);for(const name of readdirSync(path)){const child=join(path,name),entry=lstatSync(child);if(entry.isSymbolicLink())throw Error('Live private tree contains a symbolic link: '+child);if(entry.isDirectory())assertSafeLiveTree(child);else if(!entry.isFile())throw Error('Live private tree contains unsupported entry: '+child);}}
+function pathExists(path){try{lstatSync(path);return true;}catch(error){if(error?.code==='ENOENT')return false;throw error;}}\nfunction assertSafeLiveTree(path){let meta;try{meta=lstatSync(path);}catch(error){if(error?.code==='ENOENT')return;throw error;}if(meta.isSymbolicLink()||!meta.isDirectory())throw Error('Live directory must be a real directory: '+path);for(const name of readdirSync(path)){const child=join(path,name),entry=lstatSync(child);if(entry.isSymbolicLink())throw Error('Live private tree contains a symbolic link: '+child);if(entry.isDirectory())assertSafeLiveTree(child);else if(!entry.isFile())throw Error('Live private tree contains unsupported entry: '+child);}}
 try{
  mkdirSync(stage,{recursive:true,mode:0o700});mkdirSync(safety,{recursive:true,mode:0o700});
- for(const name of names){const current=join(data,name);assertSafeLiveTree(current);copyVerifiedTree(join(source,name),join(stage,name));if(existsSync(current))copyVerifiedTree(current,join(safety,name));}
- for(const name of names){const current=join(data,name),incoming=join(stage,name);if(existsSync(current))rmSync(current,{recursive:true,force:true});renameSync(incoming,current);}
+ for(const name of names){const current=join(data,name);assertSafeLiveTree(current);copyVerifiedTree(join(source,name),join(stage,name));if(pathExists(current))copyVerifiedTree(current,join(safety,name));}
+ for(const name of names){const current=join(data,name),incoming=join(stage,name);if(pathExists(current))rmSync(current,{recursive:true,force:true});renameSync(incoming,current);}
  rmSync(stage,{recursive:true,force:true});process.stdout.write('Private files restored and SHA-256 verified. Safety copy: '+safety+'\\n');
 }catch(error){
- for(const name of names){const current=join(data,name),old=join(safety,name);try{if(existsSync(current))rmSync(current,{recursive:true,force:true});if(existsSync(old))renameSync(old,current);}catch{}}
+ for(const name of names){const current=join(data,name),old=join(safety,name);try{if(pathExists(current))rmSync(current,{recursive:true,force:true});if(pathExists(old))renameSync(old,current);}catch{}}
  try{rmSync(stage,{recursive:true,force:true});}catch{}
  process.stderr.write(String(error?.message||error)+'\\n');process.exit(1);
 }
