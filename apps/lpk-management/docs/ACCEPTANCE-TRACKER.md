@@ -1,3 +1,8 @@
+## CSV report date-validation correction — 2026-12-06
+
+- [x] Corrected the calendar-date regular expression in the administrator certificate-register CSV, alumni CSV, and operational-report CSV endpoints. The previous escaped pattern could reject valid YYYY-MM-DD inputs.
+- [ ] Include all three export endpoints in the consolidated acceptance pass: valid date range, invalid/impossible dates, reversed ranges, authorization, and CSV content/header checks. No tests were run for this correction, per the owner's instruction to defer testing until implementation is complete.
+
 ## Admission decision history and reason validation — 2026-12-06
 - [x] Expanded consolidated regression coverage for admission status transitions, schedule overlap/edit/cancel protection, and question-bank editing/revision isolation. Latest LPK CI [#47636688012](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47636688012): **SUCCESS**, 20 tests passed, 0 failed, 0 skipped.
 
