@@ -525,3 +525,10 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Backup/restore integration fixture now applies both base and refund-ledger migrations, creates a payment plus refund, and verifies that backup, restore and pre-restore safety copy all preserve the refund ledger record.
 - [x] LPK Management CI push run [#47626626705](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47626626705) on commit `9f4d9e7059fca4cd8e8ad6d16dc2328fb4325f51`: **SUCCESS**; syntax checks and `npm run test:lpk` passed; **20 tests passed, 0 failed, 0 skipped**.
 - [ ] This verifies CI backup/restore preservation for the new refund ledger. A separate clean-host restore, interrupted-process/disk-full simulation, backup storage access-control review and production backup schedule remain outstanding.
+
+
+## Question-bank import integrity guard — 2026-12-06
+
+- [x] Updated the import transaction to reject question-bank imports when the target exam already has any recorded attempt, matching the existing edit-lock rule.
+- [x] The attempt check runs inside `BEGIN IMMEDIATE`; rejected imports roll back before any question rows are inserted.
+- [ ] Include this guard in the single consolidated acceptance pass: import into a no-attempt draft succeeds; import after an attempt returns HTTP 409; question count and existing attempt answers remain unchanged. No separate test run was started, per the owner's instruction to finish implementation before consolidated testing.
