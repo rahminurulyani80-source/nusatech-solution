@@ -1,3 +1,8 @@
+## Practical-assessment evidence operating instructions — 2026-12-06
+
+- [x] Expanded the Indonesian user manual with the implemented evidence rules: PDF/PNG/JPEG, 512 KiB maximum, private storage, antivirus-clean requirement, owner/assigned-assessor/admin access, download audit, and locked evidence/results after assessment.
+- [ ] Consolidated acceptance must verify actual file upload/download, unauthorized participant and unassigned-assessor denial, antivirus unavailable/infected cases, size/type validation, and post-assessment immutability on the target host. Documentation does not substitute for those technical checks.
+
 ## CSV formula-injection whitespace handling — 2026-12-06
 
 - [x] Corrected the certificate and operational CSV cell sanitizers to recognize actual whitespace/control characters before spreadsheet formula prefixes. The previous over-escaped regular expressions did not express the intended whitespace classes.
