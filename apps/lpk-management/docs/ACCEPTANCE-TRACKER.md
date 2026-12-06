@@ -561,3 +561,9 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Assignment max score now defaults to 100 only when omitted; an explicitly submitted zero is rejected rather than silently replaced.
 - [x] Assignment title and instructions now have explicit length limits before insert, alongside the existing cohort, deadline and positive score checks.
 - [ ] Consolidated acceptance should cover omitted/default score, explicit zero/negative/over-limit score, long title/instructions and invalid cohort/date. No separate test run was started, per the owner's instruction to finish implementation before consolidated testing.
+
+## Practical assessment duplicate-conflict handling — 2026-12-06
+
+- [x] Assessor assignment now returns HTTP 409 with a clear conflict message when the same assessor is assigned to the same cohort again, instead of exposing a database uniqueness error as an internal server failure.
+- [x] Practical assessment scheduling now returns HTTP 409 when the same cohort/participant/competency-unit/date combination already exists; the database uniqueness rule remains the final concurrency guard.
+- [ ] Consolidated acceptance should verify first assignment/schedule succeeds, duplicate requests return 409, and no duplicate rows or audit entries are created. No separate test run was started, per the owner's instruction to complete implementation before consolidated testing.
