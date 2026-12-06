@@ -1,4 +1,4 @@
-# LPK Management — Acceptance Tracker
+## Ongoing implementation — question-bank export (2026-12-06)\n\n- [x] Added administrator-only `GET /api/exams/:id/questions/export` returning the exam configuration and complete question bank in a version-labelled JSON format, including MCQ answer keys and essay question metadata.\n- [x] Added per-exam export controls to the administrator exam workspace; export is audited and sent as a no-store attachment.\n- [x] Updated README and Indonesian user manual with explicit handling warning because exported JSON contains answer keys.\n- [ ] No tests run for this feature, per the owner's instruction to finish implementation before the consolidated test phase. Include authorization, download headers, content integrity and secret-answer exposure checks in the single final test pass.\n\n# LPK Management — Acceptance Tracker
 
 ## Ongoing implementation — administrator audit log viewer (2026-12-06)
 
