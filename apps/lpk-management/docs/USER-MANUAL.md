@@ -97,8 +97,9 @@ Akses dibatasi di sisi server. Menyembunyikan menu pada browser bukan pengganti 
 1. Pastikan status peserta dan seluruh bukti penyelesaian telah diverifikasi.
 2. Admin menetapkan status peserta selesai sesuai keputusan lembaga.
 3. Terbitkan sertifikat dengan nomor dan, bila diperlukan, tanggal kedaluwarsa.
-4. Uji QR/verifikasi publik, tampilan cetak, status kedaluwarsa, dan pencabutan sertifikat.
-5. Jangan mendistribusikan sertifikat publik sebelum URL HTTPS dan identitas resmi lembaga disahkan.
+4. Administrator dapat mencabut sertifikat berstatus aktif melalui tombol **Cabut sertifikat** pada daftar sertifikat. Konfirmasi tindakan sebelum melanjutkan; sertifikat yang sudah dicabut tidak dapat diaktifkan kembali melalui menu ini.
+5. Uji QR/verifikasi publik, tampilan cetak, status kedaluwarsa, dan pencabutan sertifikat pada penerimaan akhir.
+6. Jangan mendistribusikan sertifikat publik sebelum URL HTTPS dan identitas resmi lembaga disahkan.
 
 ### 3.9 Alumni dan laporan
 1. Catat tindak lanjut lulusan dengan tanggal dan status pekerjaan/studi.
