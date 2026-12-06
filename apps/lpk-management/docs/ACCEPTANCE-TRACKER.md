@@ -1,3 +1,9 @@
+## CI failure corrections — implementation update (2026-12-07)
+
+- [x] Repaired accidental literal newline escape sequences in `scripts/backup-private-files.mjs` that prevented Node.js from parsing the private-file backup utility.
+- [x] Corrected invalid institution image handling: unsupported, malformed, oversized, or content-mismatched logo/signature uploads now roll back the settings transaction and return HTTP 400 instead of an internal HTTP 500.
+- [ ] Verify both corrections in the next consolidated CI pass; no manual test rerun was performed during this implementation step.
+
 ## Unified CSV formula-injection hardening — 2026-12-07
 
 - [x] Centralized CSV cell escaping in `csvCell` and applied it to certificate, attendance, alumni and operational exports.
