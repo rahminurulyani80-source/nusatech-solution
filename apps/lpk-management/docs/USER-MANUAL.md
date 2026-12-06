@@ -18,7 +18,7 @@ Modul utama:
 
 ### Ekspor register sertifikat
 
-Administrator dapat membuka tab **Sertifikat**, memilih tanggal awal dan akhir penerbitan, lalu mengunduh **register sertifikat CSV**. Laporan berisi nomor sertifikat, nomor registrasi, nama peserta, program, tanggal terbit, masa berlaku, status penerbitan, dan status verifikasi pada saat ekspor. Akses dibatasi untuk administrator. File mengandung data pribadi dan wajib disimpan di lokasi dengan akses terbatas; jangan mengirimkannya melalui kanal publik.
+Pada tab **Sertifikat**, daftar menampilkan tanggal terbit, tanggal kedaluwarsa, dan status verifikasi efektif: valid, kedaluwarsa, atau dicabut. Status kedaluwarsa dihitung otomatis dari tanggal berlaku; sertifikat yang kedaluwarsa tidak otomatis mengubah catatan penerbitan aslinya. Administrator dapat membuka tab **Sertifikat**, memilih tanggal awal dan akhir penerbitan, lalu mengunduh **register sertifikat CSV**. Laporan berisi nomor sertifikat, nomor registrasi, nama peserta, program, tanggal terbit, masa berlaku, status penerbitan, dan status verifikasi pada saat ekspor. Akses dibatasi untuk administrator. File mengandung data pribadi dan wajib disimpan di lokasi dengan akses terbatas; jangan mengirimkannya melalui kanal publik.
 
 ## 2. Peran pengguna
 
