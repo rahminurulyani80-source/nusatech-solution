@@ -14,7 +14,7 @@ A local-first LPK management system built with Node.js 22.13+ and SQLite. Use sy
 - Certificates, expiry-aware public QR verification, printing and revocation.
 - Invoices, partial/full payments, receipts, reconciliation, scholarship/discount amounts and mandatory discount reasons.
 - Least-privilege Finance Officer workspace with restricted participant and program access.
-- Public applicant portal with email and SMS/WhatsApp OTP integration, consent evidence and protected application-status lookup.
+- Public applicant portal with email and SMS/WhatsApp OTP integration, consent evidence, protected application-status lookup and immutable admission decision history.
 - Private PDF/PNG/JPEG document storage, signature/MIME validation, ClamAV integration, quarantine and fail-closed download/verification controls.
 - Institution settings for HTTPS public URL, institution identity, logo and authorized-signature assets. Identity remains pending until formally approved.
 - Privacy notice, administrator audit-log viewer, alumni follow-up, operational reports and aggregate CSV exports, draft retention/deletion policy, installation and SQLite backup/restore scripts.
