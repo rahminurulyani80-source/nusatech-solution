@@ -637,3 +637,8 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Made the official HTTPS URL mandatory when changing identity status to verified, alongside institution name/address, signatory name/title, approved logo and signature.
 - [x] Removed browser-level required validation from the pending-state URL field and clarified the workflow in the Indonesian user manual.
 - [ ] Consolidated acceptance should cover saving all identity fields blank in pending state, valid/invalid optional URLs, and rejection of verified status when any official identity item is missing. No repeated tests run during implementation.
+
+## Pending institution URL runtime fallback — 2026-12-06
+
+- [x] Server URL resolution now falls back to the local internal origin when the approved public URL is intentionally blank, so pending identity settings do not make response/security-header generation fail.
+- [ ] Consolidated acceptance should save pending identity with a blank public URL, then confirm settings reads, health response, login/session responses and other API responses remain available; verified identity must still require a valid HTTPS URL.
