@@ -360,7 +360,7 @@ const server=http.createServer(async(req,res)=>{try{
   const validDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
   if(!validDate(from)||!validDate(to)||from>to)return send(res,400,{error:'Rentang tanggal penerbitan sertifikat tidak valid'});
   const records=db.prepare("SELECT c.certificate_no,p.registration_no,p.name participant_name,pr.name program_name,c.issued_at,c.expires_on,c.status,CASE WHEN c.status='valid' AND (c.expires_on IS NULL OR date(c.expires_on)>=date('now')) THEN 'valid' ELSE 'not_valid' END verification_status FROM certificates c JOIN participants p ON p.id=c.participant_id LEFT JOIN programs pr ON pr.id=c.program_id WHERE date(c.issued_at) BETWEEN ? AND ? ORDER BY c.issued_at DESC,c.id DESC").all(from,to);
-  const cell=value=>{let v=String(value??'');if(/^[\\s\\u0000-\\u001f]*[=+@-]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';};
+  const cell=value=>{let v=String(value??'');if(/^[\s\u0000-\u001f]*[=+@-]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';};
   const rows=[['Nomor sertifikat','No. registrasi','Nama peserta','Program','Tanggal terbit','Berlaku sampai','Status penerbitan','Status verifikasi'],...records.map(x=>[x.certificate_no,x.registration_no,x.participant_name,x.program_name,x.issued_at,x.expires_on,x.status,x.verification_status])];
   const csv='\\uFEFF'+rows.map(row=>row.map(cell).join(',')).join('\\r\\n');
   audit(u,'REPORT_EXPORT','certificates',null,'from='+from+';to='+to);
@@ -636,7 +636,7 @@ const server=http.createServer(async(req,res)=>{try{
   for(const x of latest)rows.push(['Status lulusan',labels[x.employment_status]||x.employment_status,x.count]);
   const total=latest.reduce((n,x)=>n+x.count,0),working=latest.filter(x=>['employed','self_employed'].includes(x.employment_status)).reduce((n,x)=>n+x.count,0);
   rows.push(['Alumni','Tingkat bekerja/wirausaha (%)',total?Math.round(working*10000/total)/100:0]);
-  const cell=value=>{let v=String(value??'');if(/^[\\s]*[=+@-]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';};
+  const cell=value=>{let v=String(value??'');if(/^[\s]*[=+@-]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';};
   const csv='\\uFEFF'+rows.map(row=>row.map(cell).join(',')).join('\\r\\n');
   audit(u,'REPORT_EXPORT','alumni',null);
   res.writeHead(200,{'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="lpk-alumni-'+from+'-'+to+'.csv"','cache-control':'no-store','x-content-type-options':'nosniff'});
