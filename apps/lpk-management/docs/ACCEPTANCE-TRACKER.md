@@ -1,5 +1,12 @@
 # LPK Management — Acceptance Tracker
 
+## Ongoing implementation — alumni reporting export (2026-12-06)
+
+- [x] Added administrator-only `/api/reports/alumni.csv` export with date-range validation, aggregate status counts and employment-rate metric.
+- [x] CSV excludes participant names, registration numbers, contact details and follow-up notes; includes UTF-8 BOM, quoted cells, formula-injection prefix protection, no-store response headers and an audit event.
+- [x] Added an Alumni report download link and updated the user manual/README.
+- [ ] No tests were run for this implementation change, per the owner's instruction to defer testing until all development is complete. Include it in the consolidated test phase.
+
 ## Ongoing implementation — privacy and retention documentation (2026-12-06)
 
 - [x] Added `docs/PRIVACY-RETENTION.md` with proposed data categories, draft retention periods, data-subject request workflow, controlled deletion, legal hold and institutional approval fields.
