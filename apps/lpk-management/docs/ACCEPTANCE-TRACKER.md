@@ -852,3 +852,11 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [ ] Final acceptance must exercise valid/empty/one-root-missing backups, extra unmanifested files, missing manifest files, nested symlinks, special entries, hash/size tampering, rollback and interrupted swaps. No tests run during implementation.
 
 - [x] Restore manifest path validation explicitly rejects Windows backslash separators as well as POSIX absolute paths and traversal components.
+
+
+## Enrollment lifecycle guard — implementation update (2026-12-07)
+
+- [x] Cohort enrollment now rejects cohorts already completed or cancelled.
+- [x] Cohort enrollment now rejects participants whose lifecycle status is withdrawn or completed; existing program matching and duplicate-membership constraints remain enforced.
+- [x] Added an integration regression assertion for withdrawn-participant enrollment denial.
+- [ ] Confirm the automatic CI run on the branch head. Broader enrollment lifecycle acceptance, including cohort cancellation transitions and historical-record retention, remains part of the final consolidated acceptance pass.
