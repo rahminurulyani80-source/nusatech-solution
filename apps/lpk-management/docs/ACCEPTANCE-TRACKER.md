@@ -581,3 +581,11 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Operational CSV export includes the same practical-assessment metrics, keeping JSON and export reporting aligned.
 - [x] LPK report screen now displays the practical competency metrics alongside attendance, exam, instructor and certificate indicators.
 - [ ] Consolidated acceptance should compare practical-assessment API totals, screen values and CSV rows for an identical date range, including an empty range and mixed outcomes. No separate test run was started, per the owner's instruction to finish implementation before consolidated testing.
+
+## Program-level academic outcomes in operational reporting — 2026-12-06
+
+- [x] Operational report API now returns a per-program participant breakdown: total registered, active, completed and withdrawn participants, including programs with zero participants.
+- [x] Operational CSV export includes the same program-level counts.
+- [x] LPK report screen displays each program's participant outcomes.
+- [x] User manual updated to describe program-level and practical-competency reporting.
+- [ ] Consolidated acceptance should reconcile program totals against participant records, include programs with no participants, and compare API/screen/CSV for the same report period. No separate test run was started; implementation-first instruction remains in effect.
