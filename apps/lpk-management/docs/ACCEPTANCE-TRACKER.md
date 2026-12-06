@@ -6,7 +6,7 @@
 - [x] Rejection now requires a non-empty reason (maximum 1,000 characters); the administrator workspace displays the complete status timeline.
 - [x] Added integration coverage for pending/accepted/review/rejected history, unauthenticated history access and mandatory rejection reasons.
 - [x] Extended backup/restore fixtures to retain admission history records.
-- [ ] CI has not yet run against these changes; provider-delivery, malware scanning on target host and production acceptance remain separate gates.
+- [x] GitHub Actions LPK Management CI run [#47636334894](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47636334894) on commit `5bec303adf715e7db3d707a517ce88f491ce6053`: **SUCCESS**; server syntax checks passed and `npm run test:lpk` passed (20 tests, 0 failures, 0 skipped).
 
 ## Session rescheduling and cancellation — 2026-12-06
 
@@ -74,6 +74,8 @@
 **Pull request:** #6 (keep open and Draft until all gates below are evidenced).
 
 This tracker separates implemented capabilities from release acceptance. A green CI run is necessary but does not establish production readiness.
+
+- [x] Admission decision history migration, transition recording, mandatory rejection reason, administrator timeline and backup/restore fixture coverage are implemented; LPK CI passed on commit `5bec303adf715e7db3d707a517ce88f491ce6053`.
 
 ## Verified baseline at 2026-12-03
 
