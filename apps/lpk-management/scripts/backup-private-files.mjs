@@ -22,7 +22,7 @@ try{
  mkdirSync(dirname(target),{recursive:true,mode:0o700});
  for(const candidate of [target,staged]){try{lstatSync(candidate);throw Error('Backup destination or staging path already exists; refusing to overwrite.');}catch(error){if(error?.code!=='ENOENT')throw error;}}
  mkdirSync(staged,{recursive:true,mode:0o700});
- for(const item of present){const destination=join(staged,item.name);cpSync(item.path,destination,{recursive:true,errorOnExist:true});walk(staged,destination);}
+ for(const item of sources){const destination=join(staged,item.name);if(present.some(source=>source.name===item.name))cpSync(item.path,destination,{recursive:true,errorOnExist:true});else mkdirSync(destination,{recursive:true,mode:0o700});walk(staged,destination);}
  // Validate the complete staged tree again after copy, before publishing it.
  for(const item of present)walk(staged,join(staged,item.name));
  writeFileSync(join(staged,'manifest.json'),JSON.stringify({format:'nusatech-lpk-private-files-v1',createdAt:new Date().toISOString(),files:entries},null,2),{mode:0o600,flag:'wx'});
