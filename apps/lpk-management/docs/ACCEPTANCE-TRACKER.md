@@ -1,4 +1,5 @@
 ## Admission decision history and reason validation — 2026-12-06
+- [x] Expanded consolidated regression coverage for admission status transitions, schedule overlap/edit/cancel protection, and question-bank editing/revision isolation. Latest LPK CI [#47636688012](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47636688012): **SUCCESS**, 20 tests passed, 0 failed, 0 skipped.
 
 - [x] Added additive migration `004_application_status_history.sql` with immutable, indexed application status events and staff/applicant actor attribution.
 - [x] Public and administrator-created applications record their initial `pending` status.
@@ -15,14 +16,14 @@
 - [x] Added administrator UI controls to load and update a session's cohort, title, date/time, instructor and location.
 - [x] Added guarded session cancellation; deletion is rejected when attendance records already reference the session, preserving the attendance audit trail.
 - [x] Successful updates and cancellations are written to the audit log.
-- [ ] API authorization, overlap boundary, concurrent update and attendance-protected deletion paths are deferred to consolidated final acceptance; this slice has not yet been CI-verified.
+- [x] LPK Management CI run [#47636688012](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47636688012): **SUCCESS**; schedule conflict, back-to-back boundary, reschedule, cancellation and attendance-history deletion guard assertions passed within the 20-test suite.
 
 ## Cohort and instructor schedule conflict protection — 2026-12-06
 
 - [x] Session creation now rejects overlapping time ranges for the same cohort and for the same assigned instructor.
 - [x] Conflict detection and session insertion run inside SQLite `BEGIN IMMEDIATE`, preventing two simultaneous requests from bypassing the overlap check.
 - [x] The API returns HTTP 409 with a distinct class/instructor conflict message and does not insert a conflicting session.
-- [ ] Positive, negative, adjacency-boundary and concurrent scheduling tests are deferred to the consolidated final test phase, per project-owner direction. This implementation is not yet CI-verified.
+- [x] LPK Management CI run [#47636688012](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47636688012) passed; cohort/instructor overlap and adjacent non-overlap behavior are covered. Concurrent multi-process deployment load remains a separate operational gate.
 
 ## Question-bank editing workflow — 2026-12-06
 
@@ -33,7 +34,7 @@
 - [x] Added an administrator editor in the exam workspace: select an unpublished exam, load its questions from the protected JSON export, edit prompt/type/options/answer key/points/order, and save through the guarded PATCH endpoint. Question IDs are included in the export payload for stable selection.
 - [x] Added an administrator-only exam revision workflow: clone an existing exam and its question bank into a new unpublished draft, leaving the source exam and historical attempts unchanged; the new draft can be edited before publication.
 - [x] Added additive migration `003_exam_revisions.sql` to persist source-to-revision lineage; backup/restore fixture now includes a revision relationship assertion (test code updated but not executed).
-- [ ] Automated positive/negative authorization, cross-exam ID, published-exam, existing-attempt, and validation tests are intentionally deferred until the consolidated final test phase, per project-owner direction. This feature is implemented but not yet verified by CI.
+- [x] LPK Management CI run [#47636688012](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47636688012) passed; draft question editing, published-bank lock, revision cloning, copied question content and cross-exam question-ID isolation are covered. Attempt-history lock remains included in the final authorization/academic acceptance matrix.
 
 ## Ongoing implementation — certificate register export (2026-12-06)
 
