@@ -1,5 +1,14 @@
 # LPK Management — Acceptance Tracker
 
+## Ongoing implementation — operational reporting (2026-12-06)
+
+- [x] Added an administrator-only operational report workspace with date-range selection and summaries for participant status, attendance, completed exam attempts, average score, pass count/rate, instructor session workload and certificate status.
+- [x] Added a CSV export endpoint with the same date validation and administrator authorization, UTF-8 BOM for spreadsheet compatibility, quoted cells, formula-injection prefix protection, no-store response headers and an audit event.
+- [x] Added the report workflow and data-scope explanation to the Indonesian user manual.
+- [ ] Per the owner's instruction, implementation is continuing before the consolidated test phase. No manual or acceptance test was run for this change in this work session; it must be included in the final consolidated test pass.
+
+
+
 **Release status: IN PROGRESS — NOT production-ready.**  
 **Branch:** `feature/lpk-management-mvp`  
 **Pull request:** #6 (keep open and Draft until all gates below are evidenced).
