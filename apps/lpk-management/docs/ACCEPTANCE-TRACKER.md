@@ -1,3 +1,13 @@
+## Admission decision history and reason validation — 2026-12-06
+
+- [x] Added additive migration `004_application_status_history.sql` with immutable, indexed application status events and staff/applicant actor attribution.
+- [x] Public and administrator-created applications record their initial `pending` status.
+- [x] Admission acceptance, review and rejection transitions record the previous/new status, actor and decision note; transition writes are transactional.
+- [x] Rejection now requires a non-empty reason (maximum 1,000 characters); the administrator workspace displays the complete status timeline.
+- [x] Added integration coverage for pending/accepted/review/rejected history, unauthenticated history access and mandatory rejection reasons.
+- [x] Extended backup/restore fixtures to retain admission history records.
+- [ ] CI has not yet run against these changes; provider-delivery, malware scanning on target host and production acceptance remain separate gates.
+
 ## Session rescheduling and cancellation — 2026-12-06
 
 - [x] Added administrator-only session update endpoint with the same strict date-time and active-instructor validation as session creation.
