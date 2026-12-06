@@ -102,6 +102,9 @@ Akses dibatasi di sisi server. Menyembunyikan menu pada browser bukan pengganti 
 6. Jangan mendistribusikan sertifikat publik sebelum URL HTTPS dan identitas resmi lembaga disahkan.
 
 ### 3.9 Alumni dan laporan
+
+Laporan operasional menampilkan hasil per program (termasuk program tanpa peserta) dan metrik asesmen praktik: jumlah asesmen dinilai, rata-rata nilai, jumlah kompeten, belum kompeten, serta persentase kompetensi. Data ringkasan JSON dan ekspor CSV disiapkan dengan indikator yang sama.
+
 1. Catat tindak lanjut lulusan dengan tanggal dan status pekerjaan/studi.
 2. Gunakan laporan alumni, operasional, dan keuangan sesuai hak akses.
 3. Buka menu **Audit Log** sebagai Super Admin atau Admin LPK untuk melihat maksimal 200 aktivitas terbaru; pilih **Muat ulang audit log** untuk memperbarui daftar. Akses API tetap dibatasi di sisi server.
