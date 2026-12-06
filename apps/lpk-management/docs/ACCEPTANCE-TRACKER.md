@@ -877,3 +877,6 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Schedule UI displays session status and hides edit/cancel actions for already-cancelled sessions.
 - [x] Added integration assertions for cancellation, retained schedule history, and rejection of duplicate cancellation.
 - [ ] Confirm automatic CI on the current branch head; final acceptance must also confirm attendance history remains queryable after cancellation and cancelled sessions cannot receive new attendance.
+
+- [x] Cancelled sessions are rejected by the attendance API and cannot be edited through the session update API.
+- [x] Added an integration regression assertion that attendance submission against a cancelled session returns HTTP 409.
