@@ -175,3 +175,7 @@ Jika sebagian pembayaran dikembalikan kepada peserta, sisa tagihan dihitung dari
 ### Akses asesor ke materi dan tugas
 
 Asesor dapat melihat materi pembelajaran, daftar tugas, dan pengumpulan tugas hanya pada kelas yang menugaskannya melalui pengaturan asesor kelas. Asesor dapat memberi nilai pada pengumpulan berstatus `submitted` dalam kelas yang ditugaskan. Akses ke kelas lain ditolak. Penugasan asesor dikelola oleh administrator; instruktur dan peserta tetap mengikuti batas akses kelas masing-masing.
+
+
+### Pencarian Audit Aktivitas
+Pada menu Audit Aktivitas, masukkan kata kunci untuk mencari aktivitas berdasarkan tindakan, objek, detail, atau nama pengguna, lalu pilih **Cari** atau tekan Enter. Hasil tetap dibatasi 50 baris per halaman dan hak akses hanya untuk Super Admin/Admin LPK. Tombol Muat ulang mengembalikan tampilan ke halaman pertama dengan kata kunci yang sedang digunakan.
