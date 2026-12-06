@@ -1,3 +1,9 @@
+## CI regression fixes — 2026-12-07
+
+- [x] Corrected the question-bank import frontend smoke assertion to match the implemented JSON parser variable (parsed).
+- [x] Renamed a duplicate second-participant login fixture in the integration suite to remove a JavaScript module parse error.
+- [ ] Await a fresh LPK CI run on the updated branch head; the preceding CI run failed with these two test-suite issues. No new test result is claimed yet.
+
 ## Assessor learning and assignment access — implementation update (2026-12-07)
 
 - [x] Assessors can read learning materials only for cohorts assigned through `cohort_assessors`.
