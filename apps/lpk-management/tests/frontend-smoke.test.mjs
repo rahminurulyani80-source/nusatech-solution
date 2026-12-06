@@ -111,6 +111,9 @@ test('finance UI exposes controlled refund and void actions with server-backed g
  assert.match(refundMigration,/CHECK\(amount>0\)/);
  assert.match(server,/migrations\/002_payment_refunds\.sql/);
  assert.match(html,/class="refund-payment"/);
+ assert.match(html,/id="refundList"/);
+ assert.match(applicationScript,/paymentData\.refunds\.map/);
+ assert.match(applicationScript,/ledger\.refunds\.map/);
  assert.match(html,/class="void-invoice"/);
  assert.match(applicationScript,/api\('\/payments\/'\+b\.dataset\.id\+'\/refunds','POST'/);
  assert.match(applicationScript,/api\('\/invoices\/'\+b\.dataset\.id\+'\/void','POST'/);
