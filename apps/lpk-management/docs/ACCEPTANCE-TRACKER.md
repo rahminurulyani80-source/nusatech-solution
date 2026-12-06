@@ -1,3 +1,10 @@
+## CI confirmation for core master-data and learning-material workflows — 2026-12-07
+
+- [x] CI on commit `cb5d85f5ed830230ce56c6a8ad1ea1b69ebd88bb`: dependency installation and server/admin script syntax checks succeeded.
+- [x] Consolidated automated suite: **23 passed, 0 failed**.
+- [x] Core edits and learning-material ownership/scope regressions are included in the suite.
+- [ ] This does not close browser E2E, live email/SMS provider delivery, real ClamAV host acceptance, full role/object/action authorization review, independent operational restore drill, or institution sign-off.
+
 ## Penyempurnaan materi pembelajaran — 2026-12-07
 
 - [x] Added PATCH/DELETE APIs for learning materials, with admin access and instructor ownership plus assigned-cohort checks.
