@@ -91,6 +91,9 @@ const server=http.createServer(async(req,res)=>{try{
  if(req.method==='POST'&&url.pathname==='/api/public/verification/request'){
   const b=await body(req),email=String(b.email||'').trim().toLowerCase(),phone=String(b.phone||'').replace(/[^+0-9]/g,'');
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!/^\+?[0-9]{8,15}$/.test(phone))return send(res,400,{error:'Email dan nomor telepon tidak valid'});
+  const ip=req.socket.remoteAddress||'unknown',key=hash('public-verification-request|'+ip),now=new Date(),prior=db.prepare('SELECT * FROM login_attempts WHERE attempt_key=?').get(key),same=prior&&now.getTime()-Date.parse(prior.window_started_at)<15*60*1000,count=same?prior.failures+1:1,start=same?prior.window_started_at:now.toISOString(),locked=count>=6?new Date(now.getTime()+15*60*1000).toISOString():null;
+  db.prepare('INSERT INTO login_attempts(attempt_key,failures,window_started_at,locked_until) VALUES(?,?,?,?) ON CONFLICT(attempt_key) DO UPDATE SET failures=excluded.failures,window_started_at=excluded.window_started_at,locked_until=excluded.locked_until').run(key,count,start,locked);
+  if(locked)return send(res,429,{error:'Terlalu banyak permintaan kode verifikasi dari jaringan ini. Coba lagi 15 menit.'});
   const recent=db.prepare("SELECT created_at FROM applicant_verifications WHERE email=? OR phone=? ORDER BY created_at DESC LIMIT 1").get(email,phone);
   if(recent&&Date.now()-Date.parse(recent.created_at)<60000)return send(res,429,{error:'Tunggu 60 detik sebelum meminta kode baru'});
   if(process.env.NODE_ENV==='production'&&!process.env.LPK_OTP_PEPPER)return send(res,503,{error:'Konfigurasi keamanan verifikasi belum lengkap'});db.prepare("DELETE FROM applicant_verifications WHERE datetime(created_at)<datetime('now','-1 day')").run();
