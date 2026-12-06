@@ -90,7 +90,7 @@ Akses dibatasi di sisi server. Menyembunyikan menu pada browser bukan pengganti 
 2. Catat pembayaran penuh atau bertahap berdasarkan bukti transaksi. Sistem menolak pembayaran yang melebihi sisa tagihan.
 3. Untuk pengembalian dana, buka riwayat penerimaan lalu pilih **Refund** pada transaksi terkait. Isi nominal (tidak boleh melebihi sisa nilai transaksi yang belum dikembalikan), tanggal refund, dan alasan wajib. Setiap refund tersimpan sebagai catatan terpisah; transaksi penerimaan asli tidak dihapus.
 4. Tagihan hanya dapat dibatalkan jika saldo pembayaran bersihnya sudah nol. Jika masih ada dana bersih yang diterima, lakukan refund yang sah terlebih dahulu. Pembatalan wajib disertai alasan dan tercatat pada audit log.
-5. Periksa saldo tagihan dan laporan rekonsiliasi. Nilai penerimaan bersih mengurangi refund berdasarkan tanggal refund; tagihan yang dibatalkan tidak dihitung sebagai piutang aktif.
+5. Periksa saldo tagihan dan laporan rekonsiliasi. Nilai penerimaan bersih mengurangi refund berdasarkan tanggal refund; tagihan yang dibatalkan tidak dihitung sebagai piutang aktif. Pada kolom **Diterima pada Periode**, pembayaran dihitung menurut tanggal penerimaan dan seluruh refund atas tagihan yang sama dihitung menurut tanggal refund, termasuk refund dari pembayaran yang diterima sebelum periode laporan. Karena itu, refund tetap mengurangi arus kas periode yang benar dan tidak hilang hanya karena pembayaran asal terjadi pada periode sebelumnya.
 6. Simpan bukti transfer, persetujuan refund/pembatalan, dan dokumen pendukung sesuai kebijakan keuangan lembaga. Fitur ini tidak menggantikan persetujuan pejabat atau prosedur akuntansi internal.
 
 ### 3.8 Kelulusan dan sertifikat
