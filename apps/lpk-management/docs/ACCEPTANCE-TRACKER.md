@@ -567,3 +567,10 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Assessor assignment now returns HTTP 409 with a clear conflict message when the same assessor is assigned to the same cohort again, instead of exposing a database uniqueness error as an internal server failure.
 - [x] Practical assessment scheduling now returns HTTP 409 when the same cohort/participant/competency-unit/date combination already exists; the database uniqueness rule remains the final concurrency guard.
 - [ ] Consolidated acceptance should verify first assignment/schedule succeeds, duplicate requests return 409, and no duplicate rows or audit entries are created. No separate test run was started, per the owner's instruction to complete implementation before consolidated testing.
+
+## Admissions validation and cohort enrollment conflict handling — 2026-12-06
+
+- [x] Admission document requirements now validate program IDs and bounded document codes/titles; duplicate codes within a program return HTTP 409 instead of an unhandled database error.
+- [x] Application registration now trims and bounds application number, applicant name, email, phone, education, address and notes; validates email and active program; duplicate application numbers return HTTP 409.
+- [x] Cohort enrollment now translates duplicate participant/class membership into HTTP 409 while preserving the unique database constraint.
+- [ ] Consolidated acceptance should cover valid and invalid admission requirements, duplicate requirement codes/application numbers, field-length boundaries, and duplicate cohort enrollment with no duplicate audit rows. No separate test run was started, per the owner's instruction to finish implementation before consolidated testing.
