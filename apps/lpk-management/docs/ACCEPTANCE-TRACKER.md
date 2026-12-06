@@ -532,3 +532,10 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Updated the import transaction to reject question-bank imports when the target exam already has any recorded attempt, matching the existing edit-lock rule.
 - [x] The attempt check runs inside `BEGIN IMMEDIATE`; rejected imports roll back before any question rows are inserted.
 - [ ] Include this guard in the single consolidated acceptance pass: import into a no-attempt draft succeeds; import after an attempt returns HTTP 409; question count and existing attempt answers remain unchanged. No separate test run was started, per the owner's instruction to finish implementation before consolidated testing.
+
+
+## Exam configuration validation — 2026-12-06
+
+- [x] Corrected exam creation defaults so a legitimate passing score of `0` is preserved rather than silently replaced with `70`; an explicitly supplied zero duration is rejected instead of silently changed to 60 minutes.
+- [x] Validate the optional program reference before insert, trim and bound exam titles, and retain the existing duration, passing-score, attempts and retake-delay limits.
+- [ ] Consolidated acceptance should cover omitted defaults, passing score 0 and 100, invalid duration 0/601, invalid or nonexistent program IDs, and title whitespace/length. No separate test run was started, per the owner's instruction to finish implementation before consolidated testing.
