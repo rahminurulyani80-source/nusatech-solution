@@ -5,6 +5,13 @@
 **Primary PR:** #6 — keep OPEN, Draft and unmerged.  
 **Deployment:** no cloud deployment; use synthetic data and loopback-only development.
 
+## Admission workflow and question/schedule controls
+
+- [x] Admission status history, mandatory rejection reasons and administrator timeline are implemented; database history is preserved by backup/restore.
+- [x] Training session conflict prevention, audited rescheduling and attendance-safe cancellation are implemented.
+- [x] Exam question editing is restricted to unpublished, unattempted drafts; published exam revisions are cloned into independent drafts with persistent source lineage.
+- [ ] Final consolidated browser E2E and external deployment acceptance remain open.
+
 ## Session rescheduling and cancellation implementation
 
 - [x] Added administrator-only session update and delete endpoints.
