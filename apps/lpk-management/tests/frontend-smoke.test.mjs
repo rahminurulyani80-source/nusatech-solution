@@ -105,6 +105,11 @@ test('HTML escaping helper neutralizes hostile participant and applicant text be
 
 test('finance UI exposes controlled refund and void actions with server-backed guards',()=>{
  const server=readFileSync('apps/lpk-management/src/server.js','utf8');
+ const refundMigration=readFileSync('apps/lpk-management/migrations/002_payment_refunds.sql','utf8');
+ assert.match(refundMigration,/CREATE TABLE IF NOT EXISTS payment_refunds/);
+ assert.match(refundMigration,/REFERENCES payments\(id\)/);
+ assert.match(refundMigration,/CHECK\(amount>0\)/);
+ assert.match(server,/migrations\/002_payment_refunds\.sql/);
  assert.match(html,/class="refund-payment"/);
  assert.match(html,/class="void-invoice"/);
  assert.match(applicationScript,/api\('\/payments\/'\+b\.dataset\.id\+'\/refunds','POST'/);
