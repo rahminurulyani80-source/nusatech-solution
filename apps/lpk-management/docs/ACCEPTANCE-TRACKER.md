@@ -3,7 +3,7 @@
 - [x] Validate the original private source trees for symlinks and unsupported filesystem entries before copying; staged-tree validation remains in place to detect changes during backup preparation.
 - [x] Corrected backup manifest generation so each staged file is recorded exactly once. Previously, files were added during both per-directory and full-tree walks, which could produce duplicate manifest paths that the restore utility correctly rejected.
 - [x] Restore now detects live-root paths with `lstat`, including dangling symlinks, instead of relying on `existsSync` (which follows symlinks and reports a dangling link as absent).
-- [ ] Consolidated acceptance still must prove backup → restore round trip for both empty/populated roots, duplicate-free manifests, source symlink rejection, dangling live-root symlink rejection, and rollback after a partial swap. No tests were run, per the implementation-first instruction.
+- [x] Added automated regression cases for populated/empty-root round-trip, duplicate-free manifest paths, original-source symlink rejection, and dangling live-root symlink rejection in `tests/private-files.test.mjs` (not executed yet, per implementation-first instruction).\n- [ ] Final acceptance must execute those cases and add interrupted swap/rollback, corrupt/missing manifest, traversal, special-entry, and matched database-plus-private-files recovery drills.
 
 ## Audit log pagination — implementation update (2026-12-07)
 
