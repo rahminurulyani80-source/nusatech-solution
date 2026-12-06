@@ -319,3 +319,11 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Regression coverage exercises direct formula prefixes, leading spaces and a leading tab in stored report text.
 - [x] LPK Management CI run [#47609478014](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47609478014) on exact commit `631ae3933fa3419dfea3407faaf66bf5cdc143c8`: **SUCCESS**; dependency installation, server/bootstrap syntax checks and `npm run test:lpk` passed; **19 tests passed, 0 failed, 0 skipped**.
 - [ ] This closes the targeted CSV formula-injection regression only. Full report authorization/date-range review, broader security matrix and all other release acceptance gates remain open.
+
+
+## Finance CSV export authorization regression — 2026-12-06
+
+- [x] Added role-boundary tests for the finance CSV endpoint: Finance Officer and administrator can export; instructor, assessor and participant accounts receive HTTP 403.
+- [x] Added invalid calendar date rejection coverage for CSV exports.
+- [x] LPK Management CI run [#47609605369](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47609605369) on exact code commit `677fb1ae2704589f5420d35eecd5631701f67341`: **SUCCESS**; dependency installation, server/bootstrap syntax checks and `npm run test:lpk` passed; **19 tests passed, 0 failed, 0 skipped**.
+- [ ] This verifies the tested finance CSV role boundaries and date validation only; the complete authorization matrix and other release gates remain open.
