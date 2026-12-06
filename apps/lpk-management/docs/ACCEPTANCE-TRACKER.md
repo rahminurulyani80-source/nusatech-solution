@@ -765,3 +765,9 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 
 - [x] Reconciled the older user-manual instructions with the current audit workspace: 50 records per page, searchable action/entity/detail/actor fields, previous/next navigation, and refresh behavior. Removed the obsolete reference to a fixed 200-record view.
 - [ ] Final consolidated acceptance still covers audit search/pagination boundaries, administrator-only access, and sensitive-detail review. No tests were run during this documentation correction.
+
+## Private-file restore hardening — 2026-12-07
+
+- [x] Restore now rejects a symlink backup root, symlink asset/document directories, symlink manifest, symlink path components, non-regular file entries, duplicate manifest paths, unsafe path components, malformed SHA-256 metadata, and mismatched file size/hash before replacing live directories.
+- [x] Restore refuses pre-existing staging/safety-copy destinations and rejects symlink/non-directory live asset/document roots before copying them.
+- [ ] Final acceptance still must exercise valid restore, tampered manifest/content, symlinked entries, duplicate paths, interrupted restore recovery, and safety-copy retention. No tests run during implementation.
