@@ -699,3 +699,11 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Practical-assessment scheduling now disables the participant selector until a cohort is chosen, loads only that cohort's roster, handles empty rosters and stale responses, and resets the selector after successful scheduling.
 - [x] Existing schedule endpoint still independently validates cohort membership, matching program/unit and assigned assessor; UI filtering does not replace server-side authorization/validation.
 - [ ] Consolidated acceptance must verify admin-only roster access, empty cohort, unknown cohort, participant membership isolation, rapid cohort switching and rejection of mismatched IDs. No repeated successful tests were rerun during this implementation pass.
+
+
+## Client presentation generator completeness — implementation update (2026-12-07)
+
+- [x] Corrected the Markdown-to-PowerPoint parser so ordinary prose paragraphs and all list items are retained instead of silently dropping non-list text.
+- [x] Removed the hard limit of eight visible items per slide; the generator now renders every parsed content item and reduces font/spacing on dense slides.
+- [x] Added validation that the source contains exactly 12 slides and that no slide is empty, plus presentation metadata.
+- [ ] Generate the PPTX in the repository environment and visually inspect all 12 slides for text overflow, clipping, and readability. This implementation change has not been executed or visually tested yet; the Markdown remains the source of truth and no distributable PPTX is claimed.
