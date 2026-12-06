@@ -47,7 +47,7 @@ Akses dibatasi di sisi server. Menyembunyikan menu pada browser bukan pengganti 
 ### 3.3 Kelas dan kehadiran
 1. Buat kelas/batch pada program yang sesuai.
 2. Daftarkan peserta ke kelas.
-3. Buat jadwal sesi dan tetapkan instruktur.
+3. Buat jadwal sesi dan tetapkan instruktur. Sistem menolak jadwal yang bertabrakan untuk kelas yang sama atau instruktur yang sama; atur ulang salah satu sesi sebelum menyimpan.
 4. Instruktur mengisi kehadiran hanya untuk sesi yang menjadi tugasnya. Tanggal kehadiran harus sama dengan tanggal sesi.
 5. Admin meninjau daftar peserta, jadwal, dan rekap kehadiran.
 
