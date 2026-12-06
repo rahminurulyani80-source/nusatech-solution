@@ -628,6 +628,12 @@ const server=http.createServer(async(req,res)=>{try{
   return send(res,200,{items:db.prepare('SELECT pm.*,i.invoice_no,p.name participant_name,u.name received_by_name,COALESCE((SELECT SUM(rf.amount) FROM payment_refunds rf WHERE rf.payment_id=pm.id),0) refunded_amount,pm.amount-COALESCE((SELECT SUM(rf.amount) FROM payment_refunds rf WHERE rf.payment_id=pm.id),0) net_amount FROM payments pm JOIN invoices i ON i.id=pm.invoice_id JOIN participants p ON p.id=i.participant_id LEFT JOIN users u ON u.id=pm.received_by ORDER BY pm.id DESC').all(),refunds:db.prepare('SELECT rf.*,pm.invoice_id,pm.reference payment_reference,i.invoice_no,p.name participant_name,u.name refunded_by_name FROM payment_refunds rf JOIN payments pm ON pm.id=rf.payment_id JOIN invoices i ON i.id=pm.invoice_id JOIN participants p ON p.id=i.participant_id LEFT JOIN users u ON u.id=rf.refunded_by ORDER BY rf.id DESC').all()});
  }
 
+ if(req.method==='GET'&&url.pathname==='/api/alumni/followups/due'){
+  if(!admin(u))return send(res,403,{error:'Hanya administrator dapat melihat antrean tindak lanjut alumni'});
+  const items=db.prepare("SELECT af.id,af.participant_id,af.followup_date,af.next_followup_date,af.employment_status,af.employer_name,af.job_title,af.industry,af.notes,p.registration_no,p.name participant_name,p.phone,p.email FROM alumni_followups af JOIN (SELECT participant_id,MAX(id) latest_id FROM alumni_followups GROUP BY participant_id) latest ON latest.latest_id=af.id JOIN participants p ON p.id=af.participant_id WHERE af.next_followup_date IS NOT NULL AND date(af.next_followup_date)<=date('now','localtime') ORDER BY af.next_followup_date,p.name,af.id").all();
+  const today=db.prepare("SELECT date('now','localtime') today").get().today;
+  return send(res,200,{today,count:items.length,overdue_count:items.filter(x=>x.next_followup_date<today).length,due_today_count:items.filter(x=>x.next_followup_date===today).length,items});
+ }
  if(req.method==='GET'&&url.pathname==='/api/alumni'){
   if(!admin(u)&&u.role!=='participant')return send(res,403,{error:'Forbidden'});
   const base='SELECT af.*,p.registration_no,p.name participant_name,p.email participant_email FROM alumni_followups af JOIN participants p ON p.id=af.participant_id';
