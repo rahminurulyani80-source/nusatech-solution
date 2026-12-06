@@ -76,11 +76,12 @@ Akses dibatasi di sisi server. Menyembunyikan menu pada browser bukan pengganti 
 6. Admin meninjau hasil dan bukti sesuai prosedur moderasi lembaga.
 
 ### 3.7 Keuangan
-1. Buat tagihan untuk peserta.
-2. Catat diskon/beasiswa dengan alasan yang wajib dicantumkan.
-3. Catat pembayaran penuh atau bertahap berdasarkan bukti transaksi.
-4. Periksa saldo tagihan dan laporan rekonsiliasi.
-5. Koreksi/refund harus mengikuti kebijakan lembaga dan dicatat dalam audit.
+1. Buat tagihan untuk peserta dan periksa subtotal, diskon/beasiswa, alasan diskon, serta tanggal jatuh tempo.
+2. Catat pembayaran penuh atau bertahap berdasarkan bukti transaksi. Sistem menolak pembayaran yang melebihi sisa tagihan.
+3. Untuk pengembalian dana, buka riwayat penerimaan lalu pilih **Refund** pada transaksi terkait. Isi nominal (tidak boleh melebihi sisa nilai transaksi yang belum dikembalikan), tanggal refund, dan alasan wajib. Setiap refund tersimpan sebagai catatan terpisah; transaksi penerimaan asli tidak dihapus.
+4. Tagihan hanya dapat dibatalkan jika saldo pembayaran bersihnya sudah nol. Jika masih ada dana bersih yang diterima, lakukan refund yang sah terlebih dahulu. Pembatalan wajib disertai alasan dan tercatat pada audit log.
+5. Periksa saldo tagihan dan laporan rekonsiliasi. Nilai penerimaan bersih mengurangi refund berdasarkan tanggal refund; tagihan yang dibatalkan tidak dihitung sebagai piutang aktif.
+6. Simpan bukti transfer, persetujuan refund/pembatalan, dan dokumen pendukung sesuai kebijakan keuangan lembaga. Fitur ini tidak menggantikan persetujuan pejabat atau prosedur akuntansi internal.
 
 ### 3.8 Kelulusan dan sertifikat
 1. Pastikan status peserta dan seluruh bukti penyelesaian telah diverifikasi.
