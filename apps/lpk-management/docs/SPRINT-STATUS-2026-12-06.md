@@ -5,6 +5,14 @@
 **Primary PR:** #6 — keep OPEN, Draft and unmerged.  
 **Deployment:** no cloud deployment; use synthetic data and loopback-only development.
 
+## Implementation continued — question-bank editing and version revisions
+
+- [x] Added guarded administrator question editing for unpublished exams. The API validates content, checks exam/question ownership, serializes edits, records audit events and rejects edits after publication or once exam attempts exist.
+- [x] Added an exam workspace editor to select and update question text, type, MCQ options/answer key, points and order.
+- [x] Added a published-exam revision workflow: clone the source exam and question bank into a new draft, preserving the original exam and participant attempt history.
+- [x] Updated README, Indonesian user manual and acceptance tracker.
+- [ ] No manual tests were run during this implementation slice, per project-owner direction to finish development before consolidated testing. Include edit/clone positive and negative paths in the final acceptance pass.
+
 ## Latest verified engineering evidence
 
 - Finance CSV export neutralizes formula-leading values even when leading whitespace/control characters precede `=`, `+`, `-` or `@`. Regression coverage includes direct prefixes, spaces and a leading tab. CI run [#47609478014](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47609478014) passed with 19 passed / 0 failed / 0 skipped.
