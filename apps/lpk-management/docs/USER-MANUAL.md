@@ -168,3 +168,6 @@ Laporan keuangan menggunakan rentang tanggal berdasarkan tanggal pembuatan tagih
 ### Pembayaran lanjutan setelah refund
 
 Jika sebagian pembayaran dikembalikan kepada peserta, sisa tagihan dihitung dari pembayaran bersih setelah refund. Petugas keuangan tetap dapat mencatat pembayaran tambahan untuk melunasi sisa tagihan; sistem tidak menganggap nilai pembayaran bruto lama sebagai saldo yang masih dibayar. Pastikan setiap refund memiliki alasan dan tanggal yang benar, lalu cocokkan pembayaran dan refund pada laporan rekonsiliasi.
+### Akses asesor ke materi dan tugas
+
+Asesor dapat melihat materi pembelajaran, daftar tugas, dan pengumpulan tugas hanya pada kelas yang menugaskannya melalui pengaturan asesor kelas. Asesor dapat memberi nilai pada pengumpulan berstatus `submitted` dalam kelas yang ditugaskan. Akses ke kelas lain ditolak. Penugasan asesor dikelola oleh administrator; instruktur dan peserta tetap mengikuti batas akses kelas masing-masing.
