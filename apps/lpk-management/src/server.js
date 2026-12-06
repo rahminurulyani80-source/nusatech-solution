@@ -539,6 +539,25 @@ const server=http.createServer(async(req,res)=>{try{
   const result=db.prepare('INSERT INTO alumni_followups(participant_id,followup_date,employment_status,employer_name,job_title,industry,next_followup_date,notes,created_by) VALUES(?,?,?,?,?,?,?,?,?)').run(participantId,followupDate,status,employer,job,industry,nextDate||null,notes,u.user_id);
   audit(u,'FOLLOW_UP','alumni',result.lastInsertRowid);return send(res,201,{id:Number(result.lastInsertRowid)});
  }
+ if(req.method==='GET'&&url.pathname==='/api/reports/alumni.csv'){
+  if(!admin(u))return send(res,403,{error:'Forbidden'});
+  const from=String(url.searchParams.get('from')||''),to=String(url.searchParams.get('to')||'');
+  const validDate=v=>/^\\d{4}-\\d{2}-\\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
+  if(!validDate(from)||!validDate(to)||from>to)return send(res,400,{error:'Rentang tanggal alumni tidak valid'});
+  const rows=[['Kategori','Indikator','Jumlah']];
+  const followups=db.prepare('SELECT COUNT(*) n FROM alumni_followups WHERE followup_date BETWEEN ? AND ?').get(from,to).n;
+  const latest=db.prepare('SELECT employment_status,COUNT(*) count FROM (SELECT employment_status,ROW_NUMBER() OVER(PARTITION BY participant_id ORDER BY followup_date DESC,id DESC) rn FROM alumni_followups WHERE followup_date BETWEEN ? AND ?) WHERE rn=1 GROUP BY employment_status ORDER BY employment_status').all(from,to);
+  rows.push(['Alumni','Jumlah tindak lanjut',followups],['Alumni','Lulusan unik dengan tindak lanjut',latest.reduce((n,x)=>n+x.count,0)]);
+  const labels={employed:'Bekerja',self_employed:'Wirausaha',unemployed:'Belum bekerja',continuing_study:'Melanjutkan studi',unknown:'Belum diketahui'};
+  for(const x of latest)rows.push(['Status lulusan',labels[x.employment_status]||x.employment_status,x.count]);
+  const total=latest.reduce((n,x)=>n+x.count,0),working=latest.filter(x=>['employed','self_employed'].includes(x.employment_status)).reduce((n,x)=>n+x.count,0);
+  rows.push(['Alumni','Tingkat bekerja/wirausaha (%)',total?Math.round(working*10000/total)/100:0]);
+  const cell=value=>{let v=String(value??'');if(/^[\\s]*[=+@-]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';};
+  const csv='\\uFEFF'+rows.map(row=>row.map(cell).join(',')).join('\\r\\n');
+  audit(u,'REPORT_EXPORT','alumni',null);
+  res.writeHead(200,{'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="lpk-alumni-'+from+'-'+to+'.csv"','cache-control':'no-store','x-content-type-options':'nosniff'});
+  return res.end(csv);
+ }
  if(req.method==='GET'&&url.pathname==='/api/reports/alumni'){
   if(!admin(u))return send(res,403,{error:'Forbidden'});
   const from=String(url.searchParams.get('from')||''),to=String(url.searchParams.get('to')||'');
