@@ -1,3 +1,10 @@
+## Latest LPK implementation corrections — 2026-12-07
+
+- [x] Moved assessor cohort-read assertions to after the test fixtures create the first cohort's learning material, assignment, and submission. The prior assertion ran before its own fixtures existed.
+- [x] Moved live private-directory symlink validation ahead of the restore mutation/rollback block. A rejected dangling symlink is now detected before restore cleanup can touch it.
+- [x] Corrected restore script newline output escapes.
+- [ ] Re-run the consolidated CI suite after these implementation corrections. Prior run had 21 passed / 2 failed; both failures were traced to test-fixture ordering and rejected-restore cleanup behavior.
+
 ## CI failure root-cause corrections — implementation update (2026-12-07)
 
 - [x] Corrected JavaScript regex escaping in participant email validation; ordinary valid email addresses are no longer rejected because the whitespace escape was interpreted as a literal backslash sequence.
