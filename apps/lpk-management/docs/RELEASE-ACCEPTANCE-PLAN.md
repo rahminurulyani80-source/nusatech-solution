@@ -94,3 +94,9 @@ Release may be considered only when every applicable item above has reproducible
 | 2026-12-04 | same commit | Node syntax checks for server and bootstrap script; `npm run test:lpk`: 17 tests passed, 0 failed. Added role-scoped dashboard/navigation checks and bulk question import UI smoke coverage. | SUCCESS |
 
 This evidence applies only to the exact commit shown. Documentation-only commits after it do not change the code tested by that run. These automated checks do **not** close the manual, provider, deployment, privacy, security, accessibility, browser end-to-end, or institution sign-off gates listed above. Keep the application **IN PROGRESS — NOT PRODUCTION-READY** until each gate has its own reproducible evidence.
+
+
+| 2026-12-06 | `a8ff4a765e95765346bf0d94ceb33d960c1a909b` | GitHub Actions LPK Management CI push run [#47610272225](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47610272225) | SUCCESS |
+| 2026-12-06 | same commit | Node syntax checks and `npm run test:lpk`: 19 tests passed, 0 failed, 0 skipped. Added transactional single-use applicant email+phone verification consumption and a replay-rejection regression. | SUCCESS |
+
+This closes the automated single-use verification replay check only. Real provider delivery/outage acceptance, browser E2E, full role/object/action authorization, host antivirus, privacy/retention, production operations and institution approval remain open.
