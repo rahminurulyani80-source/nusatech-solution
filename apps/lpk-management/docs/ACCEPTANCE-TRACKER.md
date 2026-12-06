@@ -391,3 +391,10 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Added integration coverage for partial refund, over-refund rejection, blocked void before refund, full refund, and successful void after net balance reaches zero.
 - [x] LPK Management CI push run [#47625967609](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47625967609) and pull-request run [#47625971863](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47625971863) on exact application commit `3c6daff84fe3c9183f8667a1cfe26b92d940117f`: **SUCCESS**; Node syntax checks and `npm run test:lpk` passed; **19 tests passed, 0 failed, 0 skipped**.
 - [ ] This closes the targeted refund/void workflow only. Finance role × object × action authorization, complete browser E2E, external provider acceptance, production reverse-proxy/HTTPS/secrets/monitoring, backup restore on a clean host and institution approval remain open release gates. PR #6 remains Draft/unmerged; no cloud deployment has been performed.
+
+## Finance refund / invoice void browser controls — 2026-12-06
+
+- [x] Finance screens now expose refund actions against the remaining refundable payment balance and invoice cancellation only when the net amount paid is zero; actions require a reason and refresh the ledger after completion.
+- [x] Added frontend smoke coverage for the refund and void controls, their API bindings, persistent refund ledger, audit events and server-side void guard.
+- [x] LPK Management CI push run [#47626080963](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47626080963) on exact commit `33ae0bdd54fb124f5b62895c58451356cd82ce4d`: **SUCCESS**; Node syntax checks and `npm run test:lpk` passed; **20 tests passed, 0 failed, 0 skipped**.
+- [ ] The verified scope is the finance refund/void workflow and its targeted controls, not full LPK release acceptance. External OTP/email provider, real ClamAV host, full authorization/IDOR matrix, applicant-to-certificate browser E2E, clean-host restore drill, production infrastructure and formal institution identity approval remain outstanding.
