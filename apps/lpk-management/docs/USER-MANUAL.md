@@ -11,7 +11,7 @@ Modul utama:
 - Data peserta, program, kelas/batch, jadwal, instruktur, dan kehadiran.
 - Materi belajar, tugas, pengumpulan, dan penilaian.
 - Ujian pilihan ganda dan essay, batas waktu, nilai otomatis, serta penilaian essay manual.
-- Unit kompetensi, rubrik berbobot, penugasan asesor, asesmen praktik, dan bukti praktik.
+- Unit kompetensi, rubrik berbobot, penugasan asesor, asesmen praktik, rincian nilai per kriteria rubrik, dan bukti praktik.
 - Tagihan, diskon/beasiswa dengan alasan, pembayaran bertahap, kuitansi, dan rekonsiliasi.
 - Sertifikat, masa berlaku, verifikasi publik, dan pencabutan.
 - Laporan operasional, alumni, audit, serta pengaturan identitas institusi.
