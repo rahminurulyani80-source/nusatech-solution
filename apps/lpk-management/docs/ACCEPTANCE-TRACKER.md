@@ -880,3 +880,10 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 
 - [x] Cancelled sessions are rejected by the attendance API and cannot be edited through the session update API.
 - [x] Added an integration regression assertion that attendance submission against a cancelled session returns HTTP 409.
+
+
+## Session cancellation regression alignment — 2026-12-07
+
+- [x] Updated the existing integration scenario: a session with attendance is now cancelled rather than expected to be deleted/rejected.
+- [x] The scenario asserts that the session remains in the schedule with `cancelled` status and that its existing attendance row remains available.
+- [ ] Await CI for this corrected assertion and the full integration suite.
