@@ -93,7 +93,7 @@ Akses dibatasi di sisi server. Menyembunyikan menu pada browser bukan pengganti 
 ### 3.9 Alumni dan laporan
 1. Catat tindak lanjut lulusan dengan tanggal dan status pekerjaan/studi.
 2. Gunakan laporan alumni, operasional, dan keuangan sesuai hak akses.
-3. Tinjau log audit untuk aktivitas penting.
+3. Buka menu **Audit Log** sebagai Super Admin atau Admin LPK untuk melihat maksimal 200 aktivitas terbaru; pilih **Muat ulang audit log** untuk memperbarui daftar. Akses API tetap dibatasi di sisi server.
 
 ### 3.10 Laporan operasional
 1. Buka menu **Laporan** menggunakan akun Super Admin atau Admin LPK.
