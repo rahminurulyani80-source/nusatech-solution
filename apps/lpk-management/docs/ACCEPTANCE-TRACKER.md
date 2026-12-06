@@ -1,3 +1,11 @@
+## Private evidence and institution-asset backup coverage — implementation update (2026-12-07)
+
+- [x] Added a separate private-file backup utility for `private-assets` and `private-documents`, covering institution logo/signature assets, admission documents and practical-assessment evidence.
+- [x] Added a SHA-256/size manifest, staged publication, destination overwrite protection and symbolic-link rejection.
+- [x] Added a restore utility that validates the full manifest before replacing live directories and preserves a local safety copy for rollback.
+- [x] Exposed `backup:lpk-private-files` and `restore:lpk-private-files` npm commands and documented coordinated database/private-file recovery.
+- [ ] Consolidated acceptance must exercise empty and populated directories, nested files, corrupt/missing manifest entries, path traversal, symlink rejection, overwrite protection, interrupted restore recovery, and a matched database-plus-private-files restore. No test suite was run during this implementation pass, per the implementation-first instruction.
+
 ## Practical assessment rubric result review — implementation update (2026-12-07)
 
 - [x] Added `GET /api/practical-assessments/:id/rubric-results` with record-level access checks for administrators, the participant who owns the assessment, and the assessor assigned to that cohort.
