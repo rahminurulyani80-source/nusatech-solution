@@ -597,3 +597,11 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Participants retain read-only certificate viewing/printing; no revoke control is rendered for them.
 - [x] User manual documents the revocation workflow and clarifies that revoked certificates cannot be reactivated through this screen.
 - [ ] Consolidated acceptance should verify admin authorization, participant read-only behavior, successful revocation, public verification status after revocation, and rejection of repeated revocation. No separate test run was started, per the implementation-first instruction.
+
+## Expiry-aware certificate register — 2026-12-06
+
+- [x] Certificate API exposes an effective verification status that distinguishes valid, expired, and revoked certificates without overwriting the original issuance status.
+- [x] Certificate list displays issue date, expiry date, and the effective verification status to administrators and the certificate owner.
+- [x] Administrator revocation remains available for records whose issuance status is valid, including records that have passed their expiry date.
+- [x] User manual explains expiry-aware status display.
+- [ ] Consolidated acceptance should compare API, UI, print/QR verification and CSV status for unexpired, expired, and revoked certificates, including timezone/date-boundary cases.
