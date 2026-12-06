@@ -343,3 +343,10 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Added integration regression: after a successful public application, replaying the same verification ID is rejected with HTTP 403.
 - [x] CI run [#47610272225](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47610272225) completed successfully on code commit `a8ff4a765e95765346bf0d94ceb33d960c1a909b`: dependency install and both Node syntax checks passed; **19 tests passed, 0 failed, 0 skipped**.
 - [ ] This closes only single-use verification consumption. Real OTP provider delivery/retry/outage acceptance remains a deployment gate; broader browser E2E and full authorization/IDOR matrix remain open.
+
+
+## Follow-up verification — 2026-12-06 (concurrent applicant token use)
+
+- [x] Public applicant submission now has a concurrency regression: two simultaneous requests using the same verified email-and-phone token must produce exactly one HTTP 201 and one HTTP 403; a subsequent replay is also denied. This validates the SQLite `BEGIN IMMEDIATE` single-use token transaction under competing requests.
+- [x] LPK Management CI run [#47612539401](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47612539401) on commit `c6f3a5f265b9ecf93ea8df96da5475186dd40edd`: SUCCESS. Dependency installation, server/admin-bootstrap syntax checks, and `npm run test:lpk` passed; **19 tests passed / 0 failed / 0 skipped**.
+- [ ] This targeted test does not close real OTP provider delivery, public portal browser E2E, privacy/retention acceptance or the full authorization matrix. All existing release gates remain open until independently evidenced.
