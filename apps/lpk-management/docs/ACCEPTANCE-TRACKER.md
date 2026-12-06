@@ -650,3 +650,10 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] CSV cells are quoted and formula-injection prefixes (including leading whitespace/control characters) are neutralized; response is no-store and audited.
 - [x] Added date-range download controls to the attendance module; role boundary and invalid-range acceptance remain part of consolidated acceptance.
 - [ ] Acceptance pending: admin export contents/date boundaries, invalid/reversed dates, non-admin denial, formula-injection samples and audit event.
+
+
+## Administrator practical-evidence review UI — 2026-12-06
+
+- [x] Administrator practical-assessment list now loads the private evidence metadata and renders the protected download link, file size and antivirus scan status for each scheduled/completed assessment.
+- [x] Evidence upload controls remain participant-only and are shown only while that participant's assessment is still scheduled; assessor review remains in its dedicated assigned-assessment workflow.
+- [ ] Consolidated acceptance should verify administrator, assigned assessor and participant can download only authorized evidence; non-assigned roles remain denied; assessed records do not accept new uploads. No repeated tests were run during this implementation pass.
