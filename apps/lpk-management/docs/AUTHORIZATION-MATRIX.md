@@ -35,6 +35,7 @@ This document records the role boundaries visible in the current API implementat
 | Practical evidence list / download | Allow | Deny | Deny | Only evidence for own actively assigned cohort assessment | Own evidence only |
 | Attendance list | Allow | Deny | Assigned sessions | Deny | Own attendance |
 | Attendance record | Admin; assigned instructor session | Deny | Assigned session only | Deny | Deny |
+| Attendance correction history | Allow | Deny | Deny | Deny | Deny |
 | Exam bank list/read | Allow | Deny | Deny | Deny | Published exams for own program only |
 | Exam author / publish | Allow | Deny | Deny | Deny | Deny |
 | Exam attempt | Admin-assisted or own participant | Deny | Deny | Deny | Own participant identity |
@@ -81,3 +82,6 @@ The application remains **NOT DONE / NOT production-ready** until all unresolved
 **Assessor action-boundary regression — 2026-12-06 (CI verified):** integration tests now assert that an assessor cannot upload evidence on behalf of a participant even for an assessment in the assessor's assigned cohort, a second assigned assessor cannot upload evidence for their participant, and an assessor cannot schedule/create practical assessments. LPK Management CI run [#47613711978](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47613711978), commit `9cc9be1cc6f9e1d36a04c5dcfa786a543d2cc27f`: SUCCESS; syntax checks and `npm run test:lpk` passed, **19 tests / 19 passed / 0 failed / 0 skipped**. This closes only these three assessor action-denial checks; it does not complete assessor lifecycle, rubric moderation, full object/action matrix or production acceptance.
 
 **Finance refund/void boundary update (CI verified 2026-12-06):** Finance Officer and admins may record partial/full refunds against an existing payment and void an invoice only after its net received balance reaches zero. Refunds require a reason, are stored in a separate immutable-style ledger table (no deletion route), are capped at the remaining refundable amount, and are included in net reconciliation by refund date. Void reasons are stored in the audit log. The Finance Officer default-deny allowlist includes only these two new POST paths. Targeted integration and UI smoke tests passed in LPK CI run [#47626080963](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47626080963), commit `33ae0bdd54fb124f5b62895c58451356cd82ce4d`: **20/20 tests**. This does not close the full finance role × object × action matrix.
+
+
+**Attendance correction history implementation — 2026-12-07:** create/update events are stored transactionally with before/after status and note, actor and timestamp. The history endpoint is administrator-only. Consolidated acceptance still needs to prove denied roles cannot read the history and failed writes leave both attendance and history unchanged.
