@@ -550,6 +550,28 @@ const server=http.createServer(async(req,res)=>{try{
   return send(res,200,{from,to,summary:{followup_count:followupCount,alumni_count:alumniCount,employed_count:employed,employment_rate:alumniCount?Math.round(employed*10000/alumniCount)/100:0},statuses:latest,items});
  }
 
+ if(req.method==='GET'&&url.pathname==='/api/reports/operations.csv'){
+  if(!admin(u))return send(res,403,{error:'Forbidden'});
+  const from=String(url.searchParams.get('from')||''),to=String(url.searchParams.get('to')||'');
+  const validDate=v=>{if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(v))return false;const d=new Date(v+'T00:00:00Z');return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===v;};
+  if(!validDate(from)||!validDate(to)||from>to)return send(res,400,{error:'Rentang tanggal laporan tidak valid'});
+  const participantStatuses=db.prepare('SELECT status,COUNT(*) count FROM participants GROUP BY status ORDER BY status').all();
+  const attendanceStatuses=db.prepare('SELECT status,COUNT(*) count FROM attendance WHERE class_date BETWEEN ? AND ? GROUP BY status ORDER BY status').all(from,to);
+  const examStats=db.prepare("SELECT COUNT(*) attempt_count,COALESCE(ROUND(AVG(score),2),0) average_score,COALESCE(SUM(CASE WHEN passed=1 THEN 1 ELSE 0 END),0) passed_count FROM attempts WHERE submitted_at IS NOT NULL AND date(submitted_at) BETWEEN ? AND ?").get(from,to);
+  const instructorWorkload=db.prepare("SELECT u.name instructor_name,COUNT(ts.id) session_count FROM users u LEFT JOIN training_sessions ts ON ts.instructor_user_id=u.id AND date(ts.starts_at) BETWEEN ? AND ? WHERE u.role='instructor' AND u.active=1 GROUP BY u.id,u.name ORDER BY session_count DESC,u.name").all(from,to);
+  const certificateStats=db.prepare("SELECT status,COUNT(*) count FROM certificates WHERE date(issued_at) BETWEEN ? AND ? GROUP BY status ORDER BY status").all(from,to);
+  const rows=[['Kategori','Indikator','Nilai']];
+  for(const x of participantStatuses)rows.push(['Peserta','Status '+x.status,x.count]);
+  for(const x of attendanceStatuses)rows.push(['Kehadiran','Status '+x.status,x.count]);
+  rows.push(['Ujian','Percobaan selesai',examStats.attempt_count],['Ujian','Nilai rata-rata',examStats.average_score],['Ujian','Lulus',examStats.passed_count],['Ujian','Persentase lulus (%)',examStats.attempt_count?Math.round(examStats.passed_count*10000/examStats.attempt_count)/100:0]);
+  for(const x of instructorWorkload)rows.push(['Instruktur','Sesi - '+x.instructor_name,x.session_count]);
+  for(const x of certificateStats)rows.push(['Sertifikat','Status '+x.status,x.count]);
+  const cell=value=>{let v=String(value??'');if(/^[\\s]*[=+@-]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';};
+  const csv='\\uFEFF'+rows.map(row=>row.map(cell).join(',')).join('\\r\\n');
+  audit(u,'REPORT_EXPORT','operations',null);
+  res.writeHead(200,{'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="lpk-operasional-'+from+'-'+to+'.csv"','cache-control':'no-store','x-content-type-options':'nosniff'});
+  return res.end(csv);
+ }
  if(req.method==='GET'&&url.pathname==='/api/reports/operations'){
   if(!admin(u))return send(res,403,{error:'Forbidden'});
   const from=String(url.searchParams.get('from')||''),to=String(url.searchParams.get('to')||'');
