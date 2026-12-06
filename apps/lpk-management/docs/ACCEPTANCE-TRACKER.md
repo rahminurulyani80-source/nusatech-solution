@@ -1,3 +1,12 @@
+## Session rescheduling and cancellation — 2026-12-06
+
+- [x] Added administrator-only session update endpoint with the same strict date-time and active-instructor validation as session creation.
+- [x] Rescheduling checks cohort and instructor overlap inside a serialized SQLite transaction, excluding the session being edited.
+- [x] Added administrator UI controls to load and update a session's cohort, title, date/time, instructor and location.
+- [x] Added guarded session cancellation; deletion is rejected when attendance records already reference the session, preserving the attendance audit trail.
+- [x] Successful updates and cancellations are written to the audit log.
+- [ ] API authorization, overlap boundary, concurrent update and attendance-protected deletion paths are deferred to consolidated final acceptance; this slice has not yet been CI-verified.
+
 ## Cohort and instructor schedule conflict protection — 2026-12-06
 
 - [x] Session creation now rejects overlapping time ranges for the same cohort and for the same assigned instructor.
