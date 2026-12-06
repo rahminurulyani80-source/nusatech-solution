@@ -141,13 +141,18 @@ const server=http.createServer(async(req,res)=>{try{
   if(String(b.website||'').trim())return send(res,400,{error:'Permintaan tidak valid'});
   if(b.consent!==true)return send(res,400,{error:'Persetujuan pemrosesan data wajib diberikan'});
   if(name.length<2||name.length>160||!/^[-+() 0-9]{8,24}$/.test(phone)||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!Number.isSafeInteger(programId)||!db.prepare('SELECT id FROM programs WHERE id=? AND active=1').get(programId))return send(res,400,{error:'Nama, email, nomor telepon, dan program aktif wajib diisi dengan benar'});
-  const verificationId=String(b.verificationId||''),verified=db.prepare("SELECT id FROM applicant_verifications WHERE id=? AND email=? AND phone=? AND verified_email_at IS NOT NULL AND verified_phone_at IS NOT NULL AND datetime(created_at)>=datetime('now','-24 hours')").get(verificationId,email.toLowerCase(),phone.replace(/[^+0-9]/g,''));
-  if(!verified)return send(res,403,{error:'Verifikasi email dan nomor telepon wajib diselesaikan sebelum pendaftaran'});
-
-  const applicationNo='WEB-'+new Date().toISOString().slice(0,10).replace(/-/g,'')+'-'+randomBytes(4).toString('hex').toUpperCase();
-  const result=db.prepare('INSERT INTO applications(application_no,applicant_name,email,phone,program_id,education,address,notes,consent_at,consent_version) VALUES(?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP,?)').run(applicationNo,name,email,phone,programId,String(b.education||'').trim().slice(0,80),String(b.address||'').trim().slice(0,500),'Dikirim melalui portal pendaftaran publik',PRIVACY_VERSION);
-  db.prepare('DELETE FROM applicant_verifications WHERE id=?').run(verificationId);
-  return send(res,201,{ok:true,applicationNo,status:'pending',message:'Pendaftaran diterima. Simpan nomor pendaftaran untuk komunikasi dengan LPK.'});
+  const verificationId=String(b.verificationId||'');
+  db.exec('BEGIN IMMEDIATE');
+  try{
+   const verified=db.prepare("SELECT id FROM applicant_verifications WHERE id=? AND email=? AND phone=? AND verified_email_at IS NOT NULL AND verified_phone_at IS NOT NULL AND datetime(created_at)>=datetime('now','-24 hours')").get(verificationId,email.toLowerCase(),phone.replace(/[^+0-9]/g,''));
+   if(!verified){db.exec('ROLLBACK');return send(res,403,{error:'Verifikasi email dan nomor telepon wajib diselesaikan sebelum pendaftaran'});}
+   const applicationNo='WEB-'+new Date().toISOString().slice(0,10).replace(/-/g,'')+'-'+randomBytes(4).toString('hex').toUpperCase();
+   db.prepare('INSERT INTO applications(application_no,applicant_name,email,phone,program_id,education,address,notes,consent_at,consent_version) VALUES(?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP,?)').run(applicationNo,name,email,phone,programId,String(b.education||'').trim().slice(0,80),String(b.address||'').trim().slice(0,500),'Dikirim melalui portal pendaftaran publik',PRIVACY_VERSION);
+   const consumed=db.prepare('DELETE FROM applicant_verifications WHERE id=? AND verified_email_at IS NOT NULL AND verified_phone_at IS NOT NULL').run(verificationId);
+   if(consumed.changes!==1){db.exec('ROLLBACK');return send(res,409,{error:'Kode verifikasi sudah digunakan. Silakan mulai verifikasi ulang.'});}
+   db.exec('COMMIT');
+   return send(res,201,{ok:true,applicationNo,status:'pending',message:'Pendaftaran diterima. Simpan nomor pendaftaran untuk komunikasi dengan LPK.'});
+  }catch(err){db.exec('ROLLBACK');throw err;}
  }
 
  if(req.method==='POST'&&url.pathname==='/api/login'){
