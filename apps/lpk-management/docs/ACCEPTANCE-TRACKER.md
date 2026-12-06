@@ -642,3 +642,11 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 
 - [x] Server URL resolution now falls back to the local internal origin when the approved public URL is intentionally blank, so pending identity settings do not make response/security-header generation fail.
 - [ ] Consolidated acceptance should save pending identity with a blank public URL, then confirm settings reads, health response, login/session responses and other API responses remain available; verified identity must still require a valid HTTPS URL.
+
+## Attendance reporting export — 2026-12-06
+
+- [x] Added administrator-only attendance CSV export with required inclusive date range and strict calendar-date validation.
+- [x] Export includes attendance date, participant registration/name, program, cohort/session, localized status, note and recording user; empty optional joins remain supported.
+- [x] CSV cells are quoted and formula-injection prefixes (including leading whitespace/control characters) are neutralized; response is no-store and audited.
+- [x] Added date-range download controls to the attendance module; role boundary and invalid-range acceptance remain part of consolidated acceptance.
+- [ ] Acceptance pending: admin export contents/date boundaries, invalid/reversed dates, non-admin denial, formula-injection samples and audit event.
