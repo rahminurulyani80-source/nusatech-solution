@@ -46,3 +46,16 @@ Backup creates a consistent SQLite snapshot (including committed WAL data), veri
 - Use institution-controlled HTTPS reverse proxy/VPN/firewall only after separate security review.
 - Store `var/lpk` and backups encrypted/access-controlled.
 - Current app is a development MVP, not production-ready; see [requirements](REQUIREMENTS.md) for outstanding gates.
+
+
+### Private evidence and institution assets
+The SQLite backup above does not contain uploaded private files. Back up those separately as part of the same maintenance window:
+
+```sh
+npm run backup:lpk-private-files
+# or choose a destination directory
+npm run backup:lpk-private-files -- /secure/backups/lpk/private-files-2026-12-07
+npm run restore:lpk-private-files -- /secure/backups/lpk/private-files-2026-12-07
+```
+
+The private-files backup includes `private-assets` (institution logo/signature assets) and `private-documents` (admission documents and practical evidence), with a SHA-256 manifest. Restore validates every listed file before changing the live directories and keeps a local safety copy. Stop the application before backup or restore, protect both database and private-file backups as sensitive data, and keep the database and corresponding private-file backup from the same maintenance window together. Restore the database and private files as a coordinated recovery operation; the two commands are separate and are not a single atomic transaction.
