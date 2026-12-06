@@ -526,7 +526,7 @@ const server=http.createServer(async(req,res)=>{try{
   if(!validDate(from)||!validDate(to)||from>to)return send(res,400,{error:'Rentang tanggal laporan tidak valid'});
   const sql=`SELECT i.id,i.invoice_no,p.registration_no,p.name participant_name,i.description,i.amount,i.due_date,i.status,
     COALESCE((SELECT SUM(pm.amount-COALESCE((SELECT SUM(rf.amount) FROM payment_refunds rf WHERE rf.payment_id=pm.id),0)) FROM payments pm WHERE pm.invoice_id=i.id),0) paid_amount,
-    COALESCE((SELECT SUM(pm.amount-COALESCE((SELECT SUM(rf.amount) FROM payment_refunds rf WHERE rf.payment_id=pm.id AND rf.refund_date BETWEEN ? AND ?),0)) FROM payments pm WHERE pm.invoice_id=i.id AND pm.payment_date BETWEEN ? AND ?),0) period_received
+    COALESCE((SELECT SUM(pm.amount) FROM payments pm WHERE pm.invoice_id=i.id AND pm.payment_date BETWEEN ? AND ?),0)-COALESCE((SELECT SUM(rf.amount) FROM payment_refunds rf JOIN payments pm ON pm.id=rf.payment_id WHERE pm.invoice_id=i.id AND rf.refund_date BETWEEN ? AND ?),0) period_received
     FROM invoices i JOIN participants p ON p.id=i.participant_id
     WHERE date(i.created_at) BETWEEN ? AND ? AND i.status<>'cancelled' ORDER BY i.due_date,i.invoice_no`;
   const rows=db.prepare(sql).all(from,to,from,to,from,to);
