@@ -20,6 +20,10 @@ Modul utama:
 
 Pada tab **Sertifikat**, daftar menampilkan tanggal terbit, tanggal kedaluwarsa, dan status verifikasi efektif: valid, kedaluwarsa, atau dicabut. Status kedaluwarsa dihitung otomatis dari tanggal berlaku; sertifikat yang kedaluwarsa tidak otomatis mengubah catatan penerbitan aslinya. Administrator dapat membuka tab **Sertifikat**, memilih tanggal awal dan akhir penerbitan, lalu mengunduh **register sertifikat CSV**. Laporan berisi nomor sertifikat, nomor registrasi, nama peserta, program, tanggal terbit, masa berlaku, status penerbitan, dan status verifikasi pada saat ekspor. Akses dibatasi untuk administrator. File mengandung data pribadi dan wajib disimpan di lokasi dengan akses terbatas; jangan mengirimkannya melalui kanal publik.
 
+### Pengaturan identitas institusi sebelum pengesahan
+
+Selama status identitas masih **Menunggu pengesahan**, nama institusi, alamat, URL publik HTTPS, nama/jabatan penandatangan, logo, dan tanda tangan boleh dibiarkan kosong. URL publik tidak wajib diisi untuk menyimpan pengaturan berstatus menunggu. Jangan mengunggah logo atau tanda tangan sementara yang belum disetujui. Status **Disahkan** hanya dapat dipilih setelah nama, alamat, URL HTTPS resmi, nama dan jabatan pejabat, logo, serta tanda tangan resmi tersedia. URL publik harus HTTPS dan tidak boleh memuat kredensial, query, atau fragmen.
+
 ## 2. Peran pengguna
 
 | Peran | Tanggung jawab utama |
