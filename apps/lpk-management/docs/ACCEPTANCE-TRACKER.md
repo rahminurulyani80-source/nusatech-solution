@@ -1,5 +1,12 @@
 # LPK Management — Acceptance Tracker
 
+## Ongoing implementation — privacy and retention documentation (2026-12-06)
+
+- [x] Added `docs/PRIVACY-RETENTION.md` with proposed data categories, draft retention periods, data-subject request workflow, controlled deletion, legal hold and institutional approval fields.
+- [x] Linked the draft policy from the README and Indonesian user manual.
+- [ ] Retention values remain proposals only; no automated deletion job or production retention policy is activated. Institutional/legal review and approval remain required.
+- [ ] No tests were run for this documentation-only change, consistent with the owner's instruction to defer testing until implementation is complete.
+
 ## Ongoing implementation — operational reporting (2026-12-06)
 
 - [x] Added an administrator-only operational report workspace with date-range selection and summaries for participant status, attendance, completed exam attempts, average score, pass count/rate, instructor session workload and certificate status.
