@@ -1,3 +1,9 @@
+## Unified CSV formula-injection hardening — 2026-12-07
+
+- [x] Centralized CSV cell escaping in `csvCell` and applied it to certificate, attendance, alumni and operational exports.
+- [x] All four exports now neutralize spreadsheet formula prefixes after leading whitespace and ASCII control characters, including NUL and tabs, while retaining quote escaping.
+- [ ] Consolidated acceptance must exercise each exporter with whitespace/control-prefix formula payloads, ordinary text, quotes, commas and Unicode, and verify role/date boundaries. No tests run during implementation.
+
 ## Private backup/restore correctness fixes — 2026-12-07
 
 - [x] Validate the original private source trees for symlinks and unsupported filesystem entries before copying; staged-tree validation remains in place to detect changes during backup preparation.
