@@ -350,3 +350,10 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Public applicant submission now has a concurrency regression: two simultaneous requests using the same verified email-and-phone token must produce exactly one HTTP 201 and one HTTP 403; a subsequent replay is also denied. This validates the SQLite `BEGIN IMMEDIATE` single-use token transaction under competing requests.
 - [x] LPK Management CI run [#47612539401](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47612539401) on commit `c6f3a5f265b9ecf93ea8df96da5475186dd40edd`: SUCCESS. Dependency installation, server/admin-bootstrap syntax checks, and `npm run test:lpk` passed; **19 tests passed / 0 failed / 0 skipped**.
 - [ ] This targeted test does not close real OTP provider delivery, public portal browser E2E, privacy/retention acceptance or the full authorization matrix. All existing release gates remain open until independently evidenced.
+
+
+## Finance-only privilege flag lifecycle — 2026-12-06
+
+- [x] Added a regression using an already-authenticated Finance Officer session: removing `finance_only` immediately grants the underlying admin role's dashboard permission; restoring `finance_only` immediately removes that permission while preserving access to invoices.
+- [x] LPK Management CI push run [#47615753285](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47615753285) on exact test commit `04981cf3e473e9bf9f8ec3f2c3f518fc117556e3`: **SUCCESS**. Dependency installation, server/bootstrap syntax checks and `npm run test:lpk` passed; captured output confirms **19 tests passed, 0 failed, 0 skipped**.
+- [ ] This closes only the Finance Officer flag-transition regression. Full role × object × action authorization, browser E2E, real OTP/ClamAV host acceptance, privacy/retention, clean-host restore and institution approval remain open.
