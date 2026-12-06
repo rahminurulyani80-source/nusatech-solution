@@ -17,7 +17,7 @@ if(manifest.format!=='nusatech-lpk-private-files-v1'||!Array.isArray(manifest.fi
 const seen=new Set(),actual=new Set();
 for(const name of ['private-assets','private-documents'])walkTree(source,join(source,name),actual);
 for(const item of manifest.files){
- if(!item||typeof item.path!=='string'||item.path.includes('\\\\')||item.path.startsWith('/')||item.path.split('/').some(part=>!part||part==='.'||part==='..')||!['private-assets','private-documents'].includes(item.path.split('/')[0]))fail('Unsafe path in backup manifest.');
+ if(!item||typeof item.path!=='string'||item.path.includes(String.fromCharCode(92))||item.path.startsWith('/')||item.path.split('/').some(part=>!part||part==='.'||part==='..')||!['private-assets','private-documents'].includes(item.path.split('/')[0]))fail('Unsafe path in backup manifest.');
  if(seen.has(item.path))fail('Duplicate path in backup manifest: '+item.path);seen.add(item.path);
  if(!Number.isSafeInteger(item.size)||item.size<0||typeof item.sha256!=='string'||!/^[a-f0-9]{64}$/.test(item.sha256))fail('Invalid file metadata in backup manifest: '+item.path);
  const current=join(source,...item.path.split('/'));let meta;try{meta=lstatSync(current);}catch{fail('Backup file missing: '+item.path);}
@@ -31,7 +31,7 @@ mkdirSync(data,{recursive:true,mode:0o700});
 for(const path of [stage,safety]){try{lstatSync(path);fail('Restore staging or safety-copy destination already exists; refusing to overwrite.');}catch(error){if(error?.code!=='ENOENT')throw error;}}
 const names=['private-assets','private-documents'];
 function copyVerifiedTree(from,to){mkdirSync(to,{recursive:true,mode:0o700});for(const name of readdirSync(from)){const src=join(from,name),dst=join(to,name),meta=lstatSync(src);if(meta.isSymbolicLink())throw Error('Symbolic link found while copying: '+src);if(meta.isDirectory())copyVerifiedTree(src,dst);else if(meta.isFile()){mkdirSync(dirname(dst),{recursive:true,mode:0o700});copyFileSync(src,dst);}else throw Error('Unsupported filesystem entry: '+src);}}
-function assertSafeLiveTree(path){let meta;try{meta=lstatSync(path);}catch(error){if(error?.code==='ENOENT')return;if(error?.code==='ENOENT')return;throw error;}if(meta.isSymbolicLink()||!meta.isDirectory())throw Error('Live directory must be a real directory: '+path);for(const name of readdirSync(path)){const child=join(path,name),entry=lstatSync(child);if(entry.isSymbolicLink())throw Error('Live private tree contains a symbolic link: '+child);if(entry.isDirectory())assertSafeLiveTree(child);else if(!entry.isFile())throw Error('Live private tree contains unsupported entry: '+child);}}
+function assertSafeLiveTree(path){let meta;try{meta=lstatSync(path);}catch(error){if(error?.code==='ENOENT')return;throw error;}if(meta.isSymbolicLink()||!meta.isDirectory())throw Error('Live directory must be a real directory: '+path);for(const name of readdirSync(path)){const child=join(path,name),entry=lstatSync(child);if(entry.isSymbolicLink())throw Error('Live private tree contains a symbolic link: '+child);if(entry.isDirectory())assertSafeLiveTree(child);else if(!entry.isFile())throw Error('Live private tree contains unsupported entry: '+child);}}
 try{
  mkdirSync(stage,{recursive:true,mode:0o700});mkdirSync(safety,{recursive:true,mode:0o700});
  for(const name of names){const current=join(data,name);assertSafeLiveTree(current);copyVerifiedTree(join(source,name),join(stage,name));if(existsSync(current))copyVerifiedTree(current,join(safety,name));}
