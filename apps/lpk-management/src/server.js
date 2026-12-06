@@ -244,6 +244,19 @@ const server=http.createServer(async(req,res)=>{try{
    audit(u,'UPDATE','question',questionId);db.exec('COMMIT');return send(res,200,{ok:true,id:questionId,questionType:type});
   }catch(err){db.exec('ROLLBACK');throw err;}
  }
+ const ec=url.pathname.match(/^\\/api\\/exams\\/(\\d+)\\/clone$/);
+ if(req.method==='POST'&&ec){
+  if(!admin(u))return send(res,403,{error:'Forbidden'});
+  const sourceId=Number(ec[1]);db.exec('BEGIN IMMEDIATE');
+  try{
+   const source=db.prepare('SELECT * FROM exams WHERE id=?').get(sourceId);
+   if(!source){db.exec('ROLLBACK');return send(res,404,{error:'Ujian tidak ditemukan'});}
+   const created=db.prepare("INSERT INTO exams(program_id,title,duration_minutes,passing_score,max_attempts,retake_delay_minutes) VALUES(?,?,?,?,?,?)").run(source.program_id,String(source.title)+' (Revisi)',source.duration_minutes,source.passing_score,source.max_attempts,source.retake_delay_minutes);
+   const newId=Number(created.lastInsertRowid);
+   db.prepare('INSERT INTO questions(exam_id,prompt,option_a,option_b,option_c,option_d,correct_option,points,position,question_type) SELECT ?,prompt,option_a,option_b,option_c,option_d,correct_option,points,position,question_type FROM questions WHERE exam_id=?').run(newId,sourceId);
+   audit(u,'CLONE_EXAM_VERSION','exam',newId);db.exec('COMMIT');return send(res,201,{id:newId,sourceExamId:sourceId,title:String(source.title)+' (Revisi)'});
+  }catch(err){db.exec('ROLLBACK');throw err;}
+ }
  const qi=url.pathname.match(/^\/api\/exams\/(\d+)\/questions\/import$/);
  if(req.method==='POST'&&qi){if(!admin(u))return send(res,403,{error:'Forbidden'});const b=await body(req),exam=db.prepare('SELECT id,published FROM exams WHERE id=?').get(Number(qi[1]));if(!exam)return send(res,404,{error:'Ujian tidak ditemukan'});if(exam.published)return send(res,409,{error:'Bank soal ujian yang dipublikasikan terkunci'});if(!Array.isArray(b.questions)||b.questions.length<1||b.questions.length>200)return send(res,400,{error:'Impor harus berisi 1–200 soal'});const prepared=[];for(let i=0;i<b.questions.length;i++){const q=b.questions[i]||{},type=q.questionType||'mcq',points=Number(q.points??1),position=q.position===undefined?i:Number(q.position);if(typeof q.prompt!=='string'||!q.prompt.trim()||q.prompt.length>10000||!['mcq','essay'].includes(type)||!Number.isFinite(points)||points<=0||points>1000||!Number.isSafeInteger(position)||position<0||position>100000)return send(res,400,{error:'Soal nomor '+(i+1)+' tidak valid'});if(type==='mcq'&&(!['A','B','C','D'].includes(q.correctOption)||['optionA','optionB','optionC','optionD'].some(k=>typeof q[k]!=='string'||!q[k].trim()||q[k].length>5000)))return send(res,400,{error:'Soal pilihan ganda nomor '+(i+1)+' wajib memiliki opsi A-D dan kunci jawaban valid'});prepared.push({prompt:q.prompt.trim(),type,points,position,options:type==='mcq'?[q.optionA.trim(),q.optionB.trim(),q.optionC.trim(),q.optionD.trim(),q.correctOption]:['','','','','A']});}const insert=db.prepare('INSERT INTO questions(exam_id,prompt,option_a,option_b,option_c,option_d,correct_option,points,position,question_type) VALUES(?,?,?,?,?,?,?,?,?,?)');const ids=[];db.exec('BEGIN IMMEDIATE');try{const current=db.prepare('SELECT published FROM exams WHERE id=?').get(Number(qi[1]));if(!current||current.published){db.exec('ROLLBACK');return send(res,409,{error:'Bank soal ujian telah dikunci'});}for(const q of prepared){const r=insert.run(Number(qi[1]),q.prompt,...q.options,q.points,q.position,q.type);ids.push(Number(r.lastInsertRowid));}audit(u,'IMPORT_QUESTIONS','exam',Number(qi[1]));db.exec('COMMIT');}catch(err){db.exec('ROLLBACK');throw err;}return send(res,201,{imported:ids.length,questionIds:ids});}
  const qe=url.pathname.match(/^\/api\/exams\/(\d+)\/questions\/export$/);
