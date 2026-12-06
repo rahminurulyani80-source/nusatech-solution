@@ -1,3 +1,10 @@
+## CI failure root-cause corrections — implementation update (2026-12-07)
+
+- [x] Corrected JavaScript regex escaping in participant email validation; ordinary valid email addresses are no longer rejected because the whitespace escape was interpreted as a literal backslash sequence.
+- [x] Corrected CSV formula-prefix detection so whitespace and ASCII control-character escapes are interpreted by the regex, restoring the intended neutralization behavior.
+- [x] Repaired the literal newline separator between `pathExists` and `assertSafeLiveTree` in `scripts/restore-private-files.mjs`, which previously caused a JavaScript syntax error during private-file restore.
+- [ ] Execute these fixes in the single consolidated acceptance/CI pass after implementation is complete. No test was run in this implementation step.
+
 ## CI failure corrections — implementation update (2026-12-07)
 
 - [x] Repaired accidental literal newline escape sequences in `scripts/backup-private-files.mjs` that prevented Node.js from parsing the private-file backup utility.
