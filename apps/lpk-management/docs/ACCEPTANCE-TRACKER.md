@@ -554,3 +554,10 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Optional email is format-checked; participant status is restricted to the schema's supported lifecycle values; optional program IDs must reference an existing program.
 - [x] Invalid participant payloads return HTTP 400 before insertion; duplicate registration numbers remain protected by the database unique constraint.
 - [ ] Consolidated acceptance should cover valid no-program registration, valid program assignment, invalid email/status/program, overlong fields, and duplicate registration number. No separate test run was started, per the owner's instruction to finish implementation before consolidated testing.
+
+
+## Assignment creation validation — 2026-12-06
+
+- [x] Assignment max score now defaults to 100 only when omitted; an explicitly submitted zero is rejected rather than silently replaced.
+- [x] Assignment title and instructions now have explicit length limits before insert, alongside the existing cohort, deadline and positive score checks.
+- [ ] Consolidated acceptance should cover omitted/default score, explicit zero/negative/over-limit score, long title/instructions and invalid cohort/date. No separate test run was started, per the owner's instruction to finish implementation before consolidated testing.
