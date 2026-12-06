@@ -115,7 +115,7 @@ Laporan operasional menampilkan hasil per program (termasuk program tanpa pesert
 
 1. Catat tindak lanjut lulusan dengan tanggal dan status pekerjaan/studi.
 2. Gunakan laporan alumni, operasional, dan keuangan sesuai hak akses.
-3. Buka menu **Audit Log** sebagai Super Admin atau Admin LPK untuk melihat maksimal 200 aktivitas terbaru; pilih **Muat ulang audit log** untuk memperbarui daftar. Akses API tetap dibatasi di sisi server.
+3. Buka menu **Audit Aktivitas** sebagai Super Admin atau Admin LPK. Riwayat ditampilkan 50 aktivitas per halaman, diurutkan dari yang terbaru. Gunakan pencarian untuk memfilter tindakan, objek, detail, atau nama pengguna; tombol Sebelumnya/Berikutnya untuk berpindah halaman; dan Muat ulang untuk kembali ke halaman pertama dengan kata kunci yang sedang digunakan. Akses API dan hasil pencarian tetap dibatasi di sisi server.
 
 ### 3.10 Laporan operasional
 1. Buka menu **Laporan** menggunakan akun Super Admin atau Admin LPK.
