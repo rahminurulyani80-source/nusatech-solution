@@ -56,9 +56,11 @@ unset LPK_ADMIN_PASSWORD
 npm run test:lpk
 npm run backup:lpk-db
 npm run restore:lpk-db -- /secure/backups/lpk.sqlite
+npm run backup:lpk-private-files
+npm run restore:lpk-private-files -- /secure/backups/lpk/private-files-backup
 ```
 
-Stop the service before backup or restore. Keep backups outside Git and restrict filesystem access. Restore validation and automated backup/restore tests are included; a clean-clone installation and independent operational restore drill remain release gates.
+Stop the service before backup or restore. SQLite and uploaded private files are backed up separately: the private-file backup includes institution assets, admission documents and practical evidence with SHA-256 verification. Keep matching database and file backups from the same maintenance window together, outside Git and access-controlled. The two restores are separate operations, not one atomic transaction. A clean-clone installation and independent operational restore drill remain release gates.
 
 ## Remaining production acceptance gates — NOT DONE
 
