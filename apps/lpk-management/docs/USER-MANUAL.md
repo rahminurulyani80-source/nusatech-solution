@@ -123,6 +123,10 @@ Lihat [LOCAL-INSTALLATION.md](./LOCAL-INSTALLATION.md) untuk prasyarat, menjalan
 - Tetapkan kebijakan retensi/penghapusan, kontak privasi, dan proses permintaan subjek data sebelum produksi.
 - Jangan membuka server lokal langsung ke internet. Produksi memerlukan HTTPS, reverse proxy, secret management, monitoring, dan runbook.
 
-## 7. Batas status saat ini
+## 7. Retensi dan permintaan data
+
+Ikuti [draf kebijakan retensi dan penghapusan](./PRIVACY-RETENTION.md) sebagai bahan persetujuan institusi. Jadwal di dalamnya masih usulan dan belum aktif sebagai penghapusan otomatis. Sebelum produksi, institusi harus menetapkan masa retensi final, kontak privasi, proses verifikasi permintaan subjek data, legal hold, persetujuan dua petugas, serta prosedur penghapusan file privat dan siklus backup. Jangan menghapus rekam akademik, transaksi, atau bukti yang masih wajib dipertahankan.
+
+## 8. Batas status saat ini
 
 Aplikasi masih **IN PROGRESS — NOT PRODUCTION-READY**. CI yang berhasil hanya membuktikan pemeriksaan otomatis yang dijalankan pada commit tersebut. Sebelum produksi tetap wajib dilakukan uji browser end-to-end, uji provider OTP nyata, uji antivirus pada host target, tinjauan keamanan/privasi/aksesibilitas, simulasi restore independen, serta persetujuan resmi institusi. Ikuti [RELEASE-ACCEPTANCE-PLAN.md](./RELEASE-ACCEPTANCE-PLAN.md) dan [AUTHORIZATION-MATRIX.md](./AUTHORIZATION-MATRIX.md).
