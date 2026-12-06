@@ -357,7 +357,7 @@ const server=http.createServer(async(req,res)=>{try{
  if(req.method==='GET'&&url.pathname==='/api/reports/certificates.csv'){
   if(!admin(u))return send(res,403,{error:'Ekspor register sertifikat hanya untuk administrator'});
   const from=String(url.searchParams.get('from')||''),to=String(url.searchParams.get('to')||'');
-  const validDate=v=>/^\\d{4}-\\d{2}-\\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
+  const validDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
   if(!validDate(from)||!validDate(to)||from>to)return send(res,400,{error:'Rentang tanggal penerbitan sertifikat tidak valid'});
   const records=db.prepare("SELECT c.certificate_no,p.registration_no,p.name participant_name,pr.name program_name,c.issued_at,c.expires_on,c.status,CASE WHEN c.status='valid' AND (c.expires_on IS NULL OR date(c.expires_on)>=date('now')) THEN 'valid' ELSE 'not_valid' END verification_status FROM certificates c JOIN participants p ON p.id=c.participant_id LEFT JOIN programs pr ON pr.id=c.program_id WHERE date(c.issued_at) BETWEEN ? AND ? ORDER BY c.issued_at DESC,c.id DESC").all(from,to);
   const cell=value=>{let v=String(value??'');if(/^[\\s\\u0000-\\u001f]*[=+@-]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';};
@@ -626,7 +626,7 @@ const server=http.createServer(async(req,res)=>{try{
  if(req.method==='GET'&&url.pathname==='/api/reports/alumni.csv'){
   if(!admin(u))return send(res,403,{error:'Forbidden'});
   const from=String(url.searchParams.get('from')||''),to=String(url.searchParams.get('to')||'');
-  const validDate=v=>/^\\d{4}-\\d{2}-\\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
+  const validDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
   if(!validDate(from)||!validDate(to)||from>to)return send(res,400,{error:'Rentang tanggal alumni tidak valid'});
   const rows=[['Kategori','Indikator','Jumlah']];
   const followups=db.prepare('SELECT COUNT(*) n FROM alumni_followups WHERE followup_date BETWEEN ? AND ?').get(from,to).n;
@@ -656,7 +656,7 @@ const server=http.createServer(async(req,res)=>{try{
  if(req.method==='GET'&&url.pathname==='/api/reports/operations.csv'){
   if(!admin(u))return send(res,403,{error:'Forbidden'});
   const from=String(url.searchParams.get('from')||''),to=String(url.searchParams.get('to')||'');
-  const validDate=v=>{if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(v))return false;const d=new Date(v+'T00:00:00Z');return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===v;};
+  const validDate=v=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const d=new Date(v+'T00:00:00Z');return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===v;};
   if(!validDate(from)||!validDate(to)||from>to)return send(res,400,{error:'Rentang tanggal laporan tidak valid'});
   const participantStatuses=db.prepare('SELECT status,COUNT(*) count FROM participants GROUP BY status ORDER BY status').all();
   const attendanceStatuses=db.prepare('SELECT status,COUNT(*) count FROM attendance WHERE class_date BETWEEN ? AND ? GROUP BY status ORDER BY status').all(from,to);
