@@ -398,9 +398,9 @@ const server=http.createServer(async(req,res)=>{try{
  }
  if(req.method==='POST'&&url.pathname==='/api/assignments'){
   if(!admin(u)&&u.role!=='instructor')return send(res,403,{error:'Forbidden'});
-  const b=await body(req),cohortId=Number(b.cohortId),title=String(b.title||'').trim(),instructions=String(b.instructions||'').trim(),dueDate=String(b.dueDate||''),maxScore=Number(b.maxScore||100);
+  const b=await body(req),cohortId=Number(b.cohortId),title=String(b.title||'').trim(),instructions=String(b.instructions||'').trim(),dueDate=String(b.dueDate||''),maxScore=b.maxScore===undefined||b.maxScore===''?100:Number(b.maxScore);
   const dueDateObject=new Date(dueDate+'T00:00:00Z');const valid=/^\d{4}-\d{2}-\d{2}$/.test(dueDate)&&!Number.isNaN(dueDateObject.getTime())&&dueDateObject.toISOString().slice(0,10)===dueDate;
-  if(!cohortId||!db.prepare('SELECT id FROM cohorts WHERE id=?').get(cohortId)||!title||!instructions||!valid||!Number.isFinite(maxScore)||maxScore<=0||maxScore>10000)return send(res,400,{error:'Kelas, judul, instruksi, tenggat dan nilai maksimal wajib valid'});
+  if(!cohortId||!db.prepare('SELECT id FROM cohorts WHERE id=?').get(cohortId)||!title||title.length>200||!instructions||instructions.length>20000||!valid||!Number.isFinite(maxScore)||maxScore<=0||maxScore>10000)return send(res,400,{error:'Kelas, judul, instruksi, tenggat dan nilai maksimal wajib valid'});
   if(u.role==='instructor'&&!db.prepare('SELECT id FROM training_sessions WHERE cohort_id=? AND instructor_user_id=?').get(cohortId,u.user_id))return send(res,403,{error:'Instruktur hanya dapat membuat tugas pada kelas yang ditugaskan'});
   const r=db.prepare('INSERT INTO assignments(cohort_id,title,instructions,due_date,max_score,created_by) VALUES(?,?,?,?,?,?)').run(cohortId,title,instructions,dueDate,maxScore,u.user_id);audit(u,'CREATE','assignment',r.lastInsertRowid);return send(res,201,{id:Number(r.lastInsertRowid)});
  }
