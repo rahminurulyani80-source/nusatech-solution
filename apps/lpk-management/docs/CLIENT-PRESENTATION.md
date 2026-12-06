@@ -43,8 +43,11 @@ Tujuan: membantu lembaga pelatihan mengelola proses dari pendaftaran sampai alum
 - Unit kompetensi dan rubrik berbobot.
 - Penugasan asesor berdasarkan kelas.
 - Jadwal asesmen per peserta.
-- Unggah bukti praktik dengan penyimpanan privat dan pemeriksaan tipe berkas.
-- Hasil kompeten/belum kompeten dan umpan balik asesor.
+- Unggah bukti praktik PDF, PNG, atau JPEG maksimal 512 KiB per file.
+- Penyimpanan bukti bersifat privat; berkas harus lolos pemindaian antivirus. Jika scanner tidak tersedia/gagal, unggahan ditolak.
+- Peserta hanya mengakses bukti asesmennya sendiri; asesor hanya bukti pada asesmen yang ditugaskan; unduhan tercatat pada audit log.
+- Rubrik berbobot dinilai per kriteria; hasil kompeten/belum kompeten dan umpan balik asesor.
+- Setelah asesmen dinilai, hasil terkunci dari penilaian ulang biasa dan bukti baru tidak dapat ditambahkan.
 
 ## Slide 7 — Keuangan dan sertifikat
 - Tagihan peserta, pembayaran penuh/bertahap, dan saldo berjalan.
@@ -78,7 +81,7 @@ Ketersediaan dan format laporan harus diverifikasi terhadap kebutuhan lembaga sa
 2. Buat program, kelas, sesi, dan peserta sintetis.
 3. Tunjukkan pengisian kehadiran oleh instruktur yang ditugaskan.
 4. Buat ujian contoh, publikasikan, kerjakan, lalu tinjau nilai MCQ dan antrean esai.
-5. Tunjukkan rubrik, penugasan asesor, dan bukti praktik sintetis.
+5. Tunjukkan rubrik, penugasan asesor, dan bukti praktik sintetis (maksimal 512 KiB) termasuk penolakan saat pemindaian antivirus tidak tersedia; jangan unggah dokumen peserta nyata.
 6. Catat tagihan dan pembayaran contoh dengan akun keuangan.
 7. Tunjukkan sertifikat demo dan status verifikasi tanpa identitas resmi lembaga.
 8. Tunjukkan laporan dan audit log yang sesuai hak akses.
