@@ -398,3 +398,11 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Added frontend smoke coverage for the refund and void controls, their API bindings, persistent refund ledger, audit events and server-side void guard.
 - [x] LPK Management CI push run [#47626080963](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47626080963) on exact commit `33ae0bdd54fb124f5b62895c58451356cd82ce4d`: **SUCCESS**; Node syntax checks and `npm run test:lpk` passed; **20 tests passed, 0 failed, 0 skipped**.
 - [ ] The verified scope is the finance refund/void workflow and its targeted controls, not full LPK release acceptance. External OTP/email provider, real ClamAV host, full authorization/IDOR matrix, applicant-to-certificate browser E2E, clean-host restore drill, production infrastructure and formal institution identity approval remain outstanding.
+
+## Versioned refund schema and finance operating instructions — 2026-12-06
+
+- [x] Moved the refund ledger schema into additive migration `migrations/002_payment_refunds.sql`; existing installations apply it idempotently at server startup after the base schema.
+- [x] Added regression assertions for the migration table, payment foreign key, positive-amount constraint and server migration loading.
+- [x] Updated the administrator user manual with refund entry, mandatory reason/date, refundable-balance limit, zero-net invoice void rule and net reconciliation behavior.
+- [x] LPK Management CI push run [#47626292235](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47626292235) on exact code/test commit `21bb8d166c5a5f69774bf7c552c880b3eb8dc6a0`: **SUCCESS**; server/bootstrap syntax checks and `npm run test:lpk` passed; **20 tests passed, 0 failed, 0 skipped**.
+- [ ] This verifies the additive migration and finance workflow only. All other release gates in this tracker remain in force.
