@@ -47,9 +47,11 @@ Tujuan: membantu lembaga pelatihan mengelola proses dari pendaftaran sampai alum
 - Hasil kompeten/belum kompeten dan umpan balik asesor.
 
 ## Slide 7 — Keuangan dan sertifikat
-- Tagihan peserta dan pembayaran penuh atau bertahap.
+- Tagihan peserta, pembayaran penuh/bertahap, dan saldo berjalan.
 - Diskon/beasiswa dengan alasan wajib.
-- Kuitansi dan rekonsiliasi pembayaran.
+- Refund parsial/penuh dengan batas nominal, tanggal dan alasan wajib serta jejak audit.
+- Pembatalan tagihan hanya setelah saldo pembayaran bersih nol; tagihan batal dikeluarkan dari piutang aktif.
+- Riwayat penerimaan dan refund, kuitansi, serta rekonsiliasi penerimaan bersih berdasarkan tanggal transaksi.
 - Penerbitan, pencetakan, verifikasi publik, masa berlaku, dan pencabutan sertifikat.
 - Akses petugas keuangan dibatasi pada fungsi keuangan dan referensi peserta minimum.
 
