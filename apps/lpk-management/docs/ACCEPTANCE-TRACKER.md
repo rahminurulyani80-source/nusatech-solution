@@ -1,3 +1,10 @@
+## Reusable question-bank export/import workflow — 2026-12-06
+
+- [x] Updated the administrator import form to accept both a plain JSON question array and the application's own `nusatech-lpk-question-bank-v1` export object.
+- [x] The UI extracts the `questions` array from a recognized export, validates the 1–200 item limit before submission, and retains server-side validation and admin-only draft restrictions.
+- [x] Updated the Indonesian user manual to explain direct reuse of an exported bank in another unpublished exam.
+- [ ] Consolidated acceptance must verify export → import round trip, malformed/unknown format rejection, 0 and 201 question rejection, invalid MCQ/essay fields, published-exam denial, participant/finance denial, atomic rollback, and answer-key confidentiality. No separate tests were run per the owner's instruction to defer testing until implementation is complete.
+
 ## Client presentation alignment — practical evidence controls — 2026-12-06
 
 - [x] Updated slide 6 and the demonstration script to accurately state the PDF/PNG/JPEG 512 KiB limit, private storage, fail-closed antivirus scanning, role-scoped evidence access, download audit, and post-assessment lock.
