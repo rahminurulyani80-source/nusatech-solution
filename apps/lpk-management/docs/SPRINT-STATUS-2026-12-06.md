@@ -5,6 +5,14 @@
 **Primary PR:** #6 — keep OPEN, Draft and unmerged.  
 **Deployment:** no cloud deployment; use synthetic data and loopback-only development.
 
+## Session rescheduling and cancellation implementation
+
+- [x] Added administrator-only session update and delete endpoints.
+- [x] Session updates validate date/time and active instructors, reject cohort/instructor overlap atomically, and write audit events.
+- [x] Added schedule editor controls in the class/schedule workspace.
+- [x] Cancellation is blocked when attendance records exist, protecting attendance history.
+- [ ] Awaiting the GitHub CI run for this implementation; no manual testing performed in this development slice.
+
 ## Implementation continued — question-bank editing and version revisions
 
 - [x] Added guarded administrator question editing for unpublished exams. The API validates content, checks exam/question ownership, serializes edits, records audit events and rejects edits after publication or once exam attempts exist.
