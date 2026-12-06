@@ -76,11 +76,14 @@ Akses dibatasi di sisi server. Menyembunyikan menu pada browser bukan pengganti 
 
 ### 3.6 Asesmen kompetensi praktik
 1. Admin membuat unit kompetensi dan kriteria rubrik beserta bobot.
-2. Admin menugaskan asesor ke kelas.
-3. Admin menjadwalkan peserta, unit kompetensi, asesor, dan tanggal asesmen.
-4. Peserta dapat mengunggah bukti praktik sebelum asesmen dinilai.
-5. Asesor memeriksa bukti, mengisi nilai rubrik dan hasil kompeten/belum kompeten.
-6. Admin meninjau hasil dan bukti sesuai prosedur moderasi lembaga.
+2. Admin menugaskan asesor ke kelas yang sesuai dengan program peserta.
+3. Admin menjadwalkan peserta yang sudah terdaftar di kelas, unit kompetensi program tersebut, asesor yang ditugaskan, dan tanggal asesmen.
+4. Peserta membuka asesmen miliknya dan mengunggah bukti praktik sebelum asesmen dinilai. Format yang diterima adalah PDF, PNG, atau JPEG dengan ukuran maksimum 512 KiB per file. Nama file disimpan sebagai metadata; berkas ditempatkan di penyimpanan privat.
+5. Berkas harus lolos pemindaian antivirus sebelum dapat diakses. Jika antivirus tidak tersedia atau pemindaian gagal, unggahan ditolak; jangan menganggap bukti sudah tersimpan hanya karena file dipilih pada browser.
+6. Peserta hanya dapat melihat bukti pada asesmennya sendiri. Asesor hanya dapat melihat bukti untuk asesmen yang ditugaskan kepadanya, dan administrator dapat meninjau sesuai kewenangan. Unduhan dicatat pada audit log.
+7. Asesor memeriksa bukti, mengisi setiap kriteria rubrik tepat satu kali dengan nilai tidak melebihi bobot maksimal, lalu menetapkan hasil kompeten/belum kompeten dan umpan balik.
+8. Setelah asesmen dinilai, hasil tidak dapat ditimpa melalui alur penilaian biasa dan bukti baru tidak dapat ditambahkan. Koreksi harus mengikuti prosedur resmi lembaga dan dicatat terpisah.
+9. Admin meninjau hasil dan bukti sesuai prosedur moderasi lembaga. Gunakan hanya data sintetis selama pengembangan; bukti peserta nyata hanya boleh diproses setelah penyimpanan privat, antivirus host, kebijakan retensi, dan persetujuan institusi siap.
 
 ### 3.7 Keuangan
 1. Buat tagihan untuk peserta dan periksa subtotal, diskon/beasiswa, alasan diskon, serta tanggal jatuh tempo.
