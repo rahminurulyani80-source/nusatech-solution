@@ -445,7 +445,7 @@ const server=http.createServer(async(req,res)=>{try{
     COALESCE((SELECT SUM(pm.amount-COALESCE((SELECT SUM(rf.amount) FROM payment_refunds rf WHERE rf.payment_id=pm.id),0)) FROM payments pm WHERE pm.invoice_id=i.id),0) paid_amount,
     COALESCE((SELECT SUM(pm.amount-COALESCE((SELECT SUM(rf.amount) FROM payment_refunds rf WHERE rf.payment_id=pm.id),0)) FROM payments pm WHERE pm.invoice_id=i.id AND pm.payment_date BETWEEN ? AND ?),0) period_received
     FROM invoices i JOIN participants p ON p.id=i.participant_id
-    WHERE date(i.created_at) BETWEEN ? AND ? ORDER BY i.due_date,i.invoice_no`;
+    WHERE date(i.created_at) BETWEEN ? AND ? AND i.status<>'cancelled' ORDER BY i.due_date,i.invoice_no`;
   const rows=db.prepare(sql).all(from,to,from,to);
   const paymentSummary=db.prepare('SELECT COUNT(*) payment_count,COALESCE(SUM(pm.amount-COALESCE((SELECT SUM(rf.amount) FROM payment_refunds rf WHERE rf.payment_id=pm.id),0)),0) received_amount FROM payments pm WHERE pm.payment_date BETWEEN ? AND ?').get(from,to);
   const summary={invoice_count:rows.length,invoiced_amount:rows.reduce((n,x)=>n+x.amount,0),received_amount:paymentSummary.received_amount,payment_count:paymentSummary.payment_count,outstanding_amount:rows.reduce((n,x)=>n+x.amount-x.paid_amount,0),overdue_count:rows.filter(x=>x.amount>x.paid_amount&&x.due_date<to).length,overdue_amount:rows.filter(x=>x.amount>x.paid_amount&&x.due_date<to).reduce((n,x)=>n+x.amount-x.paid_amount,0)};
