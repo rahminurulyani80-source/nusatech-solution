@@ -9,6 +9,7 @@
 
 - [x] Added guarded administrator question editing for unpublished exams. The API validates content, checks exam/question ownership, serializes edits, records audit events and rejects edits after publication or once exam attempts exist.
 - [x] Added an exam workspace editor to select and update question text, type, MCQ options/answer key, points and order.
+- [x] Added the additive exam-revision lineage migration and extended backup/restore test fixtures to retain source/revision relationships; tests remain deferred and have not been executed.
 - [x] Added a published-exam revision workflow: clone the source exam and question bank into a new draft, preserving the original exam and participant attempt history.
 - [x] Updated README, Indonesian user manual and acceptance tracker.
 - [x] Added atomic schedule conflict prevention: a session cannot overlap another session for the same cohort or assigned instructor; conflict detection and insert are serialized in SQLite.
