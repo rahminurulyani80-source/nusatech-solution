@@ -38,7 +38,7 @@ npm run backup:lpk-db
 npm run backup:lpk-db -- /secure/backups/lpk.sqlite
 npm run restore:lpk-db -- /secure/backups/lpk.sqlite
 ```
-Restore verifies SQLite integrity and foreign-key integrity before replacing the database. If a database exists, a pre-restore safety copy is retained beside it.
+Backup creates a consistent SQLite snapshot (including committed WAL data), verifies integrity and foreign keys, and atomically publishes the completed file. A per-destination lock prevents concurrent writers; an existing backup is never overwritten. If a backup process is interrupted, it may leave a `.lock` file. Before removing a stale lock, verify that no backup process is still running and that the matching `.tmp-*` staging file is not in use. Restore verifies SQLite integrity and foreign-key integrity before replacing the database. If a database exists, a pre-restore safety copy is retained beside it.
 
 ## Security boundary
 - Keep listener bound to loopback. Do not expose port 8789 directly to the internet.
