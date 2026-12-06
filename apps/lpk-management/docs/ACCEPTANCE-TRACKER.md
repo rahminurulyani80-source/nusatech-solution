@@ -1,3 +1,10 @@
+## Audit log pagination — implementation update (2026-12-07)
+
+- [x] Replaced the fixed latest-200 audit response with server-side pagination (50 records per page), total count, page metadata and previous/next flags.
+- [x] Added validation for invalid page numbers and kept the endpoint administrator-only.
+- [x] Added previous/next controls, current-page/total activity summary and refresh-to-first-page behavior in the Audit Log workspace.
+- [ ] Include pagination boundaries, empty log, invalid page input, role denial and stable ordering under new audit inserts in the final consolidated acceptance pass. No tests were run, as requested; testing remains deferred until all implementation is complete.
+
 ## Assessor learning access coverage — 2026-12-07
 
 - [x] Added integration assertions that assessors can read learning materials, assignments, and submissions for their assigned cohort.
