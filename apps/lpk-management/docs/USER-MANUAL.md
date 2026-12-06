@@ -16,7 +16,7 @@ Modul utama:
 - Sertifikat, masa berlaku, verifikasi publik, dan pencabutan.
 - Laporan operasional, alumni, audit, serta pengaturan identitas institusi.
 
-## 2. Peran pengguna
+### Ekspor register sertifikat\nAdministrator dapat membuka tab **Sertifikat**, memilih tanggal awal dan akhir penerbitan, lalu mengunduh **register sertifikat CSV**. Laporan berisi nomor sertifikat, nomor registrasi, nama peserta, program, tanggal terbit, masa berlaku, status penerbitan, dan status verifikasi pada saat ekspor. Akses dibatasi untuk administrator. File mengandung data pribadi dan wajib disimpan di lokasi dengan akses terbatas; jangan mengirimkannya melalui kanal publik.\n\n## 2. Peran pengguna
 
 | Peran | Tanggung jawab utama |
 |---|---|
