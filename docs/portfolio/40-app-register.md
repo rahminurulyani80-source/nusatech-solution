@@ -200,75 +200,15 @@ Roles are coordinated virtual responsibilities, not 20 independent agents/employ
 
 ## Project Manager run — 6 December 2026
 
-The fixed portfolio remains exactly 40 applications. Garment is the sole authorized active application (PROSES); University is PROSES / PAUSED; 38 remain BELUM MULAI; 0/40 DONE.
+The fixed register remains exactly 40 numbered applications. Garment Management is the sole authorized active application (PROSES); University Management is PROSES / PAUSED; 38 applications remain BELUM MULAI; 0/40 DONE.
 
-### Repository inspection
 - Main head inspected: `71843022211bfd343d7ed037045b7c0915861de5`.
-- Open PRs inspected: #4 (Garment test-only correction, OPEN/DRAFT), #6 (LPK, OPEN/DRAFT/out of portfolio), #7 (University pause workflow guard, OPEN and unmerged), and #8 (LPK, OPEN/DRAFT/out of portfolio).
-- Issues #1, #2 and #3 remain OPEN. Issue #2 remains the active Garment acceptance queue; issue #1 tracks install/schema acceptance.
-- The 40-row register was inspected; no application was added, removed or substituted.
-- PR #7 head is `d4dcac678b15e7a97cf783738ed7be4fd3070c99`. Its diff modifies only `.github/workflows/university-ci.yml` and `.github/workflows/university-management.yml`, removes root `package.json` from their path filters, and adds `if: ${{ false }}` job guards. PR #7 remains OPEN/unmerged; therefore this mitigation is not active on main.
+- PR #4 remains OPEN/DRAFT and unmerged. Its green 2 Dec checks are PR-branch evidence only.
+- PR #7 remains OPEN/unmerged at head `d4dcac678b15e7a97cf783738ed7be4fd3070c99`. It changes only the two University workflow files, removes root `package.json` path triggers and adds false job guards. This guard is not active on main.
+- On LPK branch head `b968510e9a632c7f4e260419ed3b45c463001a15`, [University CI 47594023113](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47594023113) SUCCESS executed `npm run test:university`; [University workflow 47594023045](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47594023045) also succeeded. These are unauthorized out-of-sequence workflow runs, not University progress or acceptance evidence. GitHub reads workflow YAML from each PR source branch, so PR #7's branch-only guard does not suppress other branches carrying old workflow definitions.
+- Governance evidence: [PR #7 comment](https://github.com/rahminurulyani80-source/nusatech-solution/pull/7#issuecomment-7449374828), [issue #3 comment](https://github.com/rahminurulyani80-source/nusatech-solution/issues/3#issuecomment-7449375099).
+- Garment source review reconfirmed role catalog GET-only API and read-only Roles UI. Role-definition create/edit, tenant/permission safeguards, audit and negative tests remain outstanding. Node built-in `node:sqlite` remains experimental and requires review.
+- No Garment source/tests were changed; no Garment CI was run in this execution. No local shell commands, installation, owner-machine restore drill, deployment, cloud or infrastructure changes occurred.
+- Existing University and LPK artifacts are preserved and must not be advanced. Repository-wide Actions disablement would require an owner-approved settings change; none was made.
 
-### Critical repeat violation: University tests ran again on the LPK branch
-Inspected the latest Actions runs and the actual job steps for run 47594023113:
-- LPK branch head: `b968510e9a632c7f4e260419ed3b45c463001a15` on `feature/lpk-management-mvp`.
-- [University Management CI 47594023113](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47594023113) completed SUCCESS; inspected job steps confirm `npm run test:university` executed.
-- [University Management 47594023045](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47594023045) also completed SUCCESS on the same LPK head.
-- [LPK CI 47594023122](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47594023122) completed SUCCESS; this is not authorization to continue LPK.
-- Earlier runs on the same branch also show University jobs executed on LPK commits, including 47593739433 and 47593739390.
-
-These are out-of-sequence workflow executions, not authorized University progress and not DONE evidence. The PR #7 guard is branch-scoped: GitHub evaluates workflow YAML from each PR's source branch, so an unrelated PR branch that still contains the old workflow can continue to trigger those jobs. Repository-wide Actions disablement would require a repository settings change and is not performed because owner approval for infrastructure/settings changes has not been granted. Existing University and LPK files/history are preserved. No University or LPK source, tests or docs were edited in this run.
-
-Governance comments were added:
-- [PR #7 comment](https://github.com/rahminurulyani80-source/nusatech-solution/pull/7#issuecomment-7449374828) records why the branch-only guard is insufficient and the exact offending runs.
-- [Issue #3 comment](https://github.com/rahminurulyani80-source/nusatech-solution/issues/3#issuecomment-7449375099) records that the runs are unauthorized and University remains paused.
-
-### Garment inspection and blockers
-- Inspected `apps/garment-management/src/garment-api.js`: role catalog is still a tenant-scoped GET list, with no role-definition create/edit routes identified in the inspected source. Assigning existing roles to users remains distinct from role catalog CRUD.
-- Inspected `apps/garment-management/public/garment/app.js`: the Roles view remains read-only and the Add action is hidden for that tab.
-- Existing user administration includes user/profile/role assignment/password reset/status controls; role definition management is still missing.
-- The local runtime remains based on Node built-in `node:sqlite`, which is experimental and requires production driver review.
-- PR #4 remains OPEN/DRAFT and unmerged. Its 2 Dec green CI (96/96 API/auth, 2/2 local SQLite, 1/1 browser smoke; schema/frontend checks) is PR-branch evidence only, not main evidence. Browser coverage remains a narrow login/navigation/buyer smoke test, not full operational E2E.
-- No new Garment source or tests were changed in this run. No Garment CI was started or newly verified on main.
-
-### Commands and verification performed
-- Queried GitHub REST repository commits, open issues, open pull requests, recent Actions workflow runs, PR #7 changed-file diff, workflow YAML on main and on PR #7's branch, Garment API/frontend source, and package scripts.
-- Retrieved the full job-step record for run 47594023113; confirmed the University test command actually executed.
-- No local shell commands, application test commands, fresh-clone install, owner-machine test, or backup/restore drill were run in this execution.
-
-### 20-role accountability matrix
-These are coordinated virtual responsibilities, not 20 independent agents or employees. Status applies only to this run.
-
-| # | Role | Status | Evidence / accountability |
-|---:|---|---|---|
-| 1 | Project Manager | WORKED | Inspected commits, issues, PRs, workflows and run logs; posted governance evidence to PR #7 and issue #3. |
-| 2 | Product Owner | WAITING | No new owner decision; fixed 40-app scope enforced. |
-| 3 | Business Analyst | WORKED | Confirmed workflow YAML is evaluated from the PR source branch; branch-only guard does not stop other branches. |
-| 4 | Garment Domain Analyst | WAITING | No new garment-domain artifact in this run. |
-| 5 | Retail Domain Analyst | NOT ASSIGNED | Retail is not active. |
-| 6 | Super App Analyst | NOT ASSIGNED | Super App is not active. |
-| 7 | UX Researcher | NOT ASSIGNED | No research task. |
-| 8 | UI/UX Designer | WAITING | No frontend design change. |
-| 9 | Frontend Architect/Developer | WORKED | Inspected role view and confirmed it is read-only; no source edit. |
-| 10 | Backend Architect/Developer | WORKED | Inspected role routes and confirmed role catalog GET-only gap; no source edit. |
-| 11 | Database Engineer | WAITING | No schema or migration change. |
-| 12 | API/Integration Engineer | WORKED | Reviewed role API route surface and package/test entry points. |
-| 13 | Security Engineer | WORKED | Reaffirmed role-definition CRUD must enforce tenant scope and permission ceiling; no security code changed. |
-| 14 | QA Lead | WORKED | Inspected actual University job steps and classified runs as unauthorized sequencing violations. |
-| 15 | Functional Tester | WAITING | No manual app test. |
-| 16 | Automation Tester | WORKED | Inspected latest workflow run list and job steps, including 47594023113. |
-| 17 | DevOps/Release Engineer | WORKED | Reviewed PR #7 workflow diff and identified branch-scope limitation; no settings/infrastructure change. |
-| 18 | Technical Writer | WORKED | Recorded exact evidence in this report and governance comments. |
-| 19 | Product/Architecture Reviewer | WORKED | Reviewed fixed portfolio boundary and workflow branch behavior. |
-| 20 | Release & Support Engineer | WAITING | No owner-machine installation or restore drill. |
-
-### Next authorized work
-1. Continue only Garment: implement role-definition CRUD on a dedicated branch with tenant isolation, permission grant ceiling, protected system roles, last-admin safeguards, transactional audit and negative tests.
-2. Keep PR #4 draft/unmerged pending review.
-3. Keep PR #7 open pending review; its guard does not stop workflows sourced from other branches. Do not alter repository settings without owner approval.
-4. Complete broad browser E2E, independent security/accessibility/operational QA, clean-clone installation, owner-machine backup/restore drill, and stable SQLite runtime review.
-5. Preserve University and LPK work but do not continue either project.
-
-No deployment, cloud resource, paid service, production DB, account creation, infrastructure setting, owner-machine installation, or WhatsApp delivery occurred.
-
-**Final state: Garment PROSES; University PROSES / PAUSED; 38 BELUM MULAI; 0/40 DONE.**
+See [the 6 December progress report](../progress/2026-12-06.md) for run evidence and the 20-role accountability matrix.
