@@ -154,3 +154,10 @@ Aplikasi masih **IN PROGRESS — NOT PRODUCTION-READY**. CI yang berhasil hanya 
 ## Riwayat keputusan pendaftaran
 
 Setiap perubahan status pendaftaran dicatat secara berurutan beserta waktu, petugas/pemohon, dan catatan keputusan. Riwayat tersedia pada bagian **Riwayat keputusan** di kartu pendaftaran. Penolakan wajib disertai alasan. Rekaman riwayat digunakan untuk audit dan tidak dihapus saat status berubah.
+
+
+## Antrean tindak lanjut alumni
+
+Pada menu **Pelacakan Lulusan & Alumni**, administrator dapat melihat antrean tindak lanjut yang jatuh tempo berdasarkan tanggal tindak lanjut berikutnya pada catatan terbaru setiap lulusan. Ringkasan membedakan tindak lanjut yang sudah terlambat dan yang jatuh tempo hari ini. Daftar menampilkan nomor registrasi, nama, kontak, status pekerjaan terakhir, perusahaan, dan jabatan untuk membantu petugas menghubungi lulusan.
+
+Antrean hanya dapat dilihat oleh Super Admin dan Admin LPK. Peserta hanya dapat melihat riwayat tindak lanjut miliknya sendiri dan tidak memperoleh akses ke daftar kontak alumni lain. Catat tindak lanjut baru setelah komunikasi dilakukan; tanggal berikutnya pada catatan terbaru menjadi dasar antrean. Entri tanpa tanggal tindak lanjut berikutnya tidak muncul di antrean.
