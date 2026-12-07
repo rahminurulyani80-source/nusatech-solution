@@ -244,6 +244,7 @@ const server=http.createServer(async(req,res)=>{try{
    const current=db.prepare('SELECT id,status FROM training_sessions WHERE id=?').get(id);
    if(!current){db.exec('ROLLBACK');return send(res,404,{error:'Sesi tidak ditemukan'});}
    if(current.status==='cancelled'){db.exec('ROLLBACK');return send(res,409,{error:'Sesi yang dibatalkan tidak dapat diubah'});}
+   if(db.prepare('SELECT 1 FROM attendance WHERE session_id=? LIMIT 1').get(id)){db.exec('ROLLBACK');return send(res,409,{error:'Jadwal, kelas, dan instruktur sesi dikunci setelah kehadiran tercatat; batalkan sesi bila perlu dan buat sesi pengganti'});}
    const conflict=db.prepare('SELECT id,cohort_id,instructor_user_id FROM training_sessions WHERE id<>? AND (cohort_id=? OR (? IS NOT NULL AND instructor_user_id=?)) AND starts_at < ? AND ends_at > ? LIMIT 1').get(id,Number(b.cohortId),instructorId,instructorId,b.endsAt,b.startsAt);
    if(conflict){db.exec('ROLLBACK');return send(res,409,{error:conflict.cohort_id===Number(b.cohortId)?'Jadwal kelas bertabrakan dengan sesi lain':'Jadwal instruktur bertabrakan dengan sesi lain'});}
    db.prepare('UPDATE training_sessions SET cohort_id=?,title=?,starts_at=?,ends_at=?,instructor_user_id=?,location=? WHERE id=?').run(Number(b.cohortId),String(b.title).trim(),b.startsAt,b.endsAt,instructorId,String(b.location||'').slice(0,300),id);
