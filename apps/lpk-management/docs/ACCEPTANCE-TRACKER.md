@@ -1,3 +1,9 @@
+## Finance transaction revalidation — CI confirmation — 2026-12-07
+
+- [x] CI on commit `925a1974eae123cfed00415830e5746799e350ab`: dependency installation and both Node syntax checks succeeded.
+- [x] Consolidated automated suite: **23 passed, 0 failed, 0 skipped** (LPK CI run [#47719881439](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47719881439)).
+- [ ] CI confirms the current consolidated suite only; it does not replace the specifically listed concurrency/race-condition cases, full browser E2E or host/institution acceptance.
+
 ## Finance transaction state revalidation — implementation update (2026-12-07)
 
 - [x] Payment recording now uses the invoice amount re-read after acquiring `BEGIN IMMEDIATE` for overpayment validation, status calculation and response balances; it no longer relies on a pre-transaction invoice snapshot.
