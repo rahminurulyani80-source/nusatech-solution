@@ -414,7 +414,9 @@ const server=http.createServer(async(req,res)=>{try{
   const b=await body(req),cohortId=Number(b.cohortId),title=String(b.title||'').trim(),content=String(b.content||''),resourceUrl=String(b.resourceUrl||'').trim();
   if(!cohortId||!db.prepare('SELECT id FROM cohorts WHERE id=?').get(cohortId)||!title||title.length>200||content.length>30000)return send(res,400,{error:'Kelas, judul maksimal 200 karakter dan isi materi maksimal 30.000 karakter wajib valid'});
   if(resourceUrl){try{const link=new URL(resourceUrl);if(!['http:','https:'].includes(link.protocol))throw Error();}catch{return send(res,400,{error:'Tautan materi harus URL HTTP/HTTPS yang valid'});}}
-  if(u.role==='instructor'&&!db.prepare('SELECT id FROM training_sessions WHERE cohort_id=? AND instructor_user_id=?').get(cohortId,u.user_id))return send(res,403,{error:'Instruktur hanya dapat menambahkan materi pada kelas yang ditugaskan'});
+  const cohort=db.prepare('SELECT status FROM cohorts WHERE id=?').get(cohortId);
+  if(cohort.status==='cancelled'||cohort.status==='completed')return send(res,409,{error:'Materi baru tidak dapat ditambahkan pada kelas yang dibatalkan atau sudah selesai'});
+  if(u.role==='instructor'&&!db.prepare("SELECT id FROM training_sessions WHERE cohort_id=? AND instructor_user_id=? AND status<>'cancelled'").get(cohortId,u.user_id))return send(res,403,{error:'Instruktur hanya dapat menambahkan materi pada kelas dengan sesi aktif yang ditugaskan'});
   const r=db.prepare('INSERT INTO learning_materials(cohort_id,title,content,resource_url,created_by) VALUES(?,?,?,?,?)').run(cohortId,title,content,resourceUrl,u.user_id);audit(u,'CREATE','learning_material',r.lastInsertRowid);return send(res,201,{id:Number(r.lastInsertRowid)});
  }
 
