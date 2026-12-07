@@ -931,3 +931,10 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 
 - [x] Cohorts already marked `completed` or `cancelled` can no longer be reopened or switched to another lifecycle state through the cohort update endpoint. This prevents closed cohorts from bypassing the write guards on sessions, materials, assignments, and attendance; create a new cohort for a new delivery cycle.
 - [ ] Final acceptance must cover every permitted/denied cohort transition and confirm denied transitions leave the cohort and related records unchanged. No tests were run during implementation, per instruction to finish implementation before final testing.
+
+
+## Training session history protection — implementation update (2026-12-07)
+
+- [x] Session schedule, cohort, and instructor changes are rejected once attendance records reference the session, preventing historical attendance from being silently reassigned to a different date, class, or instructor.
+- [x] Existing cancellation remains the controlled way to stop a session; administrators can create a replacement session without rewriting recorded attendance history.
+- [ ] Final acceptance must verify locked edits after attendance exists and permitted edits before attendance exists, including no mutation on rejection. No tests were run during implementation, per instruction to complete implementation before final testing.
