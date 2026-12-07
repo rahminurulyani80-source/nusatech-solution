@@ -212,3 +212,66 @@ The fixed register remains exactly 40 numbered applications. Garment Management 
 - Existing University and LPK artifacts are preserved and must not be advanced. Repository-wide Actions disablement would require an owner-approved settings change; none was made.
 
 See [the 6 December progress report](../progress/2026-12-06.md) for run evidence and the 20-role accountability matrix.
+
+
+## Project Manager run — 7 December 2026
+
+The authoritative register remains exactly 40 applications. Garment Management is the sole authorized active application (PROSES); University Management is PROSES / PAUSED; 38 applications remain BELUM MULAI; 0/40 DONE. No application status changed.
+
+### Main, issues, PRs and Actions inspection
+- Latest main commit at inspection: `70f85a7538a85da80d30b71497a9e32d749af6ff` (portfolio documentation only). No new Garment implementation commit was observed on main.
+- Issues #1, #2, and #3 remain OPEN. Issue #2 remains the active Garment queue; role-definition create/edit is still missing.
+- PR #4 remains OPEN/DRAFT and unmerged. Its 2 Dec CI (96/96 API/auth, 2/2 SQLite, 1/1 narrow browser smoke; schema/frontend 32 tables) is PR-only evidence, not main evidence.
+- PR #7 remains OPEN, unmerged, head `d4dcac678b15e7a97cf783738ed7be4fd3070c99`. No workflow run is associated with this PR head. Its guard therefore is not active on main, and it has not prevented other branches from running workflows copied from their own source branch.
+- PR #6 (LPK) and PR #8 (LPK UI test) remain OPEN; LPK is not in the approved 40-app portfolio and must not be implemented, tested, documented or released. Existing files/branches are preserved.
+
+### Out-of-sequence Actions activity — not authorized project progress
+On 7 Dec 2026, branch `feature/lpk-management-mvp`, head `5b71e6a0bcd5e6b52b6724cadbc05c3deaeb31ae`, triggered:
+- [University Management schema/runtime run 47721191213](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47721191213) — SUCCESS; job steps included JavaScript syntax checks and `npm run test:university`.
+- [University Management CI run 47721191167](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47721191167) — SUCCESS; the `Run University Management tests` step completed.
+- [LPK CI run 47721191194](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47721191194) — FAILURE; inspected job log: 22/23 passed, 1 failed. Failing test: `assigned instructor can publish cohort materials`, expected HTTP 201 but received 403 at `apps/lpk-management/tests/lpk.integration.test.mjs:11`.
+- [LPK push run 47721183287](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/47721183287) — FAILURE with the same 22/23 result and 403-versus-201 assertion.
+
+These runs are on an out-of-portfolio LPK branch. They are recorded as governance/CI observations only, not authorized LPK or University development. No retry, code fix, University test, LPK test, or branch edit was initiated. The current University workflow files on main still include root `package.json` as a path trigger; GitHub evaluates workflow definitions from the PR source branch. PR #7's changes on its own branch cannot suppress old workflow files carried by another branch. Repository-wide Actions disablement would require an owner-approved repository settings change; none was attempted.
+
+### Garment source audit and measurable work
+- Main API file `apps/garment-management/src/garment-api.js`, blob SHA `2c95d00f455bff02e6c23b8dae60e3e779c3ff2b`: `/api/v1/garment/roles` is registered with GET only and `listOrganizationRoles`; no role-definition POST/PATCH route exists.
+- Main UI file `apps/garment-management/public/garment/app.js`, blob SHA `6c6f69dff2a45b997f1f2e3e4f35612e3a94926c`: the Roles view is read-only and the add action is hidden for roles. User-role assignment selects from existing roles; it is not role catalog administration.
+- API test file `apps/garment-management/tests/garment/api.test.mjs`, blob SHA `b834dd7899fbcfcb429ab60e6701ece15d6e0d9b`: tests cover tenant-scoped role listing and permission gating, not role-definition lifecycle.
+- Created [issue #9](https://github.com/rahminurulyani80-source/nusatech-solution/issues/9), a discrete Garment-only role catalog acceptance queue with API/UI, tenant isolation, delegation ceiling, protected system roles, last-admin safeguards, transactional audit, negative tests, SQLite integration and browser E2E criteria. Issue #9 is OPEN. This is a requirements/work-queue artifact, not an implementation or test result.
+- No Garment source, schema, test, local runtime, or installation files were changed. No Garment tests or CI were executed in this run.
+
+### 20-role accountability matrix
+Statuses reflect this run only; roles are coordinated virtual responsibilities, not independent agents/employees.
+
+| # | Role | Status | Evidence / next task |
+|---:|---|---|---|
+| 1 | Project Manager | WORKED | Inspected main, open issues/PRs, recent Actions and logs; created issue #9 and updated governance evidence. |
+| 2 | Product Owner | WAITING | No new owner decision; fixed 40-app boundary enforced. |
+| 3 | Business Analyst | WORKED | Defined role catalog API/UI acceptance and permission delegation constraints in issue #9. |
+| 4 | Garment Domain Analyst | WORKED | Confirmed current role list vs role-definition lifecycle gap. |
+| 5 | Retail Domain Analyst | NOT ASSIGNED | Retail is not active. |
+| 6 | Super App Analyst | NOT ASSIGNED | Super App is not active. |
+| 7 | UX Researcher | NOT ASSIGNED | No research task. |
+| 8 | UI/UX Designer | WORKED | Inspected Roles UI and confirmed read-only/add-hidden behavior; design work remains. |
+| 9 | Frontend Architect/Developer | WAITING | No frontend implementation. |
+| 10 | Backend Architect/Developer | WORKED | Inspected route table and confirmed GET-only roles endpoint; implementation remains. |
+| 11 | Database Engineer | WAITING | No schema or migration change; next inspect role constraints and permission seed catalog. |
+| 12 | API/Integration Engineer | WORKED | Confirmed no role-definition POST/PATCH endpoints and recorded API acceptance. |
+| 13 | Security Engineer | WORKED | Specified tenant isolation, permission delegation ceiling, protected roles and last-admin safeguards. |
+| 14 | QA Lead | WORKED | Inspected actual workflow job summaries and failure log; distinguished CI observation from product acceptance. |
+| 15 | Functional Tester | WAITING | No application test executed. |
+| 16 | Automation Tester | WORKED | Inspected Actions runs 47721191194, 47721183287, 47721191167 and 47721191213 including failed step details. |
+| 17 | DevOps/Release Engineer | WORKED | Audited workflow trigger behavior and confirmed PR #7 has no run on its head; no infrastructure changes. |
+| 18 | Technical Writer | WORKED | Added issue #9 and this dated evidence record. |
+| 19 | Product/Architecture Reviewer | WORKED | Reviewed API/UI split between user role assignment and role-definition CRUD. |
+| 20 | Release & Support Engineer | WAITING | No owner-machine installation or restore drill. |
+
+### Next authorized work
+1. Implement role-definition API on a dedicated Garment branch, after reviewing role/permission schema and seeders; enforce tenant and delegation boundaries, protect system roles and last admin, and audit changes transactionally.
+2. Add negative API tests and local SQLite integration before building the role catalog UI.
+3. Add browser E2E for role create/edit and resulting effective access.
+4. Continue remaining Garment DONE gates: full browser operational workflows, independent security/accessibility/operational QA, clean install, owner-machine restore drill and stable SQLite runtime review.
+5. Keep University and LPK untouched. Do not retry their CI jobs or change repository-wide Actions settings without explicit owner approval.
+
+**Final status:** Garment PROSES; University PROSES / PAUSED; remaining 38 BELUM MULAI; 0/40 DONE.
