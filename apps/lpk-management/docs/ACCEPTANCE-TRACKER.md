@@ -1,3 +1,9 @@
+## Finance transaction state revalidation — implementation update (2026-12-07)
+
+- [x] Payment recording now uses the invoice amount re-read after acquiring `BEGIN IMMEDIATE` for overpayment validation, status calculation and response balances; it no longer relies on a pre-transaction invoice snapshot.
+- [x] Refund recording now re-reads the payment and invoice after acquiring the write lock, rejects a missing payment or cancelled invoice inside the transaction, and calculates refundable/net balances from the locked current state.
+- [ ] Consolidated acceptance must cover concurrent refund/void, refund against a concurrently cancelled invoice, concurrent payments/refunds on one invoice, and ensure rejected operations leave payment/refund/audit rows unchanged. No targeted test was run during this implementation step.
+
 ## CI confirmation for core master-data and learning-material workflows — 2026-12-07
 
 - [x] CI on commit `cb5d85f5ed830230ce56c6a8ad1ea1b69ebd88bb`: dependency installation and server/admin script syntax checks succeeded.
