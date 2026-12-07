@@ -1,3 +1,9 @@
+## Attendance write guard for closed cohorts — implementation update (2026-12-07)
+
+- [x] Attendance recording now loads the session together with its cohort lifecycle state.
+- [x] Attendance writes are rejected when the session is cancelled or its cohort is completed/cancelled; historical attendance remains readable.
+- [ ] Consolidated acceptance must verify admin and assigned-instructor writes for open cohorts, denial for closed cohorts and cancelled sessions, participant membership validation, and no attendance/history/audit mutation on denial. **No tests run in this implementation pass, per instruction to finish implementation first.**
+
 ## Learning-material publication follows cohort lifecycle — implementation update (2026-12-07)
 
 - [x] New learning materials are rejected for cohorts marked `completed` or `cancelled`.
