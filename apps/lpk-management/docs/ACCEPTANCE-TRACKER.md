@@ -925,3 +925,9 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Material edit and delete endpoints now reject changes when the associated cohort is completed or cancelled, preserving the learning record after closure.
 - [x] Instructor edit/delete authorization now requires the instructor's own material and a non-cancelled training session assigned to that instructor in the cohort.
 - [ ] Consolidated acceptance must cover administrator/instructor authorization, closed and active cohort behavior, cancelled-session assignment, and unchanged material records after denied requests. No tests were run during implementation, per the instruction to finish implementation before final testing.
+
+
+## Terminal cohort lifecycle — implementation update (2026-12-07)
+
+- [x] Cohorts already marked `completed` or `cancelled` can no longer be reopened or switched to another lifecycle state through the cohort update endpoint. This prevents closed cohorts from bypassing the write guards on sessions, materials, assignments, and attendance; create a new cohort for a new delivery cycle.
+- [ ] Final acceptance must cover every permitted/denied cohort transition and confirm denied transitions leave the cohort and related records unchanged. No tests were run during implementation, per instruction to finish implementation before final testing.
