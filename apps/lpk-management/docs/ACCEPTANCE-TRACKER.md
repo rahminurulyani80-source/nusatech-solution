@@ -1,3 +1,9 @@
+## Learning-material publication follows cohort lifecycle — implementation update (2026-12-07)
+
+- [x] New learning materials are rejected for cohorts marked `completed` or `cancelled`.
+- [x] Instructors can publish materials only when they have a non-cancelled session assigned in that cohort; administrators retain cohort-wide management.
+- [ ] Consolidated acceptance must cover admin/instructor positive paths, closed-cohort rejection, cancelled-only instructor assignment, and verify rejected requests do not create material or audit rows. **No tests run in this implementation pass, per instruction to finish implementation first.**
+
 ## Assignment workflow follows cohort lifecycle — implementation update (2026-12-07)
 
 - [x] New assignments are rejected for cohorts marked `completed` or `cancelled`.
