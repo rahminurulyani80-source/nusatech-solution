@@ -434,13 +434,16 @@ const server=http.createServer(async(req,res)=>{try{
   const b=await body(req),cohortId=Number(b.cohortId),title=String(b.title||'').trim(),instructions=String(b.instructions||'').trim(),dueDate=String(b.dueDate||''),maxScore=b.maxScore===undefined||b.maxScore===''?100:Number(b.maxScore);
   const dueDateObject=new Date(dueDate+'T00:00:00Z');const valid=/^\d{4}-\d{2}-\d{2}$/.test(dueDate)&&!Number.isNaN(dueDateObject.getTime())&&dueDateObject.toISOString().slice(0,10)===dueDate;
   if(!cohortId||!db.prepare('SELECT id FROM cohorts WHERE id=?').get(cohortId)||!title||title.length>200||!instructions||instructions.length>20000||!valid||!Number.isFinite(maxScore)||maxScore<=0||maxScore>10000)return send(res,400,{error:'Kelas, judul, instruksi, tenggat dan nilai maksimal wajib valid'});
-  if(u.role==='instructor'&&!db.prepare('SELECT id FROM training_sessions WHERE cohort_id=? AND instructor_user_id=?').get(cohortId,u.user_id))return send(res,403,{error:'Instruktur hanya dapat membuat tugas pada kelas yang ditugaskan'});
+  const cohort=db.prepare('SELECT status FROM cohorts WHERE id=?').get(cohortId);
+  if(cohort.status==='cancelled'||cohort.status==='completed')return send(res,409,{error:'Tugas baru tidak dapat dibuat pada kelas yang dibatalkan atau sudah selesai'});
+  if(u.role==='instructor'&&!db.prepare("SELECT id FROM training_sessions WHERE cohort_id=? AND instructor_user_id=? AND status<>'cancelled'").get(cohortId,u.user_id))return send(res,403,{error:'Instruktur hanya dapat membuat tugas pada kelas dengan sesi aktif yang ditugaskan'});
   const r=db.prepare('INSERT INTO assignments(cohort_id,title,instructions,due_date,max_score,created_by) VALUES(?,?,?,?,?,?)').run(cohortId,title,instructions,dueDate,maxScore,u.user_id);audit(u,'CREATE','assignment',r.lastInsertRowid);return send(res,201,{id:Number(r.lastInsertRowid)});
  }
  if(req.method==='POST'&&url.pathname.startsWith('/api/assignments/')&&url.pathname.endsWith('/submissions')){
   if(u.role!=='participant')return send(res,403,{error:'Hanya peserta yang dapat mengirim tugas'});
-  const id=Number(url.pathname.split('/')[3]),b=await body(req),assignment=db.prepare('SELECT * FROM assignments WHERE id=?').get(id),value=String(b.submissionText||'').trim();
+  const id=Number(url.pathname.split('/')[3]),b=await body(req),assignment=db.prepare('SELECT a.*,c.status cohort_status FROM assignments a JOIN cohorts c ON c.id=a.cohort_id WHERE a.id=?').get(id),value=String(b.submissionText||'').trim();
   if(!assignment||!db.prepare('SELECT id FROM cohort_members WHERE cohort_id=? AND participant_id=?').get(assignment.cohort_id,u.participant_id||-1))return send(res,404,{error:'Tugas tidak ditemukan untuk peserta ini'});
+  if(assignment.cohort_status==='cancelled'||assignment.cohort_status==='completed')return send(res,409,{error:'Pengumpulan tugas ditutup karena kelas dibatalkan atau sudah selesai'});
   if(!value||value.length>20000)return send(res,400,{error:'Jawaban wajib diisi dan maksimal 20.000 karakter'});
   const prior=db.prepare('SELECT * FROM assignment_submissions WHERE assignment_id=? AND participant_id=?').get(id,u.participant_id);
   if(prior?.status==='graded')return send(res,409,{error:'Tugas sudah dinilai dan tidak dapat dikirim ulang'});
