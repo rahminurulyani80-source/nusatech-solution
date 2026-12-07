@@ -944,3 +944,10 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 
 - [x] Session-backed attendance now rechecks session status, cohort status, session date, instructor assignment, and participant cohort membership inside the write transaction immediately before insert/update. This closes the gap where a session or cohort could be closed or reassigned between initial validation and persistence.
 - [ ] Final acceptance must include concurrent lifecycle changes and confirm rejected writes leave attendance and its change history untouched. No tests were run during implementation, per instruction to complete implementation before final testing.
+
+
+## Practical-assessment closed-cohort protection — implementation update (2026-12-07)
+
+- [x] New assessor assignments are rejected for cohorts already completed or cancelled; the cohort status is rechecked under an immediate write transaction before insertion.
+- [x] New practical assessments are rejected for completed/cancelled cohorts; cohort status, participant membership, active assessor assignment and active program competency unit are revalidated inside the write transaction before scheduling.
+- [ ] Final acceptance must verify active-cohort scheduling/assignment, closed-cohort denial, concurrent closure, duplicate conflict behavior, and no mutation/audit event on rejected writes. No tests were run, per the instruction to finish implementation before final testing.
