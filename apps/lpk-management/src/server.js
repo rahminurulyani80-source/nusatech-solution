@@ -333,10 +333,12 @@ const server=http.createServer(async(req,res)=>{try{
  if(req.method==='POST'&&url.pathname==='/api/attempts'){
   if(u.role!=='participant'&&!admin(u))return send(res,403,{error:'Role tidak diizinkan mengikuti ujian'});
   const b=await body(req),exam=db.prepare('SELECT * FROM exams WHERE id=? AND published=1').get(Number(b.examId)),pid=u.role==='participant'?Number(u.participant_id):Number(b.participantId);
-  const participant=db.prepare('SELECT * FROM participants WHERE id=?').get(pid);
+   const participant=db.prepare('SELECT * FROM participants WHERE id=?').get(pid);
   if(!exam||!participant)return send(res,404,{error:'Ujian/peserta tidak ditemukan'});
+   if(u.role==='participant'&&['withdrawn','completed'].includes(participant.status))return send(res,403,{error:'Peserta yang sudah selesai atau mengundurkan diri tidak dapat memulai ujian baru'});
   if(exam.program_id&&participant.program_id!==exam.program_id)return send(res,403,{error:'Peserta tidak terdaftar pada program ujian ini'});
   db.exec('BEGIN IMMEDIATE');
+    if(u.role==='participant'){const currentParticipant=db.prepare('SELECT status,program_id FROM participants WHERE id=?').get(pid);if(!currentParticipant||['withdrawn','completed'].includes(currentParticipant.status)||currentParticipant.program_id!==participant.program_id){db.exec('ROLLBACK');return send(res,403,{error:'Status atau program peserta berubah; percobaan ujian baru ditolak'});}}
   try{
    const active=db.prepare('SELECT * FROM attempts WHERE exam_id=? AND participant_id=? AND submitted_at IS NULL').get(exam.id,pid);
    if(active&&Date.now()-Date.parse(active.started_at+'Z')<exam.duration_minutes*60000){db.exec('ROLLBACK');return send(res,409,{error:'Peserta masih memiliki percobaan ujian aktif'});}
