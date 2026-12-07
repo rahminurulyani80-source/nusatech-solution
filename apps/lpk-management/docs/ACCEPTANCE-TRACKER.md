@@ -951,3 +951,10 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] New assessor assignments are rejected for cohorts already completed or cancelled; the cohort status is rechecked under an immediate write transaction before insertion.
 - [x] New practical assessments are rejected for completed/cancelled cohorts; cohort status, participant membership, active assessor assignment and active program competency unit are revalidated inside the write transaction before scheduling.
 - [ ] Final acceptance must verify active-cohort scheduling/assignment, closed-cohort denial, concurrent closure, duplicate conflict behavior, and no mutation/audit event on rejected writes. No tests were run, per the instruction to finish implementation before final testing.
+
+
+## Exam eligibility lifecycle guard — implementation update (2026-12-07)
+
+- [x] Participants marked completed or withdrawn cannot start a new exam attempt; administrator-led attempts retain the existing administrative workflow.
+- [x] Participant status and program assignment are re-read inside the immediate write transaction before creating an attempt, preventing a concurrent lifecycle/program change from bypassing eligibility.
+- [ ] Final acceptance must cover registered/active participant eligibility, completed/withdrawn denial, administrator override behavior, concurrent status changes, and confirmation that denied attempts create no attempt/audit rows. No tests were run, per the implementation-first instruction.
