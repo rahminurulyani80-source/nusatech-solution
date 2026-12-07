@@ -605,28 +605,30 @@ const server=http.createServer(async(req,res)=>{try{
    const currentInvoice=db.prepare('SELECT * FROM invoices WHERE id=?').get(invoiceId);
    if(!currentInvoice||currentInvoice.status==='cancelled'){db.exec('ROLLBACK');return send(res,404,{error:'Tagihan tidak ditemukan atau dibatalkan'});}
    const paid=db.prepare('SELECT COALESCE(SUM(pm.amount-COALESCE((SELECT SUM(rf.amount) FROM payment_refunds rf WHERE rf.payment_id=pm.id),0)),0) n FROM payments pm WHERE pm.invoice_id=?').get(invoiceId).n;
-   if(amount>invoice.amount-paid){db.exec('ROLLBACK');return send(res,409,{error:'Pembayaran melebihi sisa tagihan',outstanding:invoice.amount-paid});}
+   if(amount>currentInvoice.amount-paid){db.exec('ROLLBACK');return send(res,409,{error:'Pembayaran melebihi sisa tagihan',outstanding:currentInvoice.amount-paid});}
    const r=db.prepare('INSERT INTO payments(invoice_id,amount,payment_date,reference,received_by) VALUES(?,?,?,?,?)').run(invoiceId,amount,b.paymentDate,String(b.reference||'').trim(),u.user_id);
-   const total=paid+amount,status=total===invoice.amount?'paid':'partial';
+   const total=paid+amount,status=total===currentInvoice.amount?'paid':'partial';
    db.prepare('UPDATE invoices SET status=? WHERE id=?').run(status,invoiceId);audit(u,'RECEIVE_PAYMENT','invoice',invoiceId);db.exec('COMMIT');
-   return send(res,201,{paymentId:Number(r.lastInsertRowid),paidAmount:total,outstanding:invoice.amount-total,status});
+   return send(res,201,{paymentId:Number(r.lastInsertRowid),paidAmount:total,outstanding:currentInvoice.amount-total,status});
   }catch(err){db.exec('ROLLBACK');throw err;}
  }
  if(req.method==='POST'&&/^\/api\/payments\/\d+\/refunds$/.test(url.pathname)){
   if(!finance(u))return send(res,403,{error:'Forbidden'});
   const paymentId=Number(url.pathname.match(/^\/api\/payments\/(\d+)\/refunds$/)[1]),b=await body(req),amount=Number(b.amount),refundDate=String(b.refundDate||''),reason=String(b.reason||'').trim(),reference=String(b.reference||'').trim();
-  const payment=db.prepare('SELECT pm.*,i.id invoice_id,i.amount invoice_amount,i.status invoice_status FROM payments pm JOIN invoices i ON i.id=pm.invoice_id WHERE pm.id=?').get(paymentId);
-  if(!payment)return send(res,404,{error:'Pembayaran tidak ditemukan'});
-  if(payment.invoice_status==='cancelled')return send(res,409,{error:'Tagihan sudah dibatalkan'});
+  const paymentExists=db.prepare('SELECT id FROM payments WHERE id=?').get(paymentId);
+  if(!paymentExists)return send(res,404,{error:'Pembayaran tidak ditemukan'});
   if(!Number.isSafeInteger(amount)||amount<=0||!validCalendarDate(refundDate)||!reason||reason.length>500||reference.length>120)return send(res,400,{error:'Nominal, tanggal, alasan refund, atau referensi tidak valid'});
   db.exec('BEGIN IMMEDIATE');try{
+   const currentPayment=db.prepare('SELECT pm.amount,pm.invoice_id,i.amount invoice_amount,i.status invoice_status FROM payments pm JOIN invoices i ON i.id=pm.invoice_id WHERE pm.id=?').get(paymentId);
+   if(!currentPayment){db.exec('ROLLBACK');return send(res,404,{error:'Pembayaran tidak ditemukan'});}
+   if(currentPayment.invoice_status==='cancelled'){db.exec('ROLLBACK');return send(res,409,{error:'Tagihan sudah dibatalkan'});}
    const refunded=db.prepare('SELECT COALESCE(SUM(amount),0) n FROM payment_refunds WHERE payment_id=?').get(paymentId).n;
-   const invoicePaid=db.prepare('SELECT COALESCE(SUM(pm.amount-COALESCE((SELECT SUM(rf.amount) FROM payment_refunds rf WHERE rf.payment_id=pm.id),0)),0) n FROM payments pm WHERE pm.invoice_id=?').get(payment.invoice_id).n;
-   if(amount>payment.amount-refunded){db.exec('ROLLBACK');return send(res,409,{error:'Refund melebihi sisa pembayaran yang dapat dikembalikan',refundable:payment.amount-refunded});}
+   const invoicePaid=db.prepare('SELECT COALESCE(SUM(pm.amount-COALESCE((SELECT SUM(rf.amount) FROM payment_refunds rf WHERE rf.payment_id=pm.id),0)),0) n FROM payments pm WHERE pm.invoice_id=?').get(currentPayment.invoice_id).n;
+   if(amount>currentPayment.amount-refunded){db.exec('ROLLBACK');return send(res,409,{error:'Refund melebihi sisa pembayaran yang dapat dikembalikan',refundable:currentPayment.amount-refunded});}
    const result=db.prepare('INSERT INTO payment_refunds(payment_id,amount,refund_date,reason,reference,refunded_by) VALUES(?,?,?,?,?,?)').run(paymentId,amount,refundDate,reason,reference,u.user_id);
    const netPaid=invoicePaid-amount,status=netPaid===0?'pending':'partial';
-   db.prepare('UPDATE invoices SET status=? WHERE id=?').run(status,payment.invoice_id);audit(u,'REFUND_PAYMENT','payment',paymentId);db.exec('COMMIT');
-   return send(res,201,{refundId:Number(result.lastInsertRowid),refundedAmount:refunded+amount,invoicePaidAmount:netPaid,outstanding:payment.invoice_amount-netPaid,status});
+   db.prepare('UPDATE invoices SET status=? WHERE id=?').run(status,currentPayment.invoice_id);audit(u,'REFUND_PAYMENT','payment',paymentId);db.exec('COMMIT');
+   return send(res,201,{refundId:Number(result.lastInsertRowid),refundedAmount:refunded+amount,invoicePaidAmount:netPaid,outstanding:currentPayment.invoice_amount-netPaid,status});
   }catch(err){db.exec('ROLLBACK');throw err;}
  }
  if(req.method==='POST'&&/^\/api\/invoices\/\d+\/void$/.test(url.pathname)){
