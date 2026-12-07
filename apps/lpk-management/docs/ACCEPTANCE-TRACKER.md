@@ -938,3 +938,9 @@ Do not infer a test count from the workflow summary; retain the run logs as the 
 - [x] Session schedule, cohort, and instructor changes are rejected once attendance records reference the session, preventing historical attendance from being silently reassigned to a different date, class, or instructor.
 - [x] Existing cancellation remains the controlled way to stop a session; administrators can create a replacement session without rewriting recorded attendance history.
 - [ ] Final acceptance must verify locked edits after attendance exists and permitted edits before attendance exists, including no mutation on rejection. No tests were run during implementation, per instruction to complete implementation before final testing.
+
+
+## Attendance transactional revalidation — implementation update (2026-12-07)
+
+- [x] Session-backed attendance now rechecks session status, cohort status, session date, instructor assignment, and participant cohort membership inside the write transaction immediately before insert/update. This closes the gap where a session or cohort could be closed or reassigned between initial validation and persistence.
+- [ ] Final acceptance must include concurrent lifecycle changes and confirm rejected writes leave attendance and its change history untouched. No tests were run during implementation, per instruction to complete implementation before final testing.
