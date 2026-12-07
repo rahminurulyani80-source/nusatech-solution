@@ -1,3 +1,10 @@
+## Assignment workflow follows cohort lifecycle — implementation update (2026-12-07)
+
+- [x] New assignments are rejected for cohorts marked `completed` or `cancelled`.
+- [x] Instructors can create assignments only when they have a non-cancelled training session assigned in that cohort; historical assignment visibility and grading are not removed.
+- [x] Participant submissions and resubmissions are rejected after the cohort is completed or cancelled; existing submissions and grades remain available as history.
+- [ ] Consolidated acceptance must cover admin/instructor creation boundaries, cancelled-only instructor session assignments, participant submission/resubmission in open vs closed cohorts, and verify denied operations do not create submissions or audit events. **No tests run in this implementation pass, per instruction to finish implementation first.**
+
 ## Finance transaction revalidation — CI confirmation — 2026-12-07
 
 - [x] CI on commit `925a1974eae123cfed00415830e5746799e350ab`: dependency installation and both Node syntax checks succeeded.
