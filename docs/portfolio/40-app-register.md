@@ -301,3 +301,13 @@ Statuses reflect this run only; roles are coordinated virtual responsibilities, 
 - Garment role catalog verification reconfirmed that `/api/v1/garment/roles` is GET-only, the UI has no role-definition create/edit workflow, and existing tests do not cover role-definition lifecycle. User role assignment is not role catalog CRUD.
 - Issue #9 remains OPEN. No Garment application code or tests were changed/executed in this run. No current main-branch Garment CI success was established; the 2 Dec PR #4 checks remain PR-only evidence.
 - University and LPK were not implemented, tested, or edited. Existing out-of-scope artifacts were preserved.
+
+
+## Project Manager verification — 14 December 2026
+
+- Created documentation-only [Role Catalog acceptance/security matrix](../../apps/garment-management/docs/role-catalog-acceptance.md) on [draft PR #10](https://github.com/rahminurulyani80-source/nusatech-solution/pull/10); branch head `d78a2e1e732c9e0940cb2fa72205d25e92b71412`. PR is OPEN/DRAFT and unmerged.
+- Verified current-main source blobs: API `2c95d00f455bff02e6c23b8dae60e3e779c3ff2b`; UI `6c6f69dff2a45b997f1f2e3e4f35612e3a94926c`; migration `4166b0b9868530983671ce2c45c2afefdf72aa88`; permission seeder `ca8ac29d03107ef0ad12b54f34fe23cf7042e70d`; API tests `b834dd7899fbcfcb429ab60e6701ece15d6e0d9b`.
+- Confirmed roles API is GET-only; roles UI is read-only with add action hidden; existing user-role assignment is separate from role-definition CRUD. Existing tests cover role listing and user assignment but not role-definition create/edit.
+- Matrix records required permission delegation ceiling, tenant isolation, system-role protection, effective last-admin preservation, atomic role/permission/audit writes, negative API tests, and browser acceptance.
+- No application code, schema, seeder, tests, workflows, University, LPK, repository settings, production database, cloud, or infrastructure changed. No tests/CI run. Garment remains PROSES; issue #9 OPEN.
+- [14 Dec progress report](../progress/2026-12-14.md).
