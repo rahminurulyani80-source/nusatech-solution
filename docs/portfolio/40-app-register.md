@@ -311,3 +311,13 @@ Statuses reflect this run only; roles are coordinated virtual responsibilities, 
 - Matrix records required permission delegation ceiling, tenant isolation, system-role protection, effective last-admin preservation, atomic role/permission/audit writes, negative API tests, and browser acceptance.
 - No application code, schema, seeder, tests, workflows, University, LPK, repository settings, production database, cloud, or infrastructure changed. No tests/CI run. Garment remains PROSES; issue #9 OPEN.
 - [14 Dec progress report](../progress/2026-12-14.md).
+
+
+## Project Manager verification — 15 December 2026
+
+- Inspected current-main Garment API route map, frontend role table/actions, migration, permission seeder, API tests, and local server. Exact blob SHAs and findings are recorded in [15 Dec progress report](../progress/2026-12-15.md).
+- Confirmed `/api/v1/garment/roles` remains GET-only; user-role assignment PATCH is a different endpoint. Roles UI remains read-only and API tests do not cover role-definition create/edit.
+- Confirmed organization-scoped composite role relation keys/FKs and `is_system` constraint; highlighted that shared-role permission edits require an effective active-administrator safeguard beyond user-role assignment checks.
+- Confirmed local runtime imports experimental Node built-in `node:sqlite`; production suitability review remains mandatory.
+- Exact-SHA push lookup for the 14 Dec portfolio commit and pull_request lookup for PR #10 head returned no workflow runs; this is not a CI pass. Historical PR #4 checks remain PR-only.
+- No application code or tests changed/executed; no University or LPK work. Garment remains PROSES, not DONE.
