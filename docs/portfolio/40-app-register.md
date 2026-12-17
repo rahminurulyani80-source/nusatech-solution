@@ -332,3 +332,13 @@ Statuses reflect this run only; roles are coordinated virtual responsibilities, 
 - Historical main Garment API run `46551008656` failed on 1 Dec (3/96 user-admin tests); paired schema smoke `46551008757` succeeded. No workflow run was returned for the 15 Dec main head; no tests or CI were run in this execution.
 - No application source/tests, University, LPK, workflows, repository settings, production database, cloud, deployment or infrastructure were changed. LPK and University Actions activity is out-of-scope observation only.
 - Garment remains PROSES; University remains PROSES / PAUSED; 38 BELUM MULAI; 0/40 DONE.
+
+
+## Project Manager verification — 17 December 2026
+
+- Dated evidence: [2026-12-17 progress report](../progress/2026-12-17.md), report commit `fd13cc9a7ff9bd613816a9c78898bdc5181f85b7`.
+- Fixed register remains exactly 40 entries; no entry was added, removed, substituted or reordered. Garment remains PROSES; University remains PROSES / PAUSED; remaining 38 BELUM MULAI; 0/40 DONE.
+- Current-main source verification reconfirmed role catalog API GET-only, role UI read-only, tenant-scoped role relationships, and role lifecycle test gap. Exact blob SHAs are in the dated report.
+- Inspected full failed main API job log for run `46551008656`: 93/96 passed, 3 failed (final-admin permission fixture expected 409 but got 403; missing branch mock expected 200 but got 404; audit action assertion searched SQL literal instead of bound parameter). SQLite and browser steps were skipped after API failure. PR #4 changes test fixtures/assertions only; its 2 Dec green checks remain PR-only evidence.
+- Exact-SHA push lookup for main `24bfae762f9c1404b5b2949b7772d1fa8bc1b4f0` returned no workflow runs. No tests/workflows were launched in this verification.
+- Issues #2 and #9 received evidence comments and remain OPEN. PR #4 and #10 remain OPEN/DRAFT; PR #7 remains OPEN/unmerged. No code, schema, tests, workflows, repository settings, production database, cloud or infrastructure changed. University and LPK were not worked on or tested.
