@@ -1071,7 +1071,7 @@ test("organization user roles can be replaced only by permissions the actor alre
 });
 
 test("organization user role update refuses to remove the final active administrator", async () => {
-  const db = mockDb({ permissions: ["garment:users:manage"], firstRows: {
+  const db = mockDb({ permissions: ["garment:users:manage", "garment:buyers:read"], firstRows: {
     roleTarget: { id: "user-2", email: "admin@example.test", full_name: "Admin", is_active: 1 },
     roleRows: [{ id: "role-operator" }],
     requestedPermissions: [{ permission_code: "garment:buyers:read" }],
@@ -1124,7 +1124,8 @@ test("organization user profile update validates tenant branch and records befor
 
 test("organization user profile update preserves existing branch when branch_id is omitted", async () => {
   const db = mockDb({ permissions: ["garment:users:manage"], firstRows: {
-    profileUser: { id: "user-2", email: "old@example.test", full_name: "Old Name", branch_id: "branch-1" }
+    profileUser: { id: "user-2", email: "old@example.test", full_name: "Old Name", branch_id: "branch-1" },
+    branch: { id: "branch-1" }
   } });
   const response = await handleGarmentApi(request("/api/v1/garment/users/user-2", {
     method: "PATCH", accessToken: await token(),
@@ -1161,7 +1162,7 @@ test("organization user can be deactivated with tenant-scoped audit trail", asyn
   const batch = db.calls.find(call => call.operation === "batch");
   assert.equal(batch.count, 2);
   assert.match(batch.statements[0].sql, /UPDATE users SET is_active/);
-  assert.match(batch.statements[1].sql, /USER_DEACTIVATED/);
+  assert.equal(batch.statements[1].values[4], "USER_DEACTIVATED");
   assert.match(batch.statements[1].sql, /changes\(\) > 0/);
 });
 
