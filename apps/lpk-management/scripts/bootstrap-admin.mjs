@@ -1,0 +1,4 @@
+import {DatabaseSync} from 'node:sqlite';import {scryptSync,randomBytes} from 'node:crypto';import {mkdirSync} from 'node:fs';import {resolve} from 'node:path';
+const dir=resolve(process.env.LPK_DATA_DIR||'var/lpk');mkdirSync(dir,{recursive:true,mode:0o700});const db=new DatabaseSync(resolve(dir,'lpk.sqlite'));db.exec("PRAGMA foreign_keys=ON");const email=process.env.LPK_ADMIN_EMAIL,name=process.env.LPK_ADMIN_NAME,password=process.env.LPK_ADMIN_PASSWORD;
+if(!email||!name||!password||password.length<14){process.stderr.write('Set LPK_ADMIN_EMAIL, LPK_ADMIN_NAME and LPK_ADMIN_PASSWORD (minimum 14 characters).\\n');process.exit(1);}
+const salt=randomBytes(16).toString('hex'),h=scryptSync(password,salt,64).toString('hex');db.prepare("INSERT INTO users(email,name,password_hash,role) VALUES(?,?,?,'super_admin')").run(email,name,salt+':'+h);process.stdout.write('LPK administrator created.\\n');db.close();

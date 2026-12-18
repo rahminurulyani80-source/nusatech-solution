@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pendaftaran Peserta — LPK</title>
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#17251f;background:#f3f7f4}*{box-sizing:border-box}body{margin:0;padding:24px}.wrap{max-width:720px;margin:32px auto;background:#fff;border:1px solid #dce8df;border-radius:16px;padding:28px;box-shadow:0 12px 36px #173b2412}h1{margin:0 0 8px;color:#176b50;font-size:1.7rem}.intro{color:#52645a;line-height:1.55;margin-bottom:24px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.field{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}.field.full{grid-column:1/-1}label{font-weight:650;font-size:.92rem}input,select,textarea{width:100%;font:inherit;padding:11px 12px;border:1px solid #bacbc0;border-radius:9px;background:white}input:focus,select:focus,textarea:focus{outline:3px solid #176b5030;border-color:#176b50}textarea{min-height:90px;resize:vertical}.consent{display:flex;align-items:flex-start;gap:10px;font-size:.9rem;color:#52645a;margin:8px 0 20px}.consent input{width:auto;margin-top:4px}button{background:#176b50;color:white;border:0;border-radius:9px;padding:12px 20px;font:inherit;font-weight:700;cursor:pointer}button:disabled{opacity:.6;cursor:wait}.notice{margin-top:18px;padding:14px;border-radius:10px;background:#edf6f0;white-space:pre-wrap}.error{background:#fff0ed;color:#842d20}.hidden{display:none}.trap{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}@media(max-width:600px){body{padding:10px}.wrap{margin:10px auto;padding:20px}.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<h1>Pendaftaran Peserta Pelatihan</h1>
+<p class="intro">Isi formulir berikut untuk mengajukan pendaftaran program pelatihan. Tim LPK akan meninjau pengajuan dan menghubungi Anda melalui kontak yang dicantumkan. Pengajuan belum berarti diterima sebagai peserta.</p>
+<form id="applicationForm">
+<div class="grid">
+<div class="field full"><label for="applicantName">Nama lengkap *</label><input id="applicantName" name="applicantName" maxlength="160" autocomplete="name" required></div>
+<div class="field"><label for="email">Email aktif *</label><input id="email" name="email" type="email" maxlength="254" autocomplete="email" required></div>
+<div class="field"><label for="phone">Nomor telepon/WhatsApp *</label><input id="phone" name="phone" type="tel" maxlength="24" autocomplete="tel" pattern="[-+() 0-9]{8,24}" required></div>
+<div class="field full"><label for="programId">Program pelatihan *</label><select id="programId" name="programId" required><option value="">Memuat program…</option></select></div>
+<div class="field"><label for="education">Pendidikan terakhir</label><input id="education" name="education" maxlength="80"></div>
+<div class="field"><label for="address">Alamat</label><input id="address" name="address" maxlength="500" autocomplete="street-address"></div>
+</div>
+<div class="trap" aria-hidden="true"><label for="website">Website</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
+<div class="field full"><button id="requestOtp" type="button">Kirim kode verifikasi email & WhatsApp</button></div>
+<div class="grid">
+<div class="field"><label for="emailCode">Kode OTP email</label><input id="emailCode" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code"></div>
+<div class="field"><label for="phoneCode">Kode OTP WhatsApp</label><input id="phoneCode" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code"></div>
+</div>
+<div class="field full"><button id="verifyEmail" type="button" disabled>Verifikasi email</button> <button id="verifyPhone" type="button" disabled>Verifikasi WhatsApp</button></div>
+<label class="consent"><input id="consent" type="checkbox" required><span>Saya menyetujui pemrosesan data untuk pendaftaran dan komunikasi terkait program. Baca <a href="/privacy" target="_blank" rel="noopener">Pemberitahuan Privasi</a>. *</span></label>
+<button id="submitButton" type="submit">Kirim pendaftaran</button>
+<p id="notice" class="notice hidden" role="status" aria-live="polite"></p>
+</form>
+<hr style="border:0;border-top:1px solid #dce8df;margin:28px 0">
+<section aria-labelledby="statusHeading">
+<h2 id="statusHeading">Periksa status pendaftaran</h2>
+<p class="intro">Masukkan nomor pendaftaran, email dan nomor telepon yang digunakan saat mendaftar.</p>
+<form id="statusForm">
+<div class="field"><label for="statusApplicationNo">Nomor pendaftaran</label><input id="statusApplicationNo" required maxlength="80"></div>
+<div class="field"><label for="statusEmail">Email pendaftar</label><input id="statusEmail" type="email" required maxlength="254"></div>
+<div class="field"><label for="statusPhone">Nomor telepon/WhatsApp</label><input id="statusPhone" type="tel" required maxlength="24"></div>
+<button id="statusButton" type="submit">Periksa status</button>
+<p id="statusNotice" class="notice hidden" role="status" aria-live="polite"></p>
+</form>
+</section>
+</main>
+<script>
+const statusForm=document.getElementById('statusForm'),statusNotice=document.getElementById('statusNotice'),statusButton=document.getElementById('statusButton');
+statusForm.addEventListener('submit',async event=>{event.preventDefault();statusButton.disabled=true;statusNotice.classList.add('hidden');const payload={applicationNo:document.getElementById('statusApplicationNo').value,email:document.getElementById('statusEmail').value,phone:document.getElementById('statusPhone').value};try{const response=await fetch('/api/public/application-status',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});const data=await response.json();if(!response.ok)throw new Error(data.error||'Status tidak dapat diperiksa');statusNotice.className='notice';statusNotice.textContent='Status: '+data.status+'\\nProgram: '+data.program+'\\nTanggal pengajuan: '+data.submittedAt;}catch(error){statusNotice.className='notice error';statusNotice.textContent=error.message;}finally{statusNotice.classList.remove('hidden');statusButton.disabled=false;}});
+const form=document.getElementById('applicationForm'),program=document.getElementById('programId'),notice=document.getElementById('notice'),button=document.getElementById('submitButton');
+const requestOtp=document.getElementById('requestOtp'),verifyEmail=document.getElementById('verifyEmail'),verifyPhone=document.getElementById('verifyPhone');
+let verificationId='',emailVerified=false,phoneVerified=false;
+const showNotice=(message,error=false)=>{notice.className='notice'+(error?' error':'');notice.textContent=message;notice.classList.remove('hidden');};
+const resetVerification=()=>{verificationId='';emailVerified=false;phoneVerified=false;verifyEmail.disabled=true;verifyPhone.disabled=true;button.disabled=true;};
+resetVerification();
+for(const id of ['email','phone'])document.getElementById(id).addEventListener('input',resetVerification);
+(async()=>{try{const r=await fetch('/api/public/programs');if(!r.ok)throw new Error('Program tidak dapat dimuat');const data=await r.json();program.replaceChildren(new Option('Pilih program',''));for(const item of data.items){const opt=new Option(item.name+' ('+item.duration_hours+' jam)',String(item.id));program.add(opt);}if(!data.items.length)program.replaceChildren(new Option('Belum ada program yang dibuka',''));}catch{program.replaceChildren(new Option('Gagal memuat program. Muat ulang halaman.',''));}})();
+requestOtp.addEventListener('click',async()=>{requestOtp.disabled=true;try{const response=await fetch('/api/public/verification/request',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:document.getElementById('email').value,phone:document.getElementById('phone').value})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Kode tidak dapat dikirim');verificationId=data.verificationId;verifyEmail.disabled=false;verifyPhone.disabled=false;showNotice(data.message+' Kode berlaku 10 menit.');}catch(error){showNotice(error.message,true);}finally{requestOtp.disabled=false;}});
+async function confirmOtp(channel){const field=document.getElementById(channel==='email'?'emailCode':'phoneCode'),control=channel==='email'?verifyEmail:verifyPhone;control.disabled=true;try{const response=await fetch('/api/public/verification/confirm',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({verificationId,channel,code:field.value})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Verifikasi gagal');if(channel==='email')emailVerified=true;else phoneVerified=true;button.disabled=!(emailVerified&&phoneVerified);showNotice((emailVerified?'Email terverifikasi. ':'')+(phoneVerified?'Nomor WhatsApp terverifikasi. ':'')+(emailVerified&&phoneVerified?'Silakan kirim pendaftaran.':''));}catch(error){showNotice(error.message,true);control.disabled=false;}}
+verifyEmail.addEventListener('click',()=>confirmOtp('email'));verifyPhone.addEventListener('click',()=>confirmOtp('phone'));
+form.addEventListener('submit',async event=>{event.preventDefault();if(!emailVerified||!phoneVerified)return showNotice('Verifikasi email dan WhatsApp wajib diselesaikan.',true);notice.classList.add('hidden');button.disabled=true;button.textContent='Mengirim…';const payload=Object.fromEntries(new FormData(form).entries());payload.consent=document.getElementById('consent').checked;payload.verificationId=verificationId;try{const response=await fetch('/api/public/applications',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});const data=await response.json();if(!response.ok)throw new Error(data.error||'Pendaftaran gagal dikirim');showNotice(data.message+'\\nNomor pendaftaran: '+data.applicationNo+'\\nSimpan nomor ini untuk komunikasi selanjutnya.');form.reset();resetVerification();}catch(error){showNotice(error.message,true);button.disabled=false;}finally{button.textContent='Kirim pendaftaran';}});
+</script>
+</body>
+</html>
