@@ -363,3 +363,14 @@ Statuses reflect this run only; roles are coordinated virtual responsibilities, 
 - Inspected historical failed main run `46551008656` and full `node-tests` job log: 93/96 passed, 3 failed (final-admin role removal expected 409/got 403; omitted branch_id profile update expected 200/got 404; audit assertion expected SQL literal for a bound action parameter). PR #4 green results remain PR-only.
 - Open Garment issues #1/#2/#9 remain OPEN. PR #4 and #10 remain OPEN/DRAFT; PR #7 remains OPEN/unmerged. Automatically triggered LPK/University runs visible in history were recorded as out-of-scope observations only; no LPK/University workflow was run or changed.
 - No local shell was available; no tests were run. No source, schema, workflows, production DB, cloud, deployment, or infrastructure changed. Garment remains PROSES; University PROSES / PAUSED; 38 BELUM MULAI; 0/40 DONE.
+
+
+## Project Manager verification — 20 December 2026
+
+- Evidence: [2026-12-20 progress report](../progress/2026-12-20.md).
+- Main head inspected: `f5d2bae1ff45d9c718ef4011bc849aea18e978b8`; exact-SHA push Actions lookup returned zero runs (not a CI pass).
+- Re-fetched current-main Garment API, Roles UI, migration 0001, permission seeder, API tests, local server, and root package scripts. Exact blob SHAs and findings are in the dated report.
+- Confirmed role catalog remains GET-only and read-only; PATCH user role assignment is separate. Role/permission schema is tenant-scoped with composite relationship keys. Role-definition lifecycle tests were not found in the inspected test file.
+- Issues #1/#2/#9 remain OPEN. PR #4 and #10 remain OPEN/DRAFT; PR #7 remains OPEN. LPK PR #6/#8 were observed only and left untouched.
+- No local shell/runtime was available; no application tests or workflows were run. No source, schema, application tests, University, LPK, production DB, cloud, deployment, or infrastructure changed.
+- Garment remains PROSES; University PROSES / PAUSED; 38 BELUM MULAI; 0/40 DONE.
