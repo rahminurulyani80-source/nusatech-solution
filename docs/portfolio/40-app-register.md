@@ -374,3 +374,9 @@ Statuses reflect this run only; roles are coordinated virtual responsibilities, 
 - Issues #1/#2/#9 remain OPEN. PR #4 and #10 remain OPEN/DRAFT; PR #7 remains OPEN. LPK PR #6/#8 were observed only and left untouched.
 - No local shell/runtime was available; no application tests or workflows were run. No source, schema, application tests, University, LPK, production DB, cloud, deployment, or infrastructure changed.
 - Garment remains PROSES; University PROSES / PAUSED; 38 BELUM MULAI; 0/40 DONE.
+
+
+### CI log detail — 20 December 2026
+- Full main failure log [46551008656](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46551008656) confirms 93/96: final-admin role update 403/expected 409; omitted-branch profile update 404/expected 200; and a test assertion expected `USER_DEACTIVATED` as SQL literal although action is bound as a parameter.
+- PR #4 job logs [46784882294](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46784882294) and [46784882285](https://github.com/rahminurulyani80-source/nusatech-solution/actions/runs/46784882285) confirm PR-only API/auth 96/96, local SQLite 2/2, browser smoke 1/1 and schema/frontend success. No inference of main CI success.
+- Detailed source SHAs, blockers and accountability matrix: [20 Dec progress report](../progress/2026-12-20.md).
