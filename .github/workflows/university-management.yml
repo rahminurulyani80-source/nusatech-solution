@@ -1,20 +1,20 @@
 name: University Management
 
+# Temporarily disabled by owner sequencing policy: Garment must pass every DONE
+# gate before any University implementation or tests may resume. Re-enable only
+# after the owner-approved Garment completion gate is documented.
 on:
   push:
     paths:
       - "apps/university-management/**"
-      - "package.json"
-      - ".github/workflows/university-management.yml"
   pull_request:
     paths:
       - "apps/university-management/**"
-      - "package.json"
-      - ".github/workflows/university-management.yml"
   workflow_dispatch:
 
 jobs:
   schema-and-runtime:
+    if: ${{ false }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
