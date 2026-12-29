@@ -8,7 +8,7 @@ The SQLite database is a real on-disk database with foreign keys and WAL enabled
 
 ## Requirements
 
-- Node.js 22.13 or newer (the local runtime uses Node's built-in `node:sqlite` module; CI currently emits an experimental API warning, so review/pin a stable SQLite driver before production use).
+- Node.js 22.13 or newer (the local runtime uses Node's built-in `node:sqlite` module. Official documentation classifies SQLite as Stability 1.1 (Active development) on Node 22 and Stability 1.2 (Release candidate) on Node 24/26; neither is Stability 2 Stable. The declared minimum still permits Node 22. Production use requires an explicit runtime/driver decision and supported-version testing).
 - Python 3 only if running the existing schema smoke test.
 - A Linux, macOS, or Windows terminal.
 - No Cloudflare account, API token, cloud database, or paid service is needed.
@@ -92,7 +92,7 @@ npm run test:garment:schema
 npm run test:garment:local
 ```
 
-The local integration test starts the actual local HTTP server against a temporary on-disk SQLite database, checks the health endpoint and served frontend, verifies all seven migrations and permission seeds, and runs a foreign-key check. The temporary test database is removed afterward.
+The local integration test starts the actual local HTTP server against a temporary on-disk SQLite database, checks the health endpoint and served frontend, verifies all nine migrations and permission seeds, and runs a foreign-key check. The temporary test database is removed afterward.
 
 ## Important acceptance boundary
 
@@ -104,6 +104,6 @@ This local runtime is a newly added deployment path and must pass GitHub Actions
 - API entry: `src/index.js`, `src/garment-api.js`, `src/garment-auth.js`
 - Local HTTP + SQLite D1-compatible adapter: `apps/garment-management/src/local-server.js`
 - Local DB: `var/garment/garment.sqlite`
-- Schema: `apps/garment-management/migrations/0001_initial.sql` through `0007_finished_goods_inventory.sql`
+- Schema: `apps/garment-management/migrations/0001_initial.sql` through `0009_auth_token_version.sql`
 - Permissions: `apps/garment-management/seeders/0001_permissions.sql`
 - First administrator: `apps/garment-management/scripts/bootstrap-garment-admin.mjs`
